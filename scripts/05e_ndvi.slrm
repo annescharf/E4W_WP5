@@ -1,0 +1,43 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/ndvi.out_%A_%a
+#SBATCH -e ./e4w/messages/ndvi.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_ndvi
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --array=2025-2026
+#SBATCH --mem=16000
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# MODIS MOD13A3 monthly NDVI: one array task per year.
+# Downloads via NASA appeears for the bounding box of Europe (~10x smaller than
+# the previous quarter-globe approach).  2016–2024 already on disk;
+# array covers 2025–2026 only.  Change to 2016-2026 for a full rebuild.
+# The script waits at most 22 h for the appeears queue (wall time 24 h is the
+# Raven maximum); if it times out, resubmit (see 05e_ndvi_year.R header).
+#
+# Credentials — set once on the HPC login node (full steps in 05e_ndvi_year.R header):
+#   1. register at https://urs.earthdata.nasa.gov/ and log in once at
+#      https://appeears.earthdatacloud.nasa.gov/
+#   2. nano ~/.Renviron   — add these two lines (editor, not echo: the shell
+#      would change passwords containing $ or !), save, then chmod 600 ~/.Renviron
+#        APPEEARS_USER=YOUR_USERNAME
+#        APPEEARS_PASSWORD='YOUR_PASSWORD'
+#   3. check (prints two numbers > 0):
+#      apptainer exec geospatial_latest_updated.sif \
+#        Rscript -e 'nchar(Sys.getenv(c("APPEEARS_USER", "APPEEARS_PASSWORD")))'
+#   Do not use appeears::rs_set_key() (keyring cannot be unlocked in a batch job)
+#   and do not add --no-home to the apptainer call below.
+#
+# Submit from the parent of the e4w/ folder (e.g. /u/ascharf/):
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/05e_ndvi.slrm
+
+module purge
+module load apptainer/1.2.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/05e_ndvi_year.R $SLURM_ARRAY_TASK_ID

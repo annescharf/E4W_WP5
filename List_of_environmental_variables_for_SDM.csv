@@ -1,0 +1,38 @@
+﻿Variable,Dynamic? (y/n),Source,Comments,Data file,Resolution,GIS data
+Land cover,maybe,,"if several are available between 2013-2023 than we need to interpolate (nearst neighbour, same goes for all discreet dynamic variables)",,,
+Land cover change,n,https://www.eea.europa.eu/data-and-maps/dashboards/land-cover-and-change-statistics,probably we should include one layer preresenting the change in the last decade,CLC change 2000-2018.xlsx,,https://land.copernicus.eu/en/products/corine-land-cover/lcc-2012-2018
+NDVI,y,,interpolate locations linear in time and bilinear in space (same goes for all continuous dynamic variables),,,
+DEM,n,https://www.worldclim.org/data/worldclim21.html,,,,
+distance to water,y,NASA MODIS,produced from Water bodies  2021 2022,William Wint,250 m,https://drive.google.com/file/d/1ZdnCvPQj-pb-_xeDzQOA1FqT5u_83aUz/view?usp=share_link
+water availability,y,,,,,
+Proportion of landcover types,,ESA Worldcover,Europe,William Wint,"1 km, derived from 10m",https://drive.google.com/drive/folders/1ehWhF-pbLLqfFQsamfHL0YrlJv4xbXzt
+soil,,https://www.isric.org/explore,Soils datasets from ISRIC,William Wint,1 km,https://drive.google.com/drive/folders/1ZQEXzEhmIDQOeU3G505CdJimDKvJ_Rec
+snow cover,y,,,,,
+temperature,y,https://www.worldclim.org/data/worldclim21.html,,,,
+day length,y,Mundialis/ERGO processing,modaymin22365cog (2022),William Wint,1 km,https://drive.google.com/file/d/1ZwYSacKTu6NvraebeGB_ID55jWuOQGBb/view?usp=share_link
+distance to urban area,n,,,,,
+human population density,,,,,,
+human footprint - night light,,https://earthobservatory.nasa.gov/features/NightLights/page3.php,TIFF Full Resolution (500m) By Region (B1 & C1) - 2016 Grayscale,,,
+World Pop Human population Total  2020,,Worldpop,ertotppp2020.tif,William Wint,1 km,https://drive.google.com/drive/folders/1J0d27wUtIsDYitLb5E5w6t3mmMPQXsB_?usp=share_link
+raw sensor centinel data?,,,,,,
+,,,,,,
+,,,,,,
+Base maps,,,,,,
+NUTS 3,,https://ec.europa.eu/eurostat/web/gisco/geodata/reference-data/administrative-units-statistical-units/nuts, NUTS (Nomenclature of territorial units for statistics) and Statistical regions; 0.1 M polygons 2021 data,NUTS_RG_01M_2021_4326.shp,,
+surface water,y?,NASA MODIS,Water bodies  2021 2022,William Wint,250 m,https://drive.google.com/file/d/1ZdnCvPQj-pb-_xeDzQOA1FqT5u_83aUz/view?usp=share_link
+,,,,,,
+Study area,,,,,,
+,,,,,,
+Extent,,,,,,
+Lon:,-10.0 to 31.5,,,,,
+Lat:,35 to 71.0,,,,,
+
+Excluding,,,,,,
+Greenland,,,,,,
+Iceland,,,,,,
+Svalbard (Norway),,,,,,
+Belarus,,,,,,
+Moldova,,,,,,
+Ukraine,,,,,,
+Turkey,,,,,,
+Cyprus

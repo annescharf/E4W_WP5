@@ -1,0 +1,179 @@
+### E4Warning
+### Habitat suitability of European birds by month
+### 00 - Settings shared by all steps
+### Authors: Murat Biricik, Anne K Scharf
+###
+### Summary:
+###   Sourced at the top of every pipeline script.  Defines all paths, parameters
+###   and the env_vars table.  Also sources funcs.R.
+###   Edit this file when data paths change (e.g. after a new GBIF download) or
+###   when tuning model parameters.
+###
+### HPC: No — this is a configuration file, not run directly.
+
+# All scripts are run from the project folder (e4w), e.g. Rscript scripts/03_prepare_occurrences.R
+# Every script starts with source("scripts/00_config.R"), which also loads scripts/funcs.R
+
+#-------------------------------------------------------------------------------
+
+# Input data
+
+# one .rds file per species, as downloaded from GBIF (02_download_gbif.R)
+# After running 02, update this to the new folder printed at the end of that script.
+dir_occ_raw <- "gbif_occurrence_data_per_species_eu_2016_2025"
+
+# study area polygon
+eu_file <- "Europe.gpkg"
+
+# BirdLife range polygons, layer name "all_species"
+#   botw_global_file: the global file as received from BirdLife (used by 04a, 04b, 10a, 10b)
+#   botw_eu_file    : subset to the study species, produced by 10a (used by 10b, 11)
+botw_global_file <- "species/BOTW_2025.gpkg"
+botw_eu_file     <- "species/BOTW_2025_eu.gpkg"
+
+#-------------------------------------------------------------------------------
+
+# Environmental variables
+
+# One row per variable. Add a row when a new data set is in the project folder.
+#   name     : variable name used in the models
+#   dir      : folder with the raster files
+#   temporal : "monthly" (one file per month), "annual" (one file per year) or "static" (one file)
+#   file     : for "monthly" & "annual" a format() pattern of the file names, e.g. "%Y_%m.tif"
+#              for "static" the file name
+#   categorical : TRUE for class data (e.g. soil type); not averaged over years
+#
+# Files are created by scripts/05h_download_env.R (sections A, D2, E, F) and 05a-05f.
+# Only variables whose files are actually on disk are used (layer_files() in funcs.R checks).
+# ERA5 and snow require credentials run in the user's account (see CLAUDE.md).
+
+env_vars <- data.frame(
+  name        = c(
+    # monthly climate (ERA5-Land, 05b_era5_year.R); Tmax is not available
+    # (not in ERA5-Land monthly means, see 05b header) — add it here once downloaded
+    "Temp", "Prec",
+    # monthly snow cover (MODIS MOD10CM, section C2)
+    "Snow",
+    # monthly NDVI (on disk: global_MOD13A3.061__1km_monthly_NDVI_filtered/)
+    "NDVI",
+    # yearly NDVI indices: mean of valid months, max - min (computed from NDVI, section D2)
+    "NDVI_mean", "NDVI_var",
+    # yearly land-cover shares (Esri IO LULC 10 m → 1 km, section B)
+    "LC_tree", "LC_crop", "LC_grass", "LC_built", "LC_wetland", "LC_bare", "LC_water",
+    # yearly land-cover heterogeneity (Shannon diversity of 7 LC classes, section B2)
+    "LC_heterogeneity",
+    # static layers (section A)
+    "Elev",
+    # static distance to nearest water body (EU-Hydro vector, section E)
+    "Dist_water",
+    # yearly artificial light at night (VIIRS EOG VNL annual composite, section F)
+    "ALAN"
+  ),
+  dir         = c(
+    "data/env/era5",      "data/env/era5",
+    "data/env/snow",
+    "global_MOD13A3.061__1km_monthly_NDVI_filtered",
+    "data/env/ndvi_mean", "data/env/ndvi_variation",
+    "data/env/land_cover_annual", "data/env/land_cover_annual",
+    "data/env/land_cover_annual", "data/env/land_cover_annual",
+    "data/env/land_cover_annual", "data/env/land_cover_annual",
+    "data/env/land_cover_annual",
+    "data/env/land_cover_heterogeneity",
+    "data/env/elevation",
+    "data/env/dist_water",
+    "data/env/alan"
+  ),
+  temporal    = c(
+    "monthly", "monthly",
+    "monthly",
+    "monthly",
+    "annual", "annual",
+    "annual", "annual", "annual", "annual", "annual", "annual", "annual",
+    "annual",
+    "static", "static",
+    "annual"
+  ),
+  file        = c(
+    "temp_%Y_%m.tif", "prec_%Y_%m.tif",
+    "snow_%Y_%m.tif",
+    "%Y%m01.tif",
+    "%Y.tif", "%Y.tif",
+    "trees_%Y.tif", "crops_%Y.tif", "grass_shrub_%Y.tif",
+    "built_%Y.tif", "wetland_%Y.tif", "bare_%Y.tif", "water_%Y.tif",
+    "%Y.tif",
+    "elevation.tif",
+    "dist_water.tif",
+    "%Y.tif"
+  ),
+  categorical = rep(FALSE, 17),
+  stringsAsFactors = FALSE
+)
+
+#-------------------------------------------------------------------------------
+
+# Time window (computed from today's date)
+
+year_running       <- as.integer(format(Sys.Date(), "%Y"))   # current running year
+year_last_complete <- year_running - 1                       # most recent complete year
+years_window       <- (year_last_complete - 9):year_last_complete  # last 10 complete years
+
+#-------------------------------------------------------------------------------
+
+# Occurrence preparation (03a–03c)
+
+occ_min_month     <- 10     # min records per month — below this model quality drops sharply (Wisz et al. 2008)
+occ_max_prethin   <- 4000   # subsample before thinning — computational cap, no literature basis
+occ_thin_km       <- 2      # thinning distance ≈ 2× the 1 km modeling resolution (Boria et al. 2014; Veloz 2009)
+occ_max_postthin  <- 2500   # subsample after thinning — computational cap, no literature basis
+
+# Annotation (06, 07)
+
+annot_max_year_gap <- 2     # max. years between a record and its layer: monthly variables use the
+                            # same calendar month of the nearest year, annual ones the nearest year;
+                            # further away -> NA (2 covers land cover 2017-2023 for records 2016-2025)
+
+# Pseudo-absences (07)
+
+pa_factor_sample  <- 12     # first sample this many times the number of records
+pa_factor_keep    <- 10     # finally keep this many times the number of records
+pa_min_dist_deg   <- 0.03   # minimum distance to records (degrees)
+pa_thin_deg       <- 1/60   # one pseudo-absence per grid cell of this size (about 2 km)
+
+# Prediction layers (08)
+
+layer_agg_factor  <- 1      # 1 = native resolution (1 km); e.g. 5 = 5 km
+
+# Models (09)
+
+mod_min_presences <- 10                    # minimum presences with complete environmental data
+mod_test_perc     <- 0.2                   # share of data kept back as independent test data
+mod_algos         <- c("GAM", "GBM", "GLM", "MAXNET", "RF")
+mod_cv_rep        <- 10                    # cross-validation repeats
+mod_cv_perc       <- 0.8                   # share of training data used for calibration per repeat
+mod_metrics       <- c("TSS", "AUCroc", "KAPPA")  # evaluation metrics ("AUCroc" = ROC of the old scripts)
+mod_tss_start     <- 0.6                   # TSS threshold for models in the ensemble...
+mod_tss_step      <- 0.04                  # ...lowered by this step...
+mod_tss_min       <- 0.4                   # ...until above this value
+
+seed <- 12345
+
+#-------------------------------------------------------------------------------
+
+# Output folders
+
+dir_occ_prep  <- "data/occ_prepared"        # 03b
+dir_occ_annot <- "data/occ_annotated"       # 06
+dir_pa        <- "data/pseudoabsences"      # 07
+dir_layers    <- "data/prediction_layers"   # 08
+dir_models    <- "results/models"           # 09
+dir_eval      <- "results/evaluation"       # 09, 12
+dir_maps      <- "results/maps"             # 11
+
+# skip species / months whose output already exists
+overwrite <- FALSE
+
+#-------------------------------------------------------------------------------
+
+source("scripts/funcs.R")
+
+################################################################################

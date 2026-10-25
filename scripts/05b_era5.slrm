@@ -1,0 +1,38 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/era5.out_%A_%a
+#SBATCH -e ./e4w/messages/era5.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_era5
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --array=2016-2026
+#SBATCH --mem=8000
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# ERA5-Land monthly climate (temp, prec; no tmax, see 05b_era5_year.R): one array task per year (2016–2026).
+# Each task submits 2 CDS API requests (one per variable, all months at once) and
+# saves monthly GeoTIFFs to e4w/data/env/era5/.
+#
+# Credentials — set once on the HPC login node (full steps in 05b_era5_year.R header):
+#   1. copy your Personal Access Token from https://cds.climate.copernicus.eu/profile
+#   2. accept the licence on the "Download" tab of
+#      https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-monthly-means
+#   3. echo 'ecmwfr_PAT=PASTE_YOUR_TOKEN_HERE' >> ~/.Renviron
+#      chmod 600 ~/.Renviron
+#   4. check (prints a number > 0):
+#      apptainer exec geospatial_latest_updated.sif Rscript -e 'nchar(Sys.getenv("ecmwfr_PAT"))'
+#   Do not use ecmwfr::wf_set_key() (keyring cannot be unlocked in a batch job)
+#   and do not add --no-home to the apptainer call below.
+#
+# Submit from the parent of the e4w/ folder (e.g. /u/ascharf/):
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/05b_era5.slrm
+
+module purge
+module load apptainer/1.2.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/05b_era5_year.R $SLURM_ARRAY_TASK_ID

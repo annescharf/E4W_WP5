@@ -1,0 +1,17 @@
+.Rproj.user
+.Rhistory
+.RData
+.httr-oauth
+.DS_Store
+.quarto
+data
+gbif_download
+gbif_occurrence_data_per_species_eu_2016_2025
+global_MOD13A3.061__1km_monthly_NDVI_filtered
+global_MOD13A3.061__1km_monthly_NDVI_filtered_eu
+keeper_HSM
+presentation
+results
+results_v2
+species
+species.zip

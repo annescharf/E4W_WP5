@@ -1,0 +1,31 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/lulc.out_%A_%a
+#SBATCH -e ./e4w/messages/lulc.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_lulc
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=4
+#SBATCH --array=2017-2023%3
+#SBATCH --mem=48000
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Esri IO LULC 10 m → 1 km land-cover shares: one array task per year (2017–2023;
+# the collection io-lulc-annual-v02 has no later years as of 2026-10 — extend the
+# array when Esri publishes new years). Each task downloads the ~37 tiles of that
+# year and writes 7 land-cover share rasters to e4w/data/env/land_cover_annual/.
+# 4 tiles are processed in parallel per job. A task with failed tiles exits 1 and
+# keeps its finished tiles; resubmit that year to redo only the failed ones.
+# No credentials needed (Planetary Computer SAS tokens are fetched anonymously).
+#
+# Submit from the parent of the e4w/ folder (e.g. /u/ascharf/):
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/05a_lulc.slrm
+
+module purge
+module load apptainer/1.2.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/05a_lulc_year.R $SLURM_ARRAY_TASK_ID

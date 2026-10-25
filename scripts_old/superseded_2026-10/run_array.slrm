@@ -1,0 +1,44 @@
+#!/bin/bash -l
+# Eu4Warning - run one step for many species (or layers) as a SLURM array job
+# Based on scripts_old/15_E4W_array_GlobusData.slrm
+#
+# Usage (from the project folder; create the folder for the messages first: mkdir -p slurm_messages):
+#   sbatch --array=1-1182 scripts/run_array.slrm scripts/02_prepare_occurrences.R
+#   sbatch --array=1-1182 scripts/run_array.slrm scripts/03_annotate_occurrences.R
+#   sbatch --array=1-1182 scripts/run_array.slrm scripts/04_sample_pseudoabsences.R
+#   sbatch --array=1-36   scripts/run_array.slrm scripts/05_build_prediction_layers.R
+#   sbatch --array=1-1182 scripts/run_array.slrm scripts/06_fit_models.R
+#   sbatch --array=1-1182 scripts/run_array.slrm scripts/07_predict.R
+# The array index is the species number (alphabetical order of the input files of that step;
+# for 05 the set/month number). Check the cluster's maximum array size (e.g. 300) and split
+# the range if needed, e.g. --array=1-300, then 301-600 ...
+# Steps depend on each other: start a step only when the previous one has finished
+# (or use --dependency=afterok:<jobid>).
+#
+# Standard output and error, file will contain jobId number:
+#SBATCH -o ./slurm_messages/job.out_%A_%a
+#SBATCH -e ./slurm_messages/job.err_%A_%a
+#
+# Initial working directory: the project folder
+#SBATCH -D ./
+#
+# Job Name:
+#SBATCH -J E4W_array
+#
+# Number of nodes and MPI tasks per node:
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#
+# set memory
+#SBATCH --mem=120000 # max 120 GB (120000 MB)
+#
+#SBATCH --time=24:00:00 # max 24 hrs
+#
+
+module purge
+module load apptainer/1.2.2
+
+# R container with the packages: biomod2, dplyr, gbm, maxnet, randomForest, rgbif, sf, spThin, terra
+# (edit image name & bind path for your cluster)
+srun apptainer exec --bind /nexus/posix0/MVPR-anenvi:/MVPR-anenvi/ new_image.sif Rscript "$1" "$SLURM_ARRAY_TASK_ID"

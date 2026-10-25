@@ -1,0 +1,38 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/occ_prep.out_%A_%a
+#SBATCH -e ./e4w/messages/occ_prep.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_occ_prep
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --array=1-300
+#SBATCH --mem=16000
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Submit from the PARENT of e4w (i.e. /u/ascharf/) in batches of at most 300:
+#   cd /u/ascharf
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/03b_prepare_occurrences.slrm                     # species 1-300
+#   sbatch --array=301-600  e4w/scripts/03b_prepare_occurrences.slrm
+#   sbatch --array=601-900  e4w/scripts/03b_prepare_occurrences.slrm
+#   sbatch --array=901-1132 e4w/scripts/03b_prepare_occurrences.slrm    # check the number:
+#                                    # species not excluded in data/species_exclusion.rds
+# --array on the command line overrides the #SBATCH --array line above.
+
+# Prerequisites on the cluster:
+#   - geospatial_latest_updated.sif must be in the project root (see using_apptainer.md)
+#   - data/species_exclusion.rds must exist (run 03a locally first)
+#   - Run 03c locally once all array jobs have finished
+
+module purge
+module load apptainer/1.2.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/03b_prepare_occurrences.R $SLURM_ARRAY_TASK_ID
+
+# If occurrence data or output folders are on /ptmp, add --bind:
+# srun apptainer exec --bind /ptmp/ascharf geospatial_latest_updated.sif \
+#     Rscript e4w/scripts/03b_prepare_occurrences.R $SLURM_ARRAY_TASK_ID

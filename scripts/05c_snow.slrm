@@ -1,0 +1,37 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/snow.out_%A_%a
+#SBATCH -e ./e4w/messages/snow.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_snow
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --array=2016-2026
+#SBATCH --mem=8000
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# MODIS MOD10CM monthly snow cover: one array task per year (2016–2026).
+# Each task looks up the 12 monthly HDF files in NASA CMR, downloads them from
+# NASA Earthdata (NSIDC), crops to Europe and saves to e4w/data/env/snow/.
+#
+# Credentials — set once on the HPC login node (full steps in 05c_snow_year.R header):
+#   1. register at https://urs.earthdata.nasa.gov/
+#   2. nano ~/.netrc   — add this line (editor, not echo: the shell would change
+#      passwords containing $ or !), save, then chmod 600 ~/.netrc
+#        machine urs.earthdata.nasa.gov login YOUR_USERNAME password YOUR_PASSWORD
+#   3. check (prints TRUE):
+#      apptainer exec geospatial_latest_updated.sif \
+#        Rscript -e 'any(grepl("urs.earthdata.nasa.gov", readLines("~/.netrc")))'
+#   Do not add --no-home to the apptainer call below (then ~/.netrc is invisible).
+#
+# Submit from the parent of the e4w/ folder (e.g. /u/ascharf/):
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/05c_snow.slrm
+
+module purge
+module load apptainer/1.2.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/05c_snow_year.R $SLURM_ARRAY_TASK_ID
