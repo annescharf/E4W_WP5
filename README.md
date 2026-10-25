@@ -45,3 +45,7 @@ The script table, data flow, variables and credentials are in [`pipeline_overvie
 - **Missing NDVI:** about 12 % of records and more pseudo-absences have no NDVI value (water, coast, cells removed by the MODIS quality filter, e.g. snow in winter). These points are dropped in 06. Because snow-covered areas lose mostly pseudo-absences, winter models can be biased there.
 - **Test run:** all steps have been run on 2 species (*Accipiter nisus*, *Erithacus rubecula*) with a test polygon (Switzerland). The full run needs `Europe.gpkg` and a cluster.
 - **Software:** R with biomod2 (tested with 4.3.4.7), dplyr, gbm, maxnet, randomForest, rgbif, sf, spThin, terra.
+=======
+# E4W_WP5
+work in progress of all the scripts used in the calculation of habitat suitabiliy of birds at a european scale
+
