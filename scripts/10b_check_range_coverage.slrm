@@ -1,0 +1,42 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/range_check.out_%j
+#SBATCH -e ./e4w/messages/range_check.err_%j
+#SBATCH -D ./
+#SBATCH -J e4w_range_check
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=72
+#SBATCH --mem=240000
+#SBATCH --time=12:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 10b: % of GBIF records outside the BirdLife range of each species, and one map
+# per species. One job on a WHOLE NODE (72 cores, 240 GB): the species run in parallel,
+# one per core; whole-node jobs do not wait for the CPU limit of the shared-node QOS
+# (QOSGrpCpuLimit).
+# Run after 09b and 10a (only species with exclusion = FALSE in species_exclusion.rds;
+# needs e4w/species/BOTW_2025_eu.gpkg).
+# Output: e4w/results/range_check/range_coverage.csv, range_coverage_no_range.txt and
+#   plots/<species>_range_check.png
+#   - since Slurm 22.05, srun does not take over --cpus-per-task from sbatch: without
+#     SRUN_CPUS_PER_TASK all R processes would share 1 core
+#   - OMP/BLAS threads = 1, so the 72 processes do not each start more threads
+#   - pass 2 (online name lookup with taxize) needs internet; on the compute nodes it
+#     is skipped with a message ("Chunk ... failed") and those species stay "no range".
+#     They are listed in range_coverage_no_range.txt
+#
+# Submit from the PARENT of e4w (the folder with geospatial_latest_updated.sif):
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/10b_check_range_coverage.slrm
+# Species flagged, matched and failed: e4w/messages/range_check.err_<jobid>
+
+module purge
+module load apptainer/1.5.2
+
+export SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/10b_check_range_coverage.R all

@@ -13,16 +13,16 @@
 # HPC scripts covered:
 #   03b_prepare_occurrences.R   — clip, filter, thin occurrences
 #   06_annotate_occurrences.R   — annotate with environment
-#   07_sample_pseudoabsences.R  — target-group background PAs
+#   07a_build_background_pool.R, 07b_sample_pseudoabsences.R  — target-group background PAs
 #   08_build_prediction_layers.R — prediction rasters
 #   09_fit_models.R             — biomod2 ensemble fitting
-#   11_predict.R                — project models onto maps
+#   11a/11b/11c_predict_*.R   — project models onto maps (code: 11_predict_core.R)
 #   (00_config.R and funcs.R are sourced by all of the above)
 
 pkgs <- c(
 
   # -- spatial (sf, terra) -----------------------------------------------
-  # used by: funcs.R, 03b, 06, 07, 08, 11
+  # used by: funcs.R, 03b, 06, 07b, 08, 11
   # likely already in rocker/geospatial; listed for completeness
   "sf",
   "terra",
@@ -46,8 +46,12 @@ pkgs <- c(
   "mgcv",         # GAM  (usually in base R recommended packages)
   "gbm",          # GBM
   "maxnet",       # MAXNET (no Java needed, replaces MAXENT)
-  "randomForest"  # RF
+  "randomForest", # RF
   # GLM uses stats (base R) — no extra package needed
+
+  # -- parallel fitting in biomod2 (nb.cpu > 1, used by 09) ----------------
+  "doParallel",
+  "foreach"
 
 )
 

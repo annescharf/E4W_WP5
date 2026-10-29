@@ -17,40 +17,49 @@
 ###   species in the GBIF download is included if it has a BOTW entry, regardless of
 ###   where its range polygon falls.
 ###
-###   Only species with exclusion = FALSE are included (hybrids, marine species and
-###   other excluded taxa are omitted), keeping the subset focused on the species
-###   that will actually be modelled.
+###   Only species with exclusion = FALSE are included (hybrids, marine species, too
+###   few records (03a/03c) and, once 09b has run, species without a model in any
+###   month are omitted), keeping the subset focused on the modelled species.
+###   Run after 09 + 09b, so the table holds the 09 result.
 ###
 ###   All columns and all seasonal polygon types are preserved; semantic filtering
 ###   (presence = 1, origin = 1) is left to the scripts that consume the file.
 ###
 ###   Output: species/BOTW_2025_eu.gpkg  (same layer name "all_species")
-###   Typical size reduction: ~11 000 → ~1 000–1 200 species.
+###   Typical size reduction: ~11 000 → ~520 species (2026: 517 species, 1646 polygons
+###   with presence = 1; 3.3 GB).
+###   The file is written under a temporary name and renamed when complete, so a job
+###   killed while writing leaves the previous file intact.
 ###
 ###   Re-run if GBIF species list (data/species_exclusion.rds) or synonym table
 ###   (data/species_name_synonyms.csv) change.  Safe to re-run: skips if output
 ###   already exists, unless overwrite_10a = TRUE (below) or overwrite = TRUE in 00_config.R.
 ###
-### HPC: No — run once locally (< 5 min).
+### HPC: Yes — one single-core job (10a_clip_botw_to_europe.slrm), because the BirdLife
+###   files are on the HPC; reads the 9 GB global file once (minutes). Also runs locally.
 ###
-### Run: Rscript scripts/10a_clip_botw_to_europe.R
+### Run: locally   Rscript scripts/10a_clip_botw_to_europe.R
+###      HPC       sbatch e4w/scripts/10a_clip_botw_to_europe.slrm  (from the parent of e4w/)
 
-source("scripts/00_config.R")
+# HPC jobs run from the parent of e4w/, local runs from the project folder
+if (file.exists("e4w/scripts/00_config_hpc.R")) {
+  source("e4w/scripts/00_config_hpc.R")
+} else {
+  source("scripts/00_config.R")
+}
 
 message("=== 10a_clip_botw_to_europe.R ===")
 message("  Subsets BOTW_2025.gpkg to species in data/species_exclusion.rds.")
 message("  Names translated via data/species_name_synonyms.csv before lookup.")
 message("  Output: ", botw_eu_file)
-message("  HPC: No")
+message("  HPC: Yes (single core)")
 
 library(sf)
 sf_use_s2(FALSE)   # BOTW polygons may have self-intersecting edges
 
 #-------------------------------------------------------------------------------
 
-botw_src  <- botw_global_file
-excl_file <- "data/species_exclusion.rds"
-syn_file  <- "data/species_name_synonyms.csv"
+botw_src  <- botw_global_file   # excl_file and syn_file: 00_config.R
 
 # TRUE rebuilds botw_eu_file even if it exists (e.g. after editing syn_file);
 # only affects this script, unlike overwrite in 00_config.R
@@ -120,12 +129,17 @@ if (file.exists(botw_eu_file) && !overwrite && !overwrite_10a) {
 
   #-------------------------------------------------------------------------------
 
+  # temporary name first: a job killed mid-write leaves the old file, and 10b / 11
+  # never read a half-written one
   dir.create(dirname(botw_eu_file), recursive = TRUE, showWarnings = FALSE)
+  tmp_file <- sub(pattern = "\\.gpkg$", replacement = "_part.gpkg", x = botw_eu_file)
   st_write(obj        = botw_sub,
-           dsn        = botw_eu_file,
+           dsn        = tmp_file,
            layer      = "all_species",
            delete_dsn = TRUE,
            quiet      = TRUE)
+  if (!file.rename(from = tmp_file, to = botw_eu_file))
+    stop("Could not rename ", tmp_file, " to ", botw_eu_file, ".")
 
   message("\n  Saved: ", botw_eu_file,
           "  (", n_spp, " species / ", nrow(botw_sub), " polygons)")

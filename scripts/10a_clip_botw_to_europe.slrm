@@ -1,0 +1,31 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/clip_botw.out_%j
+#SBATCH -e ./e4w/messages/clip_botw.err_%j
+#SBATCH -D ./
+#SBATCH -J e4w_clip_botw
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=64000
+#SBATCH --time=12:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 10a: subset the global BirdLife ranges (e4w/species/BOTW_2025.gpkg, 9 GB) to the
+# study species -> e4w/species/BOTW_2025_eu.gpkg. One job, one core; reading the
+# global file takes a few minutes. Memory is generous because the selected polygons
+# (several GB on disk) are held in memory before writing.
+# Needs: e4w/data/species_exclusion.rds (03a), e4w/data/species_name_synonyms.csv (04b).
+# Run after 09b, which excludes the species without a model in any month.
+# Rerun after either of them changed; then rerun 10b (and 11).
+#
+# Submit from the PARENT of e4w (the folder with geospatial_latest_updated.sif):
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/10a_clip_botw_to_europe.slrm
+# The species not found in BirdLife are listed in e4w/messages/clip_botw.err_<jobid>.
+
+module purge
+module load apptainer/1.5.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/10a_clip_botw_to_europe.R

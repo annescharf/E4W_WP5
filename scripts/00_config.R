@@ -25,11 +25,23 @@ dir_occ_raw <- "gbif_occurrence_data_per_species_eu_2016_2025"
 # study area polygon
 eu_file <- "Europe.gpkg"
 
+# species exclusion table (hybrid / marine from 03a, "too few records" from 03c);
+# 06 and 07b skip the excluded species
+excl_file <- "data/species_exclusion.rds"
+
+# months in which each species is present in Europe (04a); 09 and 11 skip the others
+presence_months_file <- "data/species_presence_months.rds"
+
 # BirdLife range polygons, layer name "all_species"
 #   botw_global_file: the global file as received from BirdLife (used by 04a, 04b, 10a, 10b)
 #   botw_eu_file    : subset to the study species, produced by 10a (used by 10b, 11)
 botw_global_file <- "species/BOTW_2025.gpkg"
 botw_eu_file     <- "species/BOTW_2025_eu.gpkg"
+
+# GBIF -> BirdLife name table (04b), used by 10a, 10b and 11; 10b caches the names it
+# looks up online (Global Names Verifier) in syn_cache_file
+syn_file       <- "data/species_name_synonyms.csv"
+syn_cache_file <- "data/synonym_cache.rds"
 
 #-------------------------------------------------------------------------------
 
@@ -43,7 +55,8 @@ botw_eu_file     <- "species/BOTW_2025_eu.gpkg"
 #              for "static" the file name
 #   categorical : TRUE for class data (e.g. soil type); not averaged over years
 #
-# Files are created by scripts/05h_download_env.R (sections A, D2, E, F) and 05a-05f.
+# Files are created by scripts/05i_process_env.R (sections A, B2, D2, E, F; raw files
+# from 05f and 05h_download_env.R) and 05a-05e.
 # Only variables whose files are actually on disk are used (layer_files() in funcs.R checks).
 # ERA5 and snow require credentials run in the user's account (see CLAUDE.md).
 
@@ -66,7 +79,8 @@ env_vars <- data.frame(
     "Elev",
     # static distance to nearest water body (EU-Hydro vector, section E)
     "Dist_water",
-    # yearly artificial light at night (VIIRS EOG VNL annual composite, section F)
+    # artificial light at night: static mean of the available VIIRS EOG VNL annual
+    # composites in years_window (section F; years correlate r = 0.97-0.99 in Europe)
     "ALAN"
   ),
   dir         = c(
@@ -91,7 +105,7 @@ env_vars <- data.frame(
     "annual", "annual", "annual", "annual", "annual", "annual", "annual",
     "annual",
     "static", "static",
-    "annual"
+    "static"
   ),
   file        = c(
     "temp_%Y_%m.tif", "prec_%Y_%m.tif",
@@ -103,7 +117,7 @@ env_vars <- data.frame(
     "%Y.tif",
     "elevation.tif",
     "dist_water.tif",
-    "%Y.tif"
+    "alan_mean.tif"
   ),
   categorical = rep(FALSE, 17),
   stringsAsFactors = FALSE
@@ -126,34 +140,47 @@ occ_max_prethin   <- 4000   # subsample before thinning — computational cap, n
 occ_thin_km       <- 2      # thinning distance ≈ 2× the 1 km modeling resolution (Boria et al. 2014; Veloz 2009)
 occ_max_postthin  <- 2500   # subsample after thinning — computational cap, no literature basis
 
-# Annotation (06, 07)
+# Annotation (06, 07b)
 
 annot_max_year_gap <- 2     # max. years between a record and its layer: monthly variables use the
                             # same calendar month of the nearest year, annual ones the nearest year;
                             # further away -> NA (2 covers land cover 2017-2023 for records 2016-2025)
 
-# Pseudo-absences (07)
+# Pseudo-absences (07b) — target-group background, see methods_review_07b_09.md
 
-pa_factor_sample  <- 12     # first sample this many times the number of records
-pa_factor_keep    <- 10     # finally keep this many times the number of records
-pa_min_dist_deg   <- 0.03   # minimum distance to records (degrees)
-pa_thin_deg       <- 1/60   # one pseudo-absence per grid cell of this size (about 2 km)
+pa_n_background   <- 20000  # background points per species & month, the same number for every
+                            # species: the background must sample all environments of the study
+                            # area (Barbet-Massin et al. 2012: ~10,000; Valavi et al. 2022: 50,000)
+pa_thin_km        <- 2      # one background point per grid cell of this size (km, on EPSG:3035;
+                            # same distance as occ_thin_km for the presences)
 
 # Prediction layers (08)
 
 layer_agg_factor  <- 1      # 1 = native resolution (1 km); e.g. 5 = 5 km
 
-# Models (09)
+# Range masks (10c) for the maps (11): pixels farther than mask_buffer_km from the
+# species' BirdLife range (presence = extant, origin = native or introduced) are NA
+
+mask_buffer_km    <- 500    # buffer around the range (km, geodesic)
+mask_res_deg      <- 0.05   # resolution of the masks (EPSG:4326; ~5 km); the 500 km buffer
+                            # does not need the detail of the 1 km maps
+
+# Models (09) — see methods_review_07b_09.md
 
 mod_min_presences <- 10                    # minimum presences with complete environmental data
-mod_test_perc     <- 0.2                   # share of data kept back as independent test data
-mod_algos         <- c("GAM", "GBM", "GLM", "MAXNET", "RF")
-mod_cv_rep        <- 10                    # cross-validation repeats
-mod_cv_perc       <- 0.8                   # share of training data used for calibration per repeat
-mod_metrics       <- c("TSS", "AUCroc", "KAPPA")  # evaluation metrics ("AUCroc" = ROC of the old scripts)
-mod_tss_start     <- 0.6                   # TSS threshold for models in the ensemble...
-mod_tss_step      <- 0.04                  # ...lowered by this step...
-mod_tss_min       <- 0.4                   # ...until above this value
+mod_algos         <- c("GAM", "GBM", "GLM", "MAXNET", "RFd")  # RFd = random forest with the
+                                           # background down-sampled in each tree (Valavi et al. 2021)
+mod_block_km      <- 100                   # size of the spatial blocks (km, EPSG:3035) used for the
+                                           # test data and the cross-validation folds (Roberts et al. 2017)
+mod_test_perc     <- 0.2                   # share of blocks kept back as independent test data
+mod_cv_folds      <- 5                     # cross-validation folds (blocks assigned at random)
+mod_pca_var       <- 0.95                  # PCA: keep the components explaining this share of variance
+mod_metrics       <- c("BOYCE", "AUCroc", "TSS")  # evaluation metrics; BOYCE = continuous Boyce index,
+                                           # the recommended measure for presence-only data (Leroy et al. 2018)
+mod_ens_metric    <- "BOYCE"               # algorithms are selected and weighted in the ensemble by
+mod_ens_min       <- 0.5                   # their mean cross-validation value of mod_ens_metric; only
+                                           # algorithms with a mean >= mod_ens_min are used (project
+                                           # choice: Boyce > 0 = better than random, 1 = perfect)
 
 seed <- 12345
 
@@ -163,11 +190,14 @@ seed <- 12345
 
 dir_occ_prep  <- "data/occ_prepared"        # 03b
 dir_occ_annot <- "data/occ_annotated"       # 06
-dir_pa        <- "data/pseudoabsences"      # 07
+dir_pa        <- "data/pseudoabsences"      # 07b
+bg_pool_file  <- "data/gbif_background.rds" # 07a: all-bird background pool, read by 07b
 dir_layers    <- "data/prediction_layers"   # 08
 dir_models    <- "results/models"           # 09
 dir_eval      <- "results/evaluation"       # 09, 12
 dir_maps      <- "results/maps"             # 11
+dir_range_check <- "results/range_check"  # 10b
+dir_range_masks <- "data/range_masks"     # 10c
 
 # skip species / months whose output already exists
 overwrite <- FALSE

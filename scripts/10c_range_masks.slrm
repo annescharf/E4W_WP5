@@ -1,0 +1,37 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/range_masks.out_%j
+#SBATCH -e ./e4w/messages/range_masks.err_%j
+#SBATCH -D ./
+#SBATCH -J e4w_range_masks
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=72
+#SBATCH --mem=240000
+#SBATCH --time=12:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 10c: one mask per species (BirdLife range + 500 km) for the maps of 11.
+# One job on a WHOLE NODE (72 species at a time, a few minutes); whole-node jobs do
+# not wait for the CPU limit of the shared-node QOS (QOSGrpCpuLimit).
+# Run after 10a (needs e4w/species/BOTW_2025_eu.gpkg) and before 11.
+# Output: e4w/data/range_masks/<species>.tif and range_masks.csv
+# Masks already made are skipped; resubmit after failures.
+#   - since Slurm 22.05, srun does not take over --cpus-per-task from sbatch: without
+#     SRUN_CPUS_PER_TASK all R processes would share 1 core
+#   - OMP/BLAS threads = 1, so the 72 processes do not each start more threads
+#
+# Submit from the PARENT of e4w (the folder with geospatial_latest_updated.sif):
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/10c_range_masks.slrm
+# Summary at the end of e4w/messages/range_masks.err_<jobid>
+
+module purge
+module load apptainer/1.5.2
+
+export SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/10c_range_masks.R

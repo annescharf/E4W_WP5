@@ -52,6 +52,7 @@
 ###
 ###   Species (first command-line argument, or `species` below):
 ###     "all"           - every species not excluded in data/species_exclusion.rds
+###                       (run after 09b, which excludes species without any model)
 ###     "Genus species" - one species (GBIF name): its row is printed and its map
 ###                       saved, but range_coverage.csv is not overwritten.
 ###                       Use it as a smoke test before a full run.
@@ -64,32 +65,48 @@
 ###      n_inside / n_outside / pct_outside refer to all origin types together)
 ###   results/range_check/range_coverage_no_range.txt — species without a BirdLife match.
 ###   results/range_check/plots/<Genus_species>_range_check.png (GBIF name)
+###     A full run ("all") first deletes the maps of earlier runs, so the folder only
+###     holds the species of this run (e.g. not those 09b excluded since).
 ###
-###   HPC: No — runs locally (a few seconds per species including the map;
-###        7 cores in parallel).
+###   Paths: syn_file, syn_cache_file and dir_range_check are set in 00_config.R
+###   (results/range_check/ locally, e4w/results/range_check/ on the HPC).
+###
+###   HPC: Yes — one whole-node job (10b_check_range_coverage.slrm, 72 cores), because
+###        the BirdLife files and GBIF records are on the HPC (a few seconds per species
+###        including the map). Also runs locally (all physical cores but one).
+###        Pass 2 needs internet (Global Names Verifier). Without it (Raven compute
+###        nodes) or without taxize, pass 2 is skipped with a message and the species stay
+###        "no range"; the names already in syn_cache_file are still used.
 ###
 ### Usage:
-###   Rscript scripts/10b_check_range_coverage.R                    # all species
-###   Rscript scripts/10b_check_range_coverage.R "Ciconia ciconia"  # one species
-###   or set `species` below and source the script in RStudio.
+###   locally (project folder):
+###     Rscript scripts/10b_check_range_coverage.R                    # all species
+###     Rscript scripts/10b_check_range_coverage.R "Ciconia ciconia"  # one species
+###     or set `species` below and source the script in RStudio.
+###   HPC (parent of e4w/):
+###     sbatch e4w/scripts/10b_check_range_coverage.slrm              # all species
 
-source("scripts/00_config.R")
-source("scripts/funcs.R")
+# HPC jobs run from the parent of e4w/, local runs from the project folder
+# (the config also loads funcs.R)
+if (file.exists("e4w/scripts/00_config_hpc.R")) {
+  source("e4w/scripts/00_config_hpc.R")
+} else {
+  source("scripts/00_config.R")
+}
 
 library(sf)
 library(terra)
 library(parallel)
 sf_use_s2(FALSE)   # BirdLife polygons have self-intersecting edges
 
-if (!requireNamespace("taxize", quietly = TRUE))
-  stop("Install 'taxize': install.packages('taxize')")
-
 args    <- commandArgs(trailingOnly = TRUE)
 species <- if (length(args) > 0) args[1] else "all"   # GBIF name, or "all"
 
 message("=== 10b_check_range_coverage.R: ", species, " ===")
 
-n_cores <- max(1L, parallel::detectCores(logical = FALSE) - 1L)
+# SLURM job: the cores it was given; locally: all physical cores but one
+n_cores <- as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", unset = NA))
+if (is.na(n_cores)) n_cores <- max(1L, parallel::detectCores(logical = FALSE) - 1L)
 message("  Using ", n_cores, " core(s).")
 
 flag_threshold  <- 20      # % outside range to flag in console
@@ -98,8 +115,7 @@ make_plots      <- TRUE    # draw one map per species
 min_pct_outside <- 0       # map only species with more than this % of records outside
 plot_extent     <- "all"   # "all" = Europe + records + whole range; "europe" = Europe + records
 
-syn_file         <- "data/species_name_synonyms.csv"
-plot_dir         <- "results/range_check/plots"
+plot_dir         <- file.path(dir_range_check, "plots")
 
 # BirdLife origin codes -> column names of the per-origin % inside
 origin_cols <- c("1" = "pct_in_native",    "2" = "pct_in_reintroduced",
@@ -114,9 +130,18 @@ origin_pal <- c("1" = "#009E73", "2" = "#CC79A7", "3" = "#E69F00",
                 "4" = "#7B3294", "5" = "#8C6D31", "6" = "#BDB000")
 fill_alpha <- "59"   # hex alpha of the cell fill (~35 %)
 
-dir.create("results/range_check", recursive = TRUE, showWarnings = FALSE)
-dir.create("data",                showWarnings = FALSE)
-if (make_plots) dir.create(plot_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(dir_range_check, recursive = TRUE, showWarnings = FALSE)
+if (make_plots) {
+  dir.create(plot_dir, recursive = TRUE, showWarnings = FALSE)
+  # full run: remove the maps of earlier runs (species since excluded would stay)
+  if (species == "all") {
+    old_maps <- list.files(path = plot_dir, pattern = "_range_check\\.png$", full.names = TRUE)
+    if (length(old_maps) > 0) {
+      unlink(x = old_maps)
+      message("  Deleted ", length(old_maps), " maps of the previous run in ", plot_dir, ".")
+    }
+  }
+}
 
 #-------------------------------------------------------------------------------
 # 1. Species files — filter exclusions, apply the single-species choice early
@@ -127,7 +152,6 @@ if (length(rds_files) == 0)
   stop("No .rds files in dir_occ_raw = '", dir_occ_raw, "'")
 
 if (species == "all") {
-  excl_file <- "data/species_exclusion.rds"
   if (file.exists(excl_file)) {
     excl      <- readRDS(excl_file)
     excl_flag <- excl$exclusion[match(basename(rds_files), excl$file)]
@@ -135,7 +159,7 @@ if (species == "all") {
     message("  Exclusion: ", sum(!is.na(excl_flag) & excl_flag), " skipped; ",
             length(rds_files), " remaining.")
   } else {
-    message("  data/species_exclusion.rds not found — checking all species.")
+    message("  ", excl_file, " not found — checking all species.")
   }
 } else {
   rds_files <- rds_files[basename(rds_files) == paste0(sp_file(species), ".rds")]
@@ -361,11 +385,13 @@ no_match_sps <- out$species[!out$has_range]
 if (length(no_match_sps) > 0) {
   message("\nPass 2: synonyms for ", length(no_match_sps), " unmatched species ...")
 
-  cache_file <- "data/synonym_cache.rds"
-  syn_cache  <- if (file.exists(cache_file)) readRDS(cache_file) else list()
+  syn_cache   <- if (file.exists(syn_cache_file)) readRDS(syn_cache_file) else list()
   need_lookup <- no_match_sps[!no_match_sps %in% names(syn_cache)]
 
-  if (length(need_lookup) > 0) {
+  if (length(need_lookup) > 0 && !requireNamespace("taxize", quietly = TRUE)) {
+    message("  taxize is not installed — no online lookup for ", length(need_lookup),
+            " names (install.packages('taxize'), or run 10b where it is installed).")
+  } else if (length(need_lookup) > 0) {
     # gna_verifier: Global Names Verifier (the old gnr_resolve service returns HTTP 404)
     message("  Querying Global Names Verifier for ", length(need_lookup),
             " names in chunks of 50 ...")
@@ -389,8 +415,9 @@ if (length(no_match_sps) > 0) {
         syn_cache[[sp]] <- cands[!is.na(cands) & nzchar(trimws(cands)) & cands != sp]
       }
     }
-    saveRDS(syn_cache, cache_file)
-    message("  Cache saved: ", cache_file)
+    dir.create(dirname(syn_cache_file), recursive = TRUE, showWarnings = FALSE)
+    saveRDS(syn_cache, syn_cache_file)
+    message("  Cache saved: ", syn_cache_file)
   } else {
     message("  All unmatched species found in cache.")
   }
@@ -429,9 +456,9 @@ if (length(no_match_sps) > 0) {
 
 out <- out[order(out$pct_outside, decreasing = TRUE, na.last = TRUE), ]
 if (species == "all") {
-  write.csv(x = out, file = "results/range_check/range_coverage.csv", row.names = FALSE)
+  write.csv(x = out, file = file.path(dir_range_check, "range_coverage.csv"), row.names = FALSE)
   writeLines(text = out$species[!out$has_range],
-             con  = "results/range_check/range_coverage_no_range.txt")
+             con  = file.path(dir_range_check, "range_coverage_no_range.txt"))
 } else {
   print(out)
 }
@@ -442,7 +469,7 @@ message("  Renamed (BirdLife name):  ", sum(!is.na(out$resolved_name)))
 message("  No BirdLife entry:        ", sum(!out$has_range))
 flagged <- !is.na(out$pct_outside) & out$pct_outside > flag_threshold
 message("  Flagged (>", flag_threshold, "% outside): ", sum(flagged))
-if (species == "all") message("  Results: results/range_check/range_coverage.csv")
+if (species == "all") message("  Results: ", file.path(dir_range_check, "range_coverage.csv"))
 if (make_plots) message("  Maps:    ", plot_dir)
 
 ################################################################################
