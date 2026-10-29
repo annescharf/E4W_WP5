@@ -1,0 +1,32 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/bgpool.out_%j
+#SBATCH -e ./e4w/messages/bgpool.err_%j
+#SBATCH -D ./
+#SBATCH -J e4w_bgpool
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=16000
+#SBATCH --time=12:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 07a: build the all-bird background pool (bg_pool_file in 00_config_hpc.R)
+# from the raw GBIF files. One single job; run it before 07b_sample_pseudoabsences.slrm.
+# (Alternatively run 07a locally and copy data/gbif_background.rds to e4w/data/.)
+# The files and folders needed are listed in the header of 07a_build_background_pool.R.
+#
+# Submit from the PARENT of e4w (i.e. /u/ascharf/):
+#   cd /u/ascharf
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/07a_build_background_pool.slrm
+#
+# 07b can then be submitted with a dependency, so it starts only if 07a succeeded:
+#   jid=$(sbatch --parsable e4w/scripts/07a_build_background_pool.slrm)
+#   sbatch --dependency=afterok:$jid e4w/scripts/07b_sample_pseudoabsences.slrm
+
+module purge
+module load apptainer/1.5.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/07a_build_background_pool.R

@@ -48,10 +48,9 @@
 ###
 ###   e4w/data/
 ###     species_exclusion.rds            <- produced by 03a (run locally first)
+###     gbif_occurrence_data_per_species_eu_2016_2025/   <- all per-species .rds files
 ###
 ###   e4w/Europe.gpkg                    <- study area polygon
-###
-###   e4w/gbif_occurrence_data_per_species_eu_2016_2025/   <- all per-species .rds files
 ###
 ###   e4w/geospatial_latest_updated.sif  <- Apptainer container
 ###   (or geospatial_latest_updated.sif in /u/ascharf/ if the slrm path points there)

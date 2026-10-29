@@ -16,7 +16,8 @@
 ###   (pixel_reliability == 3, cloudy → NA; snow/ice is kept, as for the older
 ###   files, see scripts_download_ndvi/B.NDVI_filter_by_reliability.R),
 ###   cropped to the European study extent, and
-###   saved as YYYYmm01.tif in global_MOD13A3.061__1km_monthly_NDVI_filtered/.
+###   saved as YYYYmm01.tif in the NDVI folder of env_vars (on the HPC
+###   data/env/global_MOD13A3.061__1km_monthly_NDVI_filtered_eu/).
 ###   Only months missing from that folder are downloaded; existing files are kept.
 ###
 ###   Credentials (set once, on the HPC login node, in your own account):
@@ -46,7 +47,7 @@
 ###     directory, so run from your home folder (e.g. /u/ascharf/) or put the
 ###     lines there too.
 ###
-###   Output: global_MOD13A3.061__1km_monthly_NDVI_filtered/YYYYmm01.tif
+###   Output: data/env/global_MOD13A3.061__1km_monthly_NDVI_filtered_eu/YYYYmm01.tif
 ###   Temp:   data/ndvi_raw/ndvi_eu_{start}_{end}/ (removed on success)
 ###
 ### HPC: Yes — run as SLURM array job via scripts/05e_ndvi.slrm
@@ -107,9 +108,9 @@ appeears_timeout <- 22 * 3600   # stay below the 24 h SLURM wall time
 #-------------------------------------------------------------------------------
 # Paths
 
-ndvi_src <- "e4w/global_MOD13A3.061__1km_monthly_NDVI_filtered"
+ndvi_src <- env_vars$dir[env_vars$name == "NDVI"]   # NDVI folder of 00_config_hpc.R
 raw_dir  <- file.path("e4w", "data", "ndvi_raw")
-dir.create(ndvi_src, showWarnings = FALSE)
+dir.create(ndvi_src, recursive = TRUE, showWarnings = FALSE)
 
 #-------------------------------------------------------------------------------
 # Study extent

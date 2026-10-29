@@ -1,0 +1,34 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/env_process.out_%j
+#SBATCH -e ./e4w/messages/env_process.err_%j
+#SBATCH -D ./
+#SBATCH -J e4w_env_process
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=48000
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 05i: elevation (A), land-cover heterogeneity (B2), yearly NDVI mean and
+# variation (D2), distance to water (E) and mean night lights (F) on the common 1 km grid.
+# One task. Run after 05a (land cover), 05d/05e (NDVI), 05f and 05h are complete.
+#
+# Copy these inputs to the HPC first (they are made / downloaded locally by 05f and 05h):
+#   e4w/data/env/dist_water/raw/   EU-Hydro GeoPackages from 05f_download_euhydro.R
+#   e4w/data/env/alan/raw/         VNL average_masked .dat.tif.gz files (section F)
+#   e4w/data/env/elevation/raw/    WorldClim elevation from 05h_download_env.R (local)
+# Existing outputs are skipped, so the job can simply be resubmitted after adding
+# inputs. A failed section makes the job exit with status 1; see the .out file.
+#
+# Submit from the PARENT of e4w (i.e. /u/ascharf/):
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/05i_process_env.slrm
+# Then check all layers: sbatch e4w/scripts/05g_check_downloads.slrm
+
+module purge
+module load apptainer/1.5.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/05i_process_env.R

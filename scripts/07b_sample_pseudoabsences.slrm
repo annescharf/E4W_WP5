@@ -1,0 +1,40 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/pseudoabs.out_%A_%a
+#SBATCH -e ./e4w/messages/pseudoabs.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_pseudoabs
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --array=1-300
+#SBATCH --mem=16000
+#SBATCH --time=12:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 07b: draw target-group background pseudo-absences per species and annotate
+# them with the environment closest in time. One array task per species; the task
+# number is the position of the species in the alphabetical list of
+# e4w/data/occ_annotated/*.rds (output of 06) without the species excluded in
+# e4w/data/species_exclusion.rds (~524 species; the number is printed in the log).
+# The full list of files and folders needed is in the header of 07b_sample_pseudoabsences.R.
+#
+# Needs: the background pool from 07a (e4w/data/gbif_background.rds), the annotated
+# occurrences from 06, and the environmental layers used in 06. Each task loads the
+# whole pool (~1-2 GB in memory), hence --mem=16000.
+#
+# Submit from the PARENT of e4w (i.e. /u/ascharf/) in batches of at most 300:
+#   cd /u/ascharf
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/07b_sample_pseudoabsences.slrm                      # species 1-300
+#   sbatch --array=301-524   e4w/scripts/07b_sample_pseudoabsences.slrm    # check the number: the
+#                                                                          # first log prints "N species
+#                                                                          # (array indices 1-N)"
+# Species already done are skipped (overwrite = FALSE), so a batch can simply
+# be resubmitted after failures.
+
+module purge
+module load apptainer/1.5.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/07b_sample_pseudoabsences.R $SLURM_ARRAY_TASK_ID

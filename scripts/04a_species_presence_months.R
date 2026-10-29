@@ -53,7 +53,7 @@
 ###     species, month (1-12), present (TRUE/FALSE), month_type
 ###     month_type: "resident", "breeding", "non_breeding", "migration", "absent"
 ###
-###   Months with present = FALSE are skipped by 11_predict.R.
+###   Months with present = FALSE are skipped by 11a–11c (11_predict_core.R).
 ###
 ### HPC: No — single pass over lookup tables, completes in seconds.
 ###
@@ -64,7 +64,7 @@ source("scripts/00_config.R")
 message("=== 04a_species_presence_months.R ===")
 message("  Combines MigratorySpeciesDatabase.xlsx + BOTW seasonal polygons")
 message("  to assign presence/absence per species × calendar month.")
-message("  Output: data/species_presence_months.rds — used by 11_predict.R.")
+message("  Output: data/species_presence_months.rds — used by 11a–11c (11_predict_core.R).")
 message("  HPC: No")
 
 library(readxl)
@@ -297,7 +297,7 @@ message("\nPresence characterisation across GBIF species:")
 message("  Residents (all months present)            : ", resident)
 message("  Species with month-level presence data    : ", in_db)
 message("  Species x month combinations excluded     : ", n_absent,
-        "  (present = FALSE; 11_predict.R skips these)")
+        "  (present = FALSE; 11a–11c skip these)")
 message("Saved to ", out_rds)
 
 #-------------------------------------------------------------------------------

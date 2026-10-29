@@ -32,7 +32,7 @@
 #   sbatch e4w/scripts/05b_era5.slrm
 
 module purge
-module load apptainer/1.2.2
+module load apptainer/1.5.2
 
 srun apptainer exec geospatial_latest_updated.sif \
     Rscript e4w/scripts/05b_era5_year.R $SLURM_ARRAY_TASK_ID

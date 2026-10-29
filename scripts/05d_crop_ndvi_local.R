@@ -22,7 +22,7 @@
 ###   in place until you delete them yourself after the swap.
 ###   Files already in out_dir are skipped, so an interrupted run can be restarted.
 ###
-###   Unlike the former section D0 of 06_download_env.R, now 05h (crop in place, source grid kept), the
+###   Unlike the former section D0 of 06_download_env.R (crop in place, source grid kept), the
 ###   result lines up cell by cell with the new 05e months and the 05a land cover.
 ###
 ###   Output: global_MOD13A3.061__1km_monthly_NDVI_filtered_eu/YYYYmm01.tif

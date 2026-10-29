@@ -1,0 +1,59 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/fit.out_%A_%a
+#SBATCH -e ./e4w/messages/fit.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_fit
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=72
+#SBATCH --mem=240000
+#SBATCH --array=1-16
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 09: fit one biomod2 ensemble per species & calendar month.
+# The list of all species x months (~524 species, without the species excluded in
+# e4w/data/species_exclusion.rds and the months a species is absent from Europe) is
+# split into N_TASKS slices; each array task takes a WHOLE NODE (72 cores, 240 GB) and
+# fits its slice, N_PROC species x months at a time, one per core (biomod2 on 1 core).
+# Whole-node jobs do not count against the CPU limit of the shared-node QOS, which
+# kept the earlier 8-core tasks pending (QOSGrpCpuLimit). At most 8 jobs per user run
+# at the same time; the other array tasks wait in the queue.
+# The full list of files and folders needed is in the header of 09_fit_models.R.
+#
+# N_TASKS must equal the last number of --array (the slices are fixed by it); keep it
+# the same when resubmitting single tasks, otherwise the slices change.
+#   - since Slurm 22.05, srun does not take over --cpus-per-task from sbatch: without
+#     SRUN_CPUS_PER_TASK all R processes would share 1 core
+#   - OMP/BLAS threads = 1, so the 72 processes do not each start more threads
+#   - if processes run out of memory ("ended without result (out of memory?)" in the
+#     log), lower N_PROC (e.g. 48): fewer processes share the 240 GB
+#
+# Submit from the PARENT of e4w (the folder with geospatial_latest_updated.sif):
+#   mkdir -p e4w/messages
+#   sbatch --array=1 e4w/scripts/09_fit_models.slrm     # test: slice 1 of 16 only
+#   sbatch --array=2-16 e4w/scripts/09_fit_models.slrm  # the rest, after the test
+# After the test: e4w/messages/fit.err_<jobid>_1 has one line per species x month with
+# its duration and the total time; check memory and CPU use with
+#   sacct -j <jobid> -o JobID,Elapsed,TotalCPU,MaxRSS
+# (TotalCPU close to 72 x Elapsed means all cores were used). Each species x month has
+# its own biomod2 log: e4w/results/models/<species>/m<MM>_log.txt
+# Status of all species x months (done / no model / error / killed), and which slices to
+# resubmit, without reading the logs (login node, ~1 min; writes e4w/results/fit_status.txt):
+#   apptainer exec geospatial_latest_updated.sif Rscript e4w/scripts/09b_check_fits.R 16
+# Months already done are skipped (overwrite = FALSE), so a task that ran out of time
+# can simply be resubmitted: sbatch --array=<task numbers> e4w/scripts/09_fit_models.slrm
+
+N_TASKS=16
+N_PROC=72
+
+module purge
+module load apptainer/1.5.2
+
+export SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/09_fit_models.R $SLURM_ARRAY_TASK_ID $N_TASKS $N_PROC

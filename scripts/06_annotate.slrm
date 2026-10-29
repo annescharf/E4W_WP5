@@ -8,14 +8,15 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --array=1-300
 #SBATCH --mem=8000
-#SBATCH --time=04:00:00
+#SBATCH --time=12:00:00
 #SBATCH --mail-type=all
 #SBATCH --mail-user=ascharf@ab.mpg.de
 
 # Step 06: annotate the prepared occurrences (e4w/data/occ_prepared, from 03b) with
 # the environmental layers closest in time. One array task per species; the task
 # number is the position of the species in the alphabetical list of
-# e4w/data/occ_prepared/*.rds (~1136 species).
+# e4w/data/occ_prepared/*.rds without the species excluded in
+# e4w/data/species_exclusion.rds (~524 species; the number is printed in the log).
 #
 # Run 05g_check_downloads.slrm first: 06 stops if a variable has no files at all,
 # and missing months/years become NA (see annot_max_year_gap in 00_config_hpc.R).
@@ -24,15 +25,14 @@
 #   cd /u/ascharf
 #   mkdir -p e4w/messages
 #   sbatch e4w/scripts/06_annotate.slrm                      # species 1-300
-#   sbatch --array=301-600   e4w/scripts/06_annotate.slrm
-#   sbatch --array=601-900   e4w/scripts/06_annotate.slrm
-#   sbatch --array=901-1136  e4w/scripts/06_annotate.slrm    # check the number:
-#                                                            # ls e4w/data/occ_prepared | wc -l
+#   sbatch --array=301-524   e4w/scripts/06_annotate.slrm    # check the number: the first
+#                                                            # log prints "N species (array
+#                                                            # indices 1-N)"
 # Species already annotated are skipped (overwrite = FALSE), so a batch can simply
 # be resubmitted after failures.
 
 module purge
-module load apptainer/1.2.2
+module load apptainer/1.5.2
 
 srun apptainer exec geospatial_latest_updated.sif \
     Rscript e4w/scripts/06_annotate_occurrences.R $SLURM_ARRAY_TASK_ID

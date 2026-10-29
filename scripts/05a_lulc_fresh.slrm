@@ -26,7 +26,14 @@
 #   sbatch e4w/scripts/05a_lulc_fresh.slrm
 
 module purge
-module load apptainer/1.2.2
+module load apptainer/1.5.2
+
+# since Slurm 22.05, srun does not take over --cpus-per-task from sbatch: without
+# SRUN_CPUS_PER_TASK the mclapply processes would share 1 core; OMP/BLAS threads = 1,
+# so each process does not start further threads
+export SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
 
 srun apptainer exec geospatial_latest_updated.sif \
     Rscript e4w/scripts/05a_lulc_year_fresh.R $SLURM_ARRAY_TASK_ID

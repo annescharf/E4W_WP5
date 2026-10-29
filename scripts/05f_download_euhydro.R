@@ -60,7 +60,7 @@
 ###   to ~/.Renviron (restart R afterwards).  The script checks the file and says
 ###   what is wrong if it cannot be used.
 ###
-###   Output: data/env/dist_water/raw/<...>.gpkg — used by 05h_download_env.R section E.
+###   Output: data/env/dist_water/raw/<...>.gpkg — used by 05i_process_env.R section E.
 ###
 ###   HPC: No — one 4 GB download; run in your own account (service key).
 ###
@@ -272,6 +272,6 @@ if (!keep_zip) unlink(x = done_zips)
 unlink(x = task_file)
 
 message("\nDone. GeoPackage(s):\n  ", paste(gpkg, collapse = "\n  "))
-message("Next: Rscript scripts/05h_download_env.R  (section E computes dist_water.tif)")
+message("Next: copy data/env/dist_water/raw/ to the HPC, then 05i_process_env.R (section E computes dist_water.tif)")
 
 ################################################################################

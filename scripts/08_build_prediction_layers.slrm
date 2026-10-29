@@ -1,0 +1,36 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/pred_layers.out_%A_%a
+#SBATCH -e ./e4w/messages/pred_layers.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_pred_layers
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=1
+#SBATCH --array=1-36
+#SBATCH --mem=16000
+#SBATCH --time=12:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 08: environmental layers for the predictions (11). One array task per
+# prediction set x month:
+#   1-12  "avg"   (mean over years_window), January-December
+#   13-24 last complete year, January-December
+#   25-36 running year, January-December (months without data are skipped)
+# Static variables are built by task 1 only.
+#
+# Run after all 05 steps are complete (05g_check_downloads.slrm without problems).
+#
+# Submit from the PARENT of e4w (i.e. /u/ascharf/):
+#   cd /u/ascharf
+#   mkdir -p e4w/messages
+#   sbatch e4w/scripts/08_build_prediction_layers.slrm
+# Up-to-date layers are skipped (see the 08 header: rebuilt only if their input
+# files changed), so the job can simply be resubmitted after failures or rerun
+# every year, e.g. only some tasks: sbatch --array=5,17 ...
+
+module purge
+module load apptainer/1.5.2
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/08_build_prediction_layers.R $SLURM_ARRAY_TASK_ID
