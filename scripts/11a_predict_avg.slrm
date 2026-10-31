@@ -1,0 +1,74 @@
+#!/bin/bash -l
+#SBATCH -o ./e4w/messages/pred_avg.out_%A_%a
+#SBATCH -e ./e4w/messages/pred_avg.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_pred_avg
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=72
+#SBATCH --mem=240000
+#SBATCH --array=1-32
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 11a: habitat suitability maps for the average month over years_window (avg, 12
+# months), per species & calendar month with a model from 09, masked with the range
+# masks of 10c (code: 11_predict_core.R). The list of all species x months (the same
+# as 09) is split into N_TASKS slices; each array task takes a WHOLE NODE (72 cores,
+# 240 GB) and projects its slice, N_PROC species x months at a time. Whole-node jobs
+# do not count against the CPU limit of the shared-node QOS (QOSGrpCpuLimit). At most
+# 8 jobs per user run at the same time (11a, 11b and 11c together); the other array
+# tasks wait in the queue.
+# Run after 08 (prediction layers), 09 + 09b (models) and 10c (range masks).
+#
+# Time (local test, 2026-10-29): one map of one species x month with all 5 algorithms
+# took 8 min for 1.44 million 1 km cells (3.2 GB memory); Europe has ~10 million land
+# cells, i.e. ~1 h per species x month. ~4000 species x months with a model -> ~4000
+# core hours: 32 slices of ~125 species x months, ~5 h each with 16 processes
+# (11b: 4.5-6 h); 8 run at the same time -> ~1 day per set plus queue time (the
+# running year: fewer months).
+# These are upper limits: only the extent of the range mask is projected, so species
+# with small ranges take a fraction of the time (test: 4 % of the grid, 1/5 of the time).
+# Disk: each process writes ~1 GB of temporary rasters to e4w/results/maps/tmp
+# (~130 GB with 8 nodes x 16 processes; deleted after each species x month); the maps
+# themselves take ~10-20 MB each (~4000 per set). Check the quota before submitting.
+#
+# N_TASKS must equal the last number of --array (the slices are fixed by it); keep it
+# the same when resubmitting single tasks, otherwise the slices change.
+#   - N_PROC = 16, not 72: each process holds 1 km layers of all of Europe; terra
+#     gets 0.5 x 240 GB / N_PROC each. A test of 11b with N_PROC = 24 reached MaxRSS
+#     ~232 GiB (the memory of the node); 11b with 16 (2026-10-30, job 31701123): MaxRSS
+#     169-212 GiB, 4.5-6 h per slice, ~16 cores busy. Do not raise N_PROC; if processes
+#     run out of memory ("ended without result (out of memory?)"), lower it
+#   - since Slurm 22.05, srun does not take over --cpus-per-task from sbatch: without
+#     SRUN_CPUS_PER_TASK all R processes would share 1 core
+#   - OMP/BLAS threads = 1, so the processes do not each start more threads
+#
+# Submit from the PARENT of e4w (the folder with geospatial_latest_updated.sif):
+#   mkdir -p e4w/messages
+#   sbatch --array=1 e4w/scripts/11a_predict_avg.slrm      # test: slice 1 of 32 only
+#   sbatch --array=2-32 e4w/scripts/11a_predict_avg.slrm   # the rest, after the test
+# After the test: e4w/messages/pred_avg.err_<jobid>_1 has one line per species x month
+# with its duration and the total time; check memory and CPU use with
+#   sacct -j <jobid> -o JobID,Elapsed,TotalCPU,MaxRSS
+# Each species x month has its own log: e4w/results/maps/logs/<set>/<species>_m<MM>_log.txt
+# Status of all species x months of the three sets, which slices to resubmit and the
+# temporary files left by killed processes, without reading the logs (login node,
+# ~1 min; writes e4w/results/predict_status.txt):
+#   apptainer exec geospatial_latest_updated.sif Rscript e4w/scripts/11d_check_predictions.R 32
+# Maps already made are skipped (overwrite = FALSE), so a task that ran out of time can
+# simply be resubmitted: sbatch --array=<task numbers> e4w/scripts/11a_predict_avg.slrm
+
+N_TASKS=32
+N_PROC=16
+
+module purge
+module load apptainer/1.5.2
+
+export SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+
+srun apptainer exec geospatial_latest_updated.sif \
+    Rscript e4w/scripts/11a_predict_avg.R $SLURM_ARRAY_TASK_ID $N_TASKS $N_PROC

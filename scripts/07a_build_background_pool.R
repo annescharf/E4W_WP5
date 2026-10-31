@@ -37,7 +37,7 @@
 ###     funcs.R                            <- read_study_area()
 ###     07a_build_background_pool.R
 ###     07a_build_background_pool.slrm     <- SLURM submission script
-###   e4w/Europe.gpkg                      <- study area polygon (eu_file)
+###   e4w/data/Europe.gpkg                 <- study area polygon (eu_file)
 ###   e4w/data/gbif_occurrence_data_per_species_eu_2016_2025/
 ###                                        <- raw GBIF files, one .rds per species (dir_occ_raw,
 ###                                           from 02); ALL species, the excluded ones too:

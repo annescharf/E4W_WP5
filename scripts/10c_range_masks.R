@@ -1,13 +1,14 @@
 ### E4Warning
 ### Habitat suitability of European birds by month
-### 10c - Range masks for the maps: BirdLife range + 500 km buffer per species
+### 10c - Range masks for the maps: BirdLife range + 200 km buffer per species
 ### Authors: Anne K Scharf
 ###
 ### Summary:
 ###   For every modelled species, rasterises its BirdLife range (presence = 1 extant;
 ###   origin 1 native and 3 introduced, e.g. parakeets whose only European range is
-###   introduced) and buffers it by mask_buffer_km (500 km, geodesic). 11 sets the map
-###   pixels outside this mask to NA (the species cannot occur there).
+###   introduced) and buffers it by mask_buffer_km (200 km, geodesic; why 200 km:
+###   docs/decisions/range_buffer_choice.md). 11 sets the map pixels outside this mask
+###   to NA (the species cannot occur there).
 ###
 ###   Raster instead of vector buffer: buffering the full-resolution BirdLife polygons
 ###   (st_union + st_buffer) takes more than 10 min per large range with sf's planar
@@ -18,7 +19,8 @@
 ###   species.
 ###   Grid: the study area (Europe.gpkg) + 15 deg longitude / 5 deg latitude on each
 ###   side, i.e. > 500 km everywhere (15 deg longitude = 540 km at 71 N), so range parts
-###   outside the grid are always more than 500 km from the study area.
+###   outside the grid are always farther than the buffer (up to 500 km) from the study
+###   area.
 ###
 ###   Species: those in dir_occ_annot without the species excluded in excl_file (the
 ###   ones 09b excluded for having no model are kept, the same list as 09 and 11).
@@ -29,9 +31,10 @@
 ###                          (all NA if the range is farther than that from Europe)
 ###     range_masks.csv      species, botw_name, has_range (FALSE: no BirdLife range
 ###                          found, 11 leaves the maps of the species unmasked),
-###                          cells_range, cells_mask
-###   Existing masks are skipped (overwrite = FALSE). Rerun with overwrite = TRUE after
-###   10a, syn_file or the buffer settings changed.
+###                          cells_range, cells_mask, buffer_km (of the mask)
+###   Existing masks are skipped (overwrite = FALSE) if they were made with the current
+###   mask_buffer_km; masks with another buffer are made again. Rerun with
+###   overwrite = TRUE after 10a or syn_file changed.
 ###
 ### HPC: Yes — one whole-node job (10c_range_masks.slrm, 72 species at a time; a few
 ###   minutes). Also runs locally (all physical cores but one; ~10 min).
@@ -100,7 +103,7 @@ make_mask <- function (k) {
   sp <- species[k]
   nm <- botw_name[k]
   row <- data.frame(species = sp, botw_name = nm, has_range = NA, cells_range = NA_real_,
-                    cells_mask = NA_real_, stringsAsFactors = FALSE)
+                    cells_mask = NA_real_, buffer_km = mask_buffer_km, stringsAsFactors = FALSE)
 
   tryCatch({
     raw <- st_read(dsn   = botw_eu_file,
@@ -143,11 +146,14 @@ make_mask <- function (k) {
 csv_file <- file.path(dir_range_masks, "range_masks.csv")
 old      <- if (file.exists(csv_file)) read.csv(file = csv_file, stringsAsFactors = FALSE) else NULL
 
-# done: mask on disk, or "no range" in the table of an earlier run (same BirdLife name)
-done <- file.exists(mask_file_of(species))
+# done: mask on disk made with the current buffer (buffer_km in the table of an earlier
+# run), or "no range" in that table (same BirdLife name)
+done <- rep(FALSE, length(species))
 if (!is.null(old)) {
+  if (is.null(old$buffer_km)) old$buffer_km <- NA_real_   # table of a run before buffer_km was recorded
   j    <- match(species, old$species)
-  done <- done | (!is.na(j) & old$has_range[j] %in% FALSE & old$botw_name[j] %in% botw_name)
+  done <- (file.exists(mask_file_of(species)) & !is.na(j) & old$buffer_km[j] %in% mask_buffer_km) |
+          (!is.na(j) & old$has_range[j] %in% FALSE & old$botw_name[j] %in% botw_name)
 }
 if (overwrite) done[] <- FALSE
 todo <- which(!done)
@@ -163,7 +169,7 @@ if (any(failed_proc))
 new  <- do.call(rbind, res[!failed_proc])   # NULL when nothing was to do
 
 # table: the new rows, and the rows of the earlier run for the species skipped
-cols <- c("species", "botw_name", "has_range", "cells_range", "cells_mask")
+cols <- c("species", "botw_name", "has_range", "cells_range", "cells_mask", "buffer_km")
 tab  <- rbind(new, if (!is.null(old)) old[old$species %in% species[done], cols])
 tab <- tab[order(tab$species), ]
 write.csv(x = tab, file = csv_file, row.names = FALSE)

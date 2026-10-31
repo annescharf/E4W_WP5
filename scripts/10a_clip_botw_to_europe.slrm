@@ -11,9 +11,9 @@
 #SBATCH --mail-type=all
 #SBATCH --mail-user=ascharf@ab.mpg.de
 
-# Step 10a: subset the global BirdLife ranges (e4w/species/BOTW_2025.gpkg, 9 GB) to the
-# study species -> e4w/species/BOTW_2025_eu.gpkg. One job, one core; reading the
-# global file takes a few minutes. Memory is generous because the selected polygons
+# Step 10a: subset the global BirdLife ranges (e4w/data/species/BOTW_2025.gpkg, 9 GB)
+# to the study species -> e4w/data/species/BOTW_2025_eu.gpkg. One job, one core;
+# reading the global file takes a few minutes. Memory is generous because the selected polygons
 # (several GB on disk) are held in memory before writing.
 # Needs: e4w/data/species_exclusion.rds (03a), e4w/data/species_name_synonyms.csv (04b).
 # Run after 09b, which excludes the species without a model in any month.

@@ -18,7 +18,7 @@
 # (usethis::edit_r_environ() opens the file to add them)
 #
 # The download covers years_window (the last 10 complete years, see 00_config.R).
-# Output: one .rds per species in gbif_occurrence_data_per_species_eu_<first>_<last>/
+# Output: one .rds per species in data/gbif_occurrence_data_per_species_eu_<first>_<last>/
 # Afterwards set dir_occ_raw in 00_config.R to that folder.
 #
 # If the script is interrupted after the download was submitted, set resume_key
@@ -60,7 +60,7 @@ if (any(creds == "")) {
 # (records are cut to the study-area polygon in script 03)
 download_area <- "POLYGON((-26.01051 33.20471,-25.27652 33.20471,47.9298 32.46067,48.89006 71.94297,-25.27652 71.22729,-26.01051 71.22729,-26.01051 33.20471))"
 
-dir_download <- "gbif_download"
+dir_download <- "data/gbif_download"
 dir.create(dir_download, showWarnings = FALSE)
 key_file <- file.path(dir_download, "download_key.txt")
 
@@ -139,7 +139,7 @@ read_tsv_chunked(
 message("All chunks processed. Total species records: ", n_records)
 
 # convert per-species TSVs to RDS
-dir_out   <- sprintf("gbif_occurrence_data_per_species_eu_%d_%d",
+dir_out   <- sprintf("data/gbif_occurrence_data_per_species_eu_%d_%d",
                      min(years_window), max(years_window))
 dir.create(dir_out, showWarnings = FALSE)
 

@@ -11,10 +11,10 @@
 #SBATCH --mail-type=all
 #SBATCH --mail-user=ascharf@ab.mpg.de
 
-# Step 10c: one mask per species (BirdLife range + 500 km) for the maps of 11.
+# Step 10c: one mask per species (BirdLife range + 200 km) for the maps of 11.
 # One job on a WHOLE NODE (72 species at a time, a few minutes); whole-node jobs do
 # not wait for the CPU limit of the shared-node QOS (QOSGrpCpuLimit).
-# Run after 10a (needs e4w/species/BOTW_2025_eu.gpkg) and before 11.
+# Run after 10a (needs e4w/data/species/BOTW_2025_eu.gpkg) and before 11.
 # Output: e4w/data/range_masks/<species>.tif and range_masks.csv
 # Masks already made are skipped; resubmit after failures.
 #   - since Slurm 22.05, srun does not take over --cpus-per-task from sbatch: without

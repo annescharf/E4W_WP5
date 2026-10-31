@@ -4,7 +4,7 @@
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   The older monthly NDVI files in global_MOD13A3.061__1km_monthly_NDVI_filtered/
+###   The older monthly NDVI files in data/global_MOD13A3.061__1km_monthly_NDVI_filtered/
 ###   are global (43202 x 21601 cells, ~600 MB each, ~200 GB in total). 05e writes new
 ###   months for Europe only. This script brings every existing file to exactly the
 ###   same extent and grid as 05e_ndvi_year.R does:
@@ -25,7 +25,7 @@
 ###   Unlike the former section D0 of 06_download_env.R (crop in place, source grid kept), the
 ###   result lines up cell by cell with the new 05e months and the 05a land cover.
 ###
-###   Output: global_MOD13A3.061__1km_monthly_NDVI_filtered_eu/YYYYmm01.tif
+###   Output: data/global_MOD13A3.061__1km_monthly_NDVI_filtered_eu/YYYYmm01.tif
 ###
 ###   HPC: No — local disk, run in your own account (the NDVI folder belongs to it);
 ###   ~10-30 min on 4 cores.
@@ -41,7 +41,7 @@ library(terra)
 library(parallel)
 terraOptions(memfrac = 0.2, progress = 0)
 
-ndvi_src <- "global_MOD13A3.061__1km_monthly_NDVI_filtered"
+ndvi_src <- "data/global_MOD13A3.061__1km_monthly_NDVI_filtered"
 out_dir  <- paste0(ndvi_src, "_eu")
 n_cores  <- min(4L, max(1L, parallel::detectCores(logical = FALSE) - 1L))
 

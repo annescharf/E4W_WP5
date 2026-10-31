@@ -10,7 +10,7 @@
 ###   MAXNET and RFd (down-sampled random forest) models on the presences (06) and the
 ###   target-group background (07b), evaluated with spatial blocks, and saves the
 ###   ensemble model, the PCA and the evaluation per species × month.
-###   The methods follow methods_review_07b_09.md (2026-10-26):
+###   The methods follow docs/decisions/methods_review_07b_09.md (2026-10-26):
 ###
 ###   - Months in which the species is absent from Europe (04a, presence_months_file)
 ###     are not fitted; 11 skips them as well.

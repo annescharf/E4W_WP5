@@ -5,8 +5,8 @@
 ###
 ### Summary:
 ###   Reads data/species_presence_months_missing.csv (produced by 04a) and tries to
-###   find matching names in BOTW (botw_global_file, species/BOTW_2025.gpkg) and
-###   MigratorySpeciesDatabase.xlsx using:
+###   find matching names in BOTW (botw_global_file, data/species/BOTW_2025.gpkg) and
+###   data/MigratorySpeciesDatabase.xlsx using:
 ###     1. Fuzzy string matching (base R adist, normalised by string length)
 ###     2. Genus-level matching: if the genus matches exactly, rank candidates by
 ###        epithet similarity
@@ -61,7 +61,7 @@ message(length(botw_names), " unique names in BOTW.")
 
 mon_names <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun",
                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-db        <- read_excel(path      = "MigratorySpeciesDatabase.xlsx",
+db        <- read_excel(path      = "data/MigratorySpeciesDatabase.xlsx",
                         sheet     = 1,
                         col_types = "text")
 db_names  <- sort(unique(as.character(db$species)))

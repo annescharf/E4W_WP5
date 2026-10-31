@@ -16,7 +16,7 @@
 # one per core; whole-node jobs do not wait for the CPU limit of the shared-node QOS
 # (QOSGrpCpuLimit).
 # Run after 09b and 10a (only species with exclusion = FALSE in species_exclusion.rds;
-# needs e4w/species/BOTW_2025_eu.gpkg).
+# needs e4w/data/species/BOTW_2025_eu.gpkg).
 # Output: e4w/results/range_check/range_coverage.csv, range_coverage_no_range.txt and
 #   plots/<species>_range_check.png
 #   - since Slurm 22.05, srun does not take over --cpus-per-task from sbatch: without

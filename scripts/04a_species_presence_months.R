@@ -4,9 +4,9 @@
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   Combines MigratorySpeciesDatabase.xlsx with the BirdLife seasonal polygon types
-###   in the global BirdLife file (botw_global_file, species/BOTW_2025.gpkg) to determine, for each GBIF species × month,
-###   whether the species is present in Europe.
+###   Combines data/MigratorySpeciesDatabase.xlsx with the BirdLife seasonal polygon types
+###   in the global BirdLife file (botw_global_file, data/species/BOTW_2025.gpkg) to
+###   determine, for each GBIF species × month, whether the species is present in Europe.
 ###
 ###   MigratorySpeciesDatabase month column codes:
 ###     "2"  = species in Europe as breeder this month
@@ -47,7 +47,7 @@
 ###   Only species with exclusion = FALSE in data/species_exclusion.rds are processed;
 ###   excluded species (hybrids, marine) are silently skipped.
 ###   At the end the script reports included species that could not be matched to
-###   BOTW or MigratorySpeciesDatabase.xlsx (potential name mismatches).
+###   BOTW or data/MigratorySpeciesDatabase.xlsx (potential name mismatches).
 ###
 ###   Output: data/species_presence_months.rds / .csv
 ###     species, month (1-12), present (TRUE/FALSE), month_type
@@ -73,7 +73,7 @@ sf_use_s2(FALSE)
 
 #-------------------------------------------------------------------------------
 
-migr_file  <- "MigratorySpeciesDatabase.xlsx"
+migr_file  <- "data/MigratorySpeciesDatabase.xlsx"
 syn_file   <- "data/species_name_synonyms.csv"
 man_file   <- "data/species_presence_manual.csv"
 dir.create("data", showWarnings = FALSE)

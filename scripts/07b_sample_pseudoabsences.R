@@ -35,7 +35,7 @@
 ###   background includes the places the species uses, and with a target-group
 ###   background removing them would remove background exactly in the well-surveyed
 ###   places where the species occurs, partly undoing the bias correction.
-###   See methods_review_07b_09.md.
+###   See docs/decisions/methods_review_07b_09.md.
 ###
 ###   Alternative not used (for now): eBird complete checklists instead of GBIF.
 ###   GBIF records are presence-only: a missing record does not mean the species was
