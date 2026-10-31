@@ -14,25 +14,26 @@ Habitat suitability models for every bird species in Europe (see `CLAUDE.md`):
 | Folder | Content |
 |---|---|
 | `scripts/` | Current pipeline, one step per script |
-| `scripts_old/` | Scripts from 2023 (Murat Biricik), kept for reference |
-| `gbif_ocurrence_data_per_species_all_eu/` | GBIF records, one `.rds` per species (2013–2022) |
-| `global_MOD13A3.061__1km_monthly_NDVI_filtered/` | Monthly NDVI, MODIS MOD13A3 v061, 1 km, `YYYYMM01.tif` |
-| `Europe.gpkg` | Study area polygon (**to be added**) |
-| `data/` | Intermediate data (made by the scripts) |
+| `data/` | Input data and intermediate data (made by the scripts), among them: |
+| `data/gbif_occurrence_data_per_species_eu_2016_2025/` | GBIF records, one `.rds` per species (02) |
+| `data/global_MOD13A3.061__1km_monthly_NDVI_filtered_eu/` | Monthly NDVI, MODIS MOD13A3 v061, 1 km, cropped to Europe, `YYYYMM01.tif` (05d, 05e) |
+| `data/species/` | BirdLife range maps 2025 (`BOTW_2025.gpkg`; `BOTW_2025_eu.gpkg` from 10a) |
+| `data/Europe.gpkg` | Study area polygon (01) |
+| `OLD/` | Archive: scripts from 2023 (Murat Biricik), the old maps `keeper_HSM/`, the 2022 GBIF download; not used by the pipeline |
 | `results/` | Models, evaluation, maps (made by the scripts) |
 
 ## Pipeline (`scripts/`)
 
-All scripts are run from the project folder, e.g. `Rscript scripts/02_download_gbif.R`; on the HPC from the parent of `e4w/` with the `.slrm` file of the step (see its header). The per-species steps can also be run for one species: `Rscript scripts/09_fit_models.R 5`. A step skips output that already exists (`overwrite` in `00_config.R`).
+All scripts are run from the project folder, e.g. `Rscript scripts/02_download_gbif.R`; on the HPC from the parent of `e4w/` with the `.slrm` file of the step (see its header). The per-species steps can also be run for one species: `Rscript scripts/06_annotate_occurrences.R 5` (09 takes a slice of the species × months instead, see its header). A step skips output that already exists (`overwrite` in `00_config.R`).
 
-Order: 01 → 02 → 03a → 03b → 03c → 04a → 04b → 05a–05h → 06 → 07 → 08 → 09 → 10a → 10b → 11 → 12.
-The script table, data flow, variables and credentials are in [`pipeline_overview.md`](pipeline_overview.md).
+Order: 01 → 02 → 03a → 03b → 03c → 04a → 04b → 05a–05i → 06 → 07a → 07b → 08 → 09 → 09b → 10a → 10b → 10c → 11a, 11b, 11c → 11d → 12.
+The script table, data flow, variables and credentials are in [`docs/pipeline_overview.md`](docs/pipeline_overview.md).
 
 ## Differences from the 2023 scripts (`scripts_old/`)
 - **Records keep their year.** Records and pseudo-absences take environmental values from the month and year they belong to, instead of long-term averages.
 - **Pseudo-absences have dates,** drawn from the years of the records of the same month.
 - **Three prediction sets per month** (average month, most recent complete year, running year) instead of one.
-- **The PCA is computed once on the model data,** and its transformation is applied to every set of prediction layers. The old scripts ran a new PCA on the rasters.
+- **The year window is set by one number per run** (`year_running` in the configs; the 10 complete years follow from it) instead of years spread over the scripts.
 - **The year window follows today's date** instead of fixed years.
 - **The species split after the download is included** (missing in the old scripts).
 - **MAXNET replaces MAXENT,** so no Java/maxent.jar is needed. It is left out when a model has only one input variable, because it fails then.

@@ -7,7 +7,7 @@ output:
 # Environmental variables for the E4W bird habitat suitability models – proposal
 
 Date: 2026-10-15; updated 2026-10-21
-Status: implemented — 19 variables in `scripts/00_config.R` (env_vars) and `scripts/05h_download_env.R`
+Status: implemented — 17 variables in `scripts/00_config.R` (env_vars), produced by `scripts/05a`–`05i` (2026-10-25: Tmax and canopy height removed, not available)
 
 ## Aim and requirements
 
@@ -61,7 +61,7 @@ Only `global_MOD13A3.061__1km_monthly_NDVI_filtered/` (monthly NDVI, ends 2025-0
 | 16 | Canopy height (`CanopyH`) | fixed (2020) | ETH global canopy height (Lang et al. 2023) | 1 km | open (CC BY 4.0) |
 | 17 | Elevation (`Elev`) | fixed | WorldClim 2.1 30 s | 1 km | open |
 | 18 | Distance to water (`Dist_water`) | fixed | EU-Hydro River Network Database v1.3 (vector → raster) | 1 km | free, manual download |
-| 19 | Night lights (`ALAN`) | yearly | VIIRS EOG VNL v2 annual composite | 500 m → 1 km | open (EOG) |
+| 19 | Night lights (`ALAN`) | static (mean of the available years, 2026-10-26) | VIIRS EOG VNL v2 annual composites | 500 m → 1 km | open (EOG) |
 
 ### Extra variables (add when testing shows they help)
 
