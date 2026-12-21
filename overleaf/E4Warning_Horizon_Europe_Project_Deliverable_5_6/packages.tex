@@ -1,0 +1,53 @@
+% Packages used in the Deliverable LaTeX document. Add any other at bottom
+
+%\usepackage{xltxtra} %xelatex only!
+\usepackage[english]{babel}   % or ngerman, etc.
+\pretolerance=500
+\tolerance=2000
+\hyphenpenalty=200
+\hbadness=2000
+\usepackage{csquotes}
+\usepackage{comment}
+\usepackage{graphics}
+\usepackage{graphicx}
+%\usepackage{booktabs}
+\usepackage{paralist}
+\usepackage{algorithm2e}
+\usepackage{hyperref}
+\usepackage[table]{xcolor}
+\usepackage[a4paper,pdftex,hmargin=0.75in,vmargin={1.3in,1in},head=75pt,foot=35pt]{geometry}
+\usepackage{lipsum}
+\usepackage{tabularx}
+\usepackage{wallpaper}
+\usepackage{adjustbox}
+\usepackage{parskip}
+\frenchspacing
+\usepackage[section]{placeins}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{ifthen}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+\usepackage[T1]{fontenc}
+\usepackage{palatino}
+\usepackage{longtable} 
+\usepackage[font=small]{caption}
+\captionsetup[longtable]{format=plain,justification=raggedright,singlelinecheck=false}
+% macro used in config, must be defined here
+\newcommand{\newcommandx}[2]{\newcommand{#1}{#2\xspace}}
+\usepackage[style=numeric-comp,sorting=none,backend=biber]{biblatex}
+\addbibresource{biblio.bib}
+\AtEveryBibitem{%
+  \ifentrytype{online}
+    {} % Keep everything for @online
+    {\ifentrytype{misc}
+       {} % Keep everything for @misc
+       {% For all others, remove URL fields completely
+        \clearfield{url}%
+        \clearfield{urldate}%
+        \clearfield{urlyear}%
+       }%
+    }%
+}

@@ -1,52 +1,43 @@
-# Habitat suitability of European birds by month
+# E4W – WP5: bird habitat suitability and West Nile virus spillover
 
-## Aim
-Habitat suitability models for every bird species in Europe (see `CLAUDE.md`):
-- based on the last 10 complete years of GBIF bird records
-- every record is annotated with the environmental layer closest in time
-- predictions for each month as:
-  - an average month (e.g. an average January)
-  - each month of the most recent complete year
-  - each month of the running year for which data are available
+Two pipelines feed the West Nile virus risk model: `hsm/` (habitat suitability maps, mostly run on
+the HPC) and `spillover/` (from an outbreak wetland, where the bird community can carry the virus
+day by day: dispersal kernels × habitat suitability). `overleaf/` is the deliverable text (a copy of the Overleaf project).
 
-## Folders
+## Where things live
 
-| Folder | Content |
-|---|---|
-| `scripts/` | Current pipeline, one step per script |
-| `data/` | Input data and intermediate data (made by the scripts), among them: |
-| `data/gbif_occurrence_data_per_species_eu_2016_2025/` | GBIF records, one `.rds` per species (02) |
-| `data/global_MOD13A3.061__1km_monthly_NDVI_filtered_eu/` | Monthly NDVI, MODIS MOD13A3 v061, 1 km, cropped to Europe, `YYYYMM01.tif` (05d, 05e) |
-| `data/species/` | BirdLife range maps 2025 (`BOTW_2025.gpkg`; `BOTW_2025_eu.gpkg` from 10a) |
-| `data/Europe.gpkg` | Study area polygon (01) |
-| `OLD/` | Archive: scripts from 2023 (Murat Biricik), the old maps `keeper_HSM/`, the 2022 GBIF download; not used by the pipeline |
-| `results/` | Models, evaluation, maps (made by the scripts) |
+The folder name tells you where it is kept:
 
-## Pipeline (`scripts/`)
+| Folder name | Kept in | Contents |
+|---|---|---|
+| `scripts/`, `docs/`, `reference/`, top-level files | git (this repository) | code and text |
+| `data/`, `results/` | Globus | inputs and outputs, too large for git |
+| `local/` | only on your own machine | old versions, logs, temporary and rebuildable files |
 
-All scripts are run from the project folder, e.g. `Rscript scripts/02_download_gbif.R`; on the HPC from the parent of `e4w/` with the `.slrm` file of the step (see its header). The per-species steps can also be run for one species: `Rscript scripts/06_annotate_occurrences.R 5` (09 takes a slice of the species × months instead, see its header). A step skips output that already exists (`overwrite` in `00_config.R`).
+```
+E4W/
+├── README.md  CLAUDE.md  LICENSE  e4w.Rproj  .gitignore     git
+├── hsm/
+│   ├── scripts/  docs/  reference/  README.md  CLAUDE.md    git
+│   ├── data/                                                Globus
+│   ├── results/                                             Globus
+│   └── local/          OLD/, presentation/                  local
+├── spillover/
+│   ├── scripts/  docs/                                      git
+│   ├── data/raw/       kernels/, abundance/, ramsar/,       Globus
+│   │                   ghsl/, ERProbaLLC2019Water/
+│   ├── results/        kernels/, layers/, urban/,           Globus
+│   │                   wetness_shares/, simulated/
+│   └── local/          logs/, kernels_test/                 local
+└── overleaf/
+    ├── E4Warning_Horizon_Europe_Project_Deliverable_5_6/    git
+    └── local/          tracked-changes PDF, main.tex backup local
+```
 
-Order: 01 → 02 → 03a → 03b → 03c → 04a → 04b → 05a–05i → 06 → 07a → 07b → 08 → 09 → 09b → 10a → 10b → 10c → 11a, 11b, 11c → 11d → 12.
-The script table, data flow, variables and credentials are in [`docs/pipeline_overview.md`](docs/pipeline_overview.md).
+## Getting started from a fresh clone
 
-## Differences from the 2023 scripts (`scripts_old/`)
-- **Records keep their year.** Records and pseudo-absences take environmental values from the month and year they belong to, instead of long-term averages.
-- **Pseudo-absences have dates,** drawn from the years of the records of the same month.
-- **Three prediction sets per month** (average month, most recent complete year, running year) instead of one.
-- **The year window is set by one number per run** (`year_running` in the configs; the 10 complete years follow from it) instead of years spread over the scripts.
-- **The year window follows today's date** instead of fixed years.
-- **The species split after the download is included** (missing in the old scripts).
-- **MAXNET replaces MAXENT,** so no Java/maxent.jar is needed. It is left out when a model has only one input variable, because it fails then.
-- **Months without a model are recorded with the reason** (`model_status.csv`).
-
-## Current state and points to keep in mind
-- **Predictor:** only NDVI is set up so far. Further variables (climate, land cover, elevation, …) are added as rows of `env_vars` in `00_config.R` once their files are in the project folder.
-- **Records:** the GBIF data in the folder cover 2013–2022. With the current window (2016–2025) only 2016–2022 is used until `02_download_gbif.R` is run again.
-- **NDVI ends 2025-05:** predictions for 2025 exist for January–May only, and none yet for 2026.
-- **Missing NDVI:** about 12 % of records and more pseudo-absences have no NDVI value (water, coast, cells removed by the MODIS quality filter, e.g. snow in winter). These points are dropped in 06. Because snow-covered areas lose mostly pseudo-absences, winter models can be biased there.
-- **Test run:** all steps have been run on 2 species (*Accipiter nisus*, *Erithacus rubecula*) with a test polygon (Switzerland). The full run needs `Europe.gpkg` and a cluster.
-- **Software:** R with biomod2 (tested with 4.3.4.7), dplyr, gbm, maxnet, randomForest, rgbif, sf, spThin, terra.
-=======
-# E4W_WP5
-work in progress of all the scripts used in the calculation of habitat suitabiliy of birds at a european scale
-
+1. Clone this repository.
+2. Copy these folders from Globus into the same places: `hsm/data/`, `hsm/results/`,
+   `spillover/data/`, `spillover/results/`.
+3. Open `e4w.Rproj`. All scripts run from this top folder, for example
+   `Rscript spillover/scripts/07_species_days.R 2020 --site=Donana`.

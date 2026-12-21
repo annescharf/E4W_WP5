@@ -1,0 +1,899 @@
+\documentclass[a4paper,12pt]{article}
+\input{packages}
+\input{config}
+\input{macros}
+\usepackage{float}
+\usepackage{hhline}
+
+\begin{document}
+\titlepagex
+
+
+\section{Introduction}
+
+Mosquito-borne diseases (MBDs) represent an expanding global health challenge, driven by climate change, urbanization, and increased international connectivity~\cite{baniWinnersLosersHow2019,mariniModellingWestNile2022,e4warning2023,ecdc2024}. West Nile virus (WNV), dengue, Zika, and chikungunya are among the pathogens that have demonstrated remarkable capacity for geographic expansion and emergence in previously unaffected regions~\cite{mariniModellingWestNile2022,e4warning2023}. In Europe, WNV has become endemic in several southern and central countries, with hundreds to over one thousand of human cases recorded annually, while the risk of further northward expansion remains substantial~\cite{mariniModellingWestNile2022,vogelsModellingWestNile2017}. Understanding and predicting spillover risk, i.e. the probability that pathogens maintained in enzootic cycles will transmit to humans, is thus a critical objective for public health preparedness and early warning systems~\cite{e4warning2023,ecdc2024}.
+
+\subsection{Spillover as an Interface Phenomenon}
+
+Spillover events occur at ecological interfaces where reservoir hosts, competent vectors, and susceptible human populations converge in space and time~\cite{hassellEpidemiologicalConnectivityHumans2023,hassellUrbanizationDiseaseEmergence2017}. For WNV and other arboviruses, these interfaces frequently manifest as wetland-to-urban gradients, where natural wetland ecosystems supporting high densities of reservoir birds and breeding mosquitoes are adjacent to human settlements~\cite{e4warning2025wetland,hassellUrbanizationDiseaseEmergence2017}. Urbanization creates complex, heterogeneous landscapes that facilitate novel interactions between wildlife, vectors, and humans, fundamentally altering transmission dynamics~\cite{mathieuVectorborneDiseasesClimate2016,hassellEpidemiologicalConnectivityHumans2023,hassellUrbanizationDiseaseEmergence2017}. Urban green and blue infrastructure, while beneficial for human well-being and heat mitigation, can inadvertently create favourable conditions for mosquito breeding and increase human-vector-reservoir contact rates~\cite{mathieuVectorborneDiseasesClimate2016,mercatGreenCitiesRisk2025}. The spatial structure of these interfaces, which include aspects such as connectivity, barriers, and habitat gradients, determines both the intensity of pathogen circulation within the maintenance community and the probability of transmission to humans particularly in peri-urban areas~\cite{hassellEpidemiologicalConnectivityHumans2023,hassellUrbanizationDiseaseEmergence2017,leeSpatialConnectivityMosquitoborne2021}.
+
+The E4Warning project (Eco-Epidemiological Intelligence for early Warning and response to mosquito-borne disease risk in Endemic and Emergence settings) adopts a One Health approach to address this complexity, integrating environmental observations, vector surveillance, reservoir ecology, human mobility, and disease modelling across European endemic and emergence settings~\cite{e4warning2023,ecdc2024}. Work Package 5 specifically focuses on modelling avian reservoir species dynamics for WNV and their role in creating spatial ``dispersal shadows'' that define spillover risk from wetland enzootic foci (areas where a zoonotic disease is permanently present) to surrounding urban and peri-urban areas.
+
+\subsection{The Role of Avian Reservoirs in WNV Transmission}
+
+Birds serve as the primary amplifying hosts for WNV in Europe and North America, with certain species exhibiting high reservoir competence characterized by sustained viremia sufficient to infect feeding mosquitoes~\cite{vogelsModellingWestNile2017,durandGeographicVariationsBirdborne2017}. However, avian communities are taxonomically and functionally diverse, with species varying substantially in their competence, abundance, habitat associations, and movement ecology~\cite{vogelsModellingWestNile2017,durandGeographicVariationsBirdborne2017,duggalGenotypespecificVariationWest2015,vaidyanathanGeographicVariationVector2007,kilpatrickWestNileVirus2006}. This heterogeneity has profound implications for transmission dynamics and spillover risk. The relationship between avian biodiversity and disease risk is complex and potentially non-linear: in some contexts, higher diversity may dilute transmission through the presence of incompetent hosts that divert vector bites (the ``dilution effect'')~\cite{straussEffectDiversityDisease2024,luisSpeciesDiversityConcurrently2018,keesingImpactsBiodiversityBiodiversity2021}, while in others, diversity may correlate with increased abundance of competent reservoir species, amplifying transmission (the ``amplification effect'')~\cite{straussEffectDiversityDisease2024,luisSpeciesDiversityConcurrently2018,searleDilutionEffectEmerging2011}.
+
+Species distribution models (SDMs) and habitat suitability models (HSMs) have become essential tools for predicting spatial and temporal variation in reservoir host occurrence and abundance across large spatial extents~\cite{brambillaHighresolutionHabitatSuitability2025,cooperUsingSpecieshabitatModels2023,marcolinMappingHabitatSuitability2025}. These models link species' geographic distributions to environmental covariates, providing spatially explicit estimates of occurrence probability or habitat quality that can be integrated into disease risk frameworks~\cite{brambillaHighresolutionHabitatSuitability2025,cooperUsingSpecieshabitatModels2023}. Recent advances have enabled high-resolution ($\leq$1~km$^2$) habitat suitability mapping for hundreds of European bird species, incorporating species-specific spatial scales that reflect home range and territory sizes~\cite{brambillaHighresolutionHabitatSuitability2025}. Importantly, habitat suitability is often positively correlated with local abundance, providing a mechanistic link between environmental conditions and population density that can be exploited for disease modelling~\cite{cooperUsingSpecieshabitatModels2023,monnier-corbelSpeciesDistributionModels2023}.
+
+\subsection{Spatial Connectivity and Mosquito Vector Ecology}
+
+While birds as reservoirs provide the amplification pathway for WNV, mosquitoes specifically from \textit{Culex pipiens} complex in Europe are the obligate transmission vectors~\cite{vogelsModellingWestNile2017,hamerDispersalAdultCulex2014}. Vector spatial ecology, particularly dispersal capacity, determines the spatial scale over which virus circulates and the probability of bridging enzootic and epidemic cycles~\cite{hamerDispersalAdultCulex2014,leeSpatialConnectivityMosquitoborne2021}. Mark-recapture and stable isotope studies have demonstrated that \textit{Culex} mosquitoes exhibit mean dispersal distances of approximately 1--2~km, with maximum flight ranges extending to 2.5--3~km~\cite{hamerDispersalAdultCulex2014}. This relatively limited dispersal creates distance-limited genetic structure in WNV populations and defines natural spatial scales for spillover risk assessment~\cite{hamerDispersalAdultCulex2014,leeSpatialConnectivityMosquitoborne2021}. However, mosquito dispersal interacts with landscape heterogeneity, habitat connectivity, and host availability in complex ways that require explicit spatial modelling approaches~\cite{leeSpatialConnectivityMosquitoborne2021,cumminsSpatialModelMosquito2012}.
+
+Spatial connectivity in mosquito-borne disease systems can arise from multiple mechanisms: shared environments, vector movement, reservoir host movement (including both short-range daily movements and long-distance migration), and human mobility patterns~\cite{jourdainBirdMigrationRoutes2007,leeSpatialConnectivityMosquitoborne2021}. Most spatial disease models have assumed distance-based connectivity, where transmission probability decays exponentially with geographic separation~\cite{leeSpatialConnectivityMosquitoborne2021}. While computationally tractable, this assumption may oversimplify real transmission networks by ignoring distant connections mediated by host movement and failing to account for landscape barriers and corridors~\cite{leeSpatialConnectivityMosquitoborne2021,mcraeUsingCircuitTheory2008}. Network-based and movement-informed models offer more realistic representations of connectivity but require detailed ecological data on host and vector dispersal~\cite{hassellEpidemiologicalConnectivityHumans2023,leeSpatialConnectivityMosquitoborne2021}.
+
+\subsection{Integrating Competence and Phylogenetic Information}
+
+A critical challenge in multi-species reservoir systems is the limited availability of empirical viral competence data for all potential host species~\cite{guthHostPhylogeneticDistance2019,beckerInfectionIntegratingCompetence2020}. Phylogenetic distance has emerged as a useful predictor of competence and spillover risk: viruses derived from hosts phylogenetically distant from humans tend to exhibit higher case fatality rates but lower human-to-human transmissibility upon spillover~\cite{guthHostPhylogeneticDistance2019}. This relationship extends to reservoir competence variation among related host species, where phylogenetic proximity can inform imputation of missing competence values~\cite{guthHostPhylogeneticDistance2019,mullViralCompetenceData2021}. Such phylogenetic imputation approaches allow integration of partial competence datasets into comprehensive risk assessments, acknowledging uncertainty while leveraging available evolutionary information~\cite{guthHostPhylogeneticDistance2019,mullViralCompetenceData2021}.
+
+\subsection{Modelling Approaches and Spatial Risk Assessment}
+
+Spatially explicit models of mosquito-borne disease risk have evolved from simple climate envelope approaches to mechanistic, process-based frameworks that integrate vector population dynamics, host ecology, and pathogen transmission~\cite{mbaomaSpatiotemporallyExplicitEpidemic2024,angelouEarlyWarningSystem2025,vogelsModellingWestNile2017,farooqArtificialIntelligencePredict2022}. Recent models for WNV in Europe have demonstrated that temperature (particularly spring and summer conditions) plays a dominant role in shaping infection dynamics, with secondary contributions from precipitation, humidity, and landscape features~\cite{mariniModellingWestNile2022,angelouEarlyWarningSystem2025,giesenSystematicReviewEnvironmental2023}. Spatiotemporally explicit mechanistic models parameterized with functional traits of vectors and hosts have shown strong predictive capacity for WNV outbreak dynamics~\cite{mbaomaSpatiotemporallyExplicitEpidemic2024}. 
+
+For spillover risk specifically, models must bridge from enzootic transmission intensity in reservoir populations to the probability of human exposure~\cite{mariniModellingWestNile2022,armandoSpatiotemporalModellingPrediction2025}. This requires integrating: (1) spatial distributions of competent reservoir hosts, (2) vector abundance and infection prevalence, (3) vector feeding preferences and host-seeking behaviour, and (4) human population distribution and activity patterns~\cite{armandoSpatiotemporalModellingPrediction2025,cumminsSpatialModelMosquito2012,froxan-grabalosaEcologicalDriversArboviral2025}. Bayesian spatial models with structured random effects have become standard tools, allowing incorporation of spatially correlated environmental drivers while accounting for observation error~\cite{leeSpatialConnectivityMosquitoborne2021,armandoSpatiotemporalModellingPrediction2025}. However, identifying the appropriate spatial structure---whether distance-based, adjacency-based, or movement-informed---remains a key modelling decision with substantive implications for risk predictions~\cite{leeSpatialConnectivityMosquitoborne2021}.
+
+\subsection{The Wetland-to-Urban Gradient as a Spillover Interface}
+
+Wetlands represent critical focal points for WNV surveillance and risk assessment in Europe~\cite{e4warning2025wetland}. These ecosystems support high densities of both reservoir birds and breeding mosquitoes, creating conditions for intense viral amplification~\cite{e4warning2025wetland,jourdainBirdMigrationRoutes2007}. The spatial relationship between wetlands and surrounding human settlements defines natural spillover interfaces where virus maintained in enzootic cycles can bridge to humans via mosquito vectors with sufficiently broad host-feeding preferences~\cite{e4warning2025wetland,vogelsModellingWestNile2017,hassellUrbanizationDiseaseEmergence2017}. Peri-urban areas adjacent to wetlands represent particularly high-risk zones, combining elevated vector abundance, reservoir host presence, and human exposure~\cite{mathieuVectorborneDiseasesClimate2016,e4warning2025wetland,mercatGreenCitiesRisk2025}.
+
+The concept of ``dispersal shadows''---spatial patterns of connectivity determined by the movement ecology of vectors and hosts---provides a framework for quantifying spillover risk gradients extending from enzootic foci~\cite{hamerDispersalAdultCulex2014}. For WNV, these shadows are shaped by mosquito flight distances (defining the primary spillover zone within $\sim$2~km of wetlands), bird daily movements and foraging ranges (creating secondary zones of viral transport), and longer-distance bird migration (enabling landscape-scale viral dissemination)~\cite{hamerDispersalAdultCulex2014,jourdainBirdMigrationRoutes2007,leeSpatialConnectivityMosquitoborne2021}. Modelling these nested scales of connectivity requires integration of tracking data, habitat suitability models, and mechanistic dispersal kernels~\cite{jourdainBirdMigrationRoutes2007,leeSpatialConnectivityMosquitoborne2021}.
+
+\subsection{The E4Warning WP5 Contribution}
+
+Within this context, WP5 of the E4Warning project aims to develop integrated models of bird reservoir dynamics and WNV spillover risk across Europe. Building on high-resolution monthly habitat suitability models for 489 European bird species (Section~\ref{sec:habitat_suitability}), WP5 synthesizes information on species-specific competence, spatiotemporal abundance patterns, and movement ecology to generate monthly predictions of reservoir-driven transmission potential. Task 5.6 specifically addresses ``Modelling local transport and spreading probabilities of vectors and hosts'' to understand connectivity between wetland and urban areas. The deliverable D5.6 ``Wetland-to-urban WNV-spill over models for European wide risk predictions'' represents the culmination of this effort, integrating vector and host dynamics to produce actionable risk maps for public health authorities.
+
+This report details the spillover modelling approach developed within WP5, which formalizes the ecological and epidemiological principles outlined above into a quantitative risk framework suitable for operational early warning systems.
+
+\section{E4Warning WP5 Objectives and the Path to Deliverable D5.6}
+
+\subsection{Overview of WP5: Vector, Animal, and Human Movement Ecology}
+
+Work Package 5 of the E4Warning project was designed to quantify the movement patterns of potential reservoir species and vectors along gradients of human population density—from urban to natural areas—with the aim of assessing ecosystem barriers and their resilience in the face of emerging diseases. The specific objectives of WP5, as outlined in the Grant Agreement (GA-101086640), are to: (1) reanalyze long time series of environmental and bird observations at study sites; (2) estimate the dispersal abilities and home ranges of vector and reservoir species; (3) analyze the role of human activity-spaces and mobility as sources and sinks of mosquito-borne disease risk; and (4) integrate this information for a One Health modelling approach to MBD risk in Europe~\cite{e4warning_ga}.
+
+The work package allocates 148.3 person-months of effort across seven distinct tasks (T5.1--T5.6 plus human mobility components) and involves close collaboration with multiple partners contributing complementary expertise in bird ecology (MPG), entomology (BPI), human mobility (UPF, UO), citizen science (CSIC), and spatial modelling~\cite{e4warning_ga}. WP5 represents the ecological foundation upon which risk predictions in WP7 will be built, providing spatially and temporally explicit estimates of reservoir host distributions, vector dispersal capacities, and human connectivity that together define transmission pathways and spillover probability.
+
+\subsection{Task Structure and Deliverable Dependencies}
+
+The hierarchical structure of tasks within WP5 reflects a logical progression from baseline ecological characterization toward integrated risk assessment. \textbf{Task 5.1} (Modelling of bird species composition of study sites with historical data, M1--M18) established the foundation by compiling historical avian occurrence data from openly accessible citizen science repositories---GBIF, which in Europe aggregates eBird and the large national ornithological portals---and modelling bird species composition and seasonal dynamics across habitat gradients from wetlands to urban areas around the focal wetland study sites~\cite{e4warning_ga}. This task directly produced \textbf{Deliverable D5.1} (Modelled monthly bird habitat suitability and species composition for the study sites, due M18). The workflow has since been revised and extended to the whole European landmass on a moving ten-year window (Section~\ref{sec:habitat_suitability}); it provides the species-level, monthly suitability surfaces that underpin all subsequent reservoir risk calculations, while abundance estimates come from the complementary models described in Section~\ref{sec:abundance}.
+
+Parallel to the bird modelling effort, \textbf{Tasks 5.2--5.4} focused on characterizing vector and human movement. Task 5.2 (Human movement characterization, M1--M36) reconstructed human mobility patterns and activity-spaces by combining mobile positioning data with commuting survey data to produce estimates at NUTS3 level and below across Europe~\cite{e4warning_ga}. This work reached \textbf{Milestone 15} (Human mobility estimates for Europe, due M17) with code publicly available on GitHub. Task 5.3 (Human-mediated passive dispersal of vectors, M24--M44) combined vector habitat suitability models from WP4 with car mobility patterns to assess human-mediated spread of invasive species compared to natural dispersal~\cite{e4warning_ga}. Task 5.4 (Population dynamics and active dispersal of vectors, M4--M36) implemented mark-release-recapture (MRR) experiments for \textit{Aedes albopictus} and self-marking and capture (sMC) methods for \textit{Culex} species to estimate natural dispersal capacity~\cite{e4warning_ga}. These tasks collectively contribute to \textbf{Deliverables D5.2 and D5.3} (Vector dispersal methodologies and initial results at selected study sites, due M18 and M38 respectively).
+
+\textbf{Task 5.5} (Movement ecology of candidate reservoir bird species, M4--M38) selected bird species from the composition models of T5.1 for GPS tracking using WildFi and TinyFox biologging devices developed by MPG partners~\cite{e4warning_ga}. Step selection functions applied to retrieved tracking data quantify how birds connect different habitat types and identify flyway corridors and barriers for movement between wetlands and urban areas. This analysis produces \textbf{Deliverables D5.4 and D5.5} (Dispersal shadows based on birds movement analysis at selected study sites, due M18 and M38) and reached \textbf{Milestone 16} (Algorithms to calculate reservoir dispersal shadows, due M36) with algorithms publicly released on GitHub.
+
+Finally, \textbf{Task 5.6} (Modelling local transport and spreading probabilities of vectors and hosts, M24--M48)—the core task for this deliverable—synthesizes outputs from all preceding tasks. It integrates: (a) temporal dynamics, by relating modelled bird species composition and seasonal dynamics (T5.1) to seasonal mosquito dynamics (T5.4) to assess monthly transmission probability; and (b) spatial dynamics, by modelling dispersal shadows that integrate mosquito (T5.4) and bird (T5.1, T5.5) movement ecology to produce coarse estimates of connectivity between wetland and urban areas for use in WP7 European-wide predictions~\cite{e4warning_ga}. Task 5.6 directly generates \textbf{Deliverables D5.6 and D5.7} (Wetland-to-urban WNV-spill over models for European wide risk predictions, due M36 and M48), of which this document represents the first draft.
+
+\subsection{Connections to Other Work Packages}
+
+WP5 operates within a broader ecosystem of data generation and modelling activities. WP4 (Earth Observation, hydroclimate, vector suitability maps) provides the environmental and demographic covariate data suite (D4.1--D4.2), vector suitability and seasonality assessments (D4.3--D4.5), and potential breeding area models (D4.6--D4.8) that contextualize bird and mosquito distributions~\cite{e4warning_ga}. These data products include Copernicus Sentinel observations, ERA5 reanalysis, Variable Infiltration Capacity (VIC) hydrological model outputs for water availability, and machine learning-based vector distribution models for \textit{Culex pipiens} s.l., \textit{Aedes albopictus}, and other key species at continental scales\cite{marcolinMappingHabitatSuitability2025}.
+
+Outputs from WP5 flow primarily into WP7 (Emerging risk models in Europe), which adopts an integrated One Health approach connecting vectors, reservoirs, humans, and the environment across multiple scales~\cite{e4warning_ga}. Task 7.3 (Human-mosquito-bird biting network topology and interaction hotspots, M3--M44) uses agent-based models (ABMs) parameterized with WP5 mobility and dispersal data to explore network topologies and identify transmission hotspots~\cite{vogelsModellingWestNile2017,hassellEpidemiologicalConnectivityHumans2023}. Task 7.4 (Map connectivity and barriers between water bodies and urban areas across Europe, M24--M44) explicitly integrates insights from T4.1--4.3 and T5.6 to analyze connectivity and barriers, putting focus on ecological and behavioural barriers—habitat preferences, dispersal shadows, natural corridors—that limit pathogen spreading~\cite{e4warning_ga}. The conceptual framework of "dispersal shadows" developed in WP5 thus becomes operationalized in WP7 as spatial kernels for spillover risk propagation from enzootic foci.
+
+\subsection{Analogous Approaches in the Literature}
+
+The approach undertaken in WP5 and formalized in this deliverable builds upon established frameworks for reservoir-driven disease risk assessment while introducing novel integration of high-resolution habitat suitability models, empirical movement data, and viral competence information. Several recent studies have developed related methodologies that inform and validate our approach.
+
+The \textbf{reservoir competence index (RCI) }framework, originally developed for experimental viremia data~\cite{durandGeographicVariationsBirdborne2017}, has been extended through macroecological approaches to predict competence for species lacking experimental data~\cite{tolsaMacroecologyBirdsPotentially2018}. Ciota \textit{et al.} demonstrated that field-derived metrics—particularly molecular prevalence and mortality—correlate strongly with experimental RCI (\(R^2 = 0.54\) and \(R^2 = 0.60\) respectively) and can identify potential competent reservoirs among understudied taxa such as Accipitriformes and Piciformes~\cite{tolsaMacroecologyBirdsPotentially2018}. Our use of phylogenetically imputed competence values for species lacking empirical data follows this tradition of leveraging evolutionary relationships to fill knowledge gaps.
+
+Field studies quantifying \textbf{avian community reservoir competence} have shown that species-specific seroprevalence and abundance interact to determine landscape-scale transmission intensity~\cite{levineSupersuppressionReservoirCompetency2016}. Levine \textit{et al.} found that blue jays and northern cardinals exhibited high seroprevalence (71\% and 49\% respectively) and acted as "supersuppressor" species in certain microhabitats, drawing infectious bites but slowing transmission through dilution effects~\cite{levineSupersuppressionReservoirCompetency2016}. Conversely, American robins—abundant, competent, and preferentially fed upon by \textit{Culex} mosquitoes—drive amplification in peri-urban gradients. These microhabitat-specific patterns underscore the importance of spatially explicit modelling at scales relevant to mosquito dispersal (1--2~km).
+
+Recent advances in \textbf{ecological niche modelling (ENM) for disease systems} provide conceptual and methodological precedent for integrating host availability, parasite ecology, and multiscale processes~\cite{johnsonEcologicalFrameworkModeling2019}. Johnson \textit{et al.} emphasize that disease risk ENMs must account for: (a) abiotic suitability for pathogen and vector; (b) biotic interactions including host competence and vector-host contact rates; and (c) spatial scale mismatches between environmental data, host movements, and disease processes~\cite{johnsonEcologicalFrameworkModeling2019}. Our framework explicitly addresses these dimensions by combining climate-driven habitat suitability (abiotic), species-specific competence weights (biotic interactions), and movement-informed dispersal kernels (spatial processes).
+
+The concept of \textbf{spillover at ecological boundaries}—where species range edges, landscape heterogeneity, and anthropogenic disturbance converge—has gained empirical support from analyses of Ebola virus outbreaks~\cite{filionEvidenceRepeatedZoonotic2024}. Areas with high Simpson diversity index (SDI) values, reflecting landscape conversion and heterogeneity, and proximity to bat and primate range edges exhibited elevated spillover risk~\cite{filionEvidenceRepeatedZoonotic2024}. Wetland-to-urban gradients represent analogous ecological boundaries for WNV in Europe, combining high reservoir and vector abundance in wetlands with elevated human exposure in adjacent peri-urban areas.
+
+\textbf{One Health early warning systems (EWS)} integrating environmental observations, vector surveillance, and predictive models have demonstrated operational feasibility in European and global contexts. The EYWA (EarlY WArning System for Mosquito-borne diseases) platform combines satellite data, climate forecasts, and vector population models to provide decision-support for public health authorities~\cite{eywa2024}. The D-MOSS platform in Southeast Asia integrates hydrological forecasts from the VIC model with dengue case data to produce province-level outbreak predictions with skill scores exceeding baseline climatology~\cite{e4warning_ga}. E4Warning builds upon these precedents by adding explicit reservoir dynamics—the missing component in most operational MBD-EWS—and by scaling to continental extents with monthly temporal resolution.
+
+\subsection{From Grant Objectives to the Current Deliverable}
+
+The present deliverable, \textbf{D5.6} "\textit{Wetland-to-urban WNV-spill over models for European wide risk predictions -- 1st draft version}", represents the culmination of 36 months of data assembly, model development, and methodological integration within WP5. It operationalizes the Grant Agreement's vision of quantifying "coarse estimates of connectivity between wetland and urban areas" for use in European-wide predictions by:
+
+\begin{enumerate}
+  \item Defining a mathematically explicit \textbf{spillover risk functional} that integrates species-specific reservoir competence, occurrence probability, and abundance into a community-weighted transmission potential metric.
+  \item Specifying the \textbf{data streams and model outputs} from T5.1 (monthly bird habitat suitability for 489 species), T5.4 (mosquito dispersal distances), T5.5 (bird movement corridors and barriers), and external sources (viral competence, wetland masks, abundance calibrations) required to parameterize the risk model.
+  \item Articulating a \textbf{spatial framework} for propagating wetland-derived reservoir risk into surrounding urban matrices using distance-decay kernels informed by empirical dispersal data, consistent with the "dispersal shadows" concept central to WP5 design.
+  \item Outlining a \textbf{workflow for European-scale application} that balances computational feasibility with ecological realism, producing monthly risk surfaces at 1~km\(^2\) resolution suitable for integration into WP7 importation and transmission network models.
+\end{enumerate}
+
+The following sections detail the methodological approach, data sources, and preliminary results that collectively address these objectives and position D5.6 for refinement into the final version (D5.7, due M48) and for integration with WP7 activities during the remainder of the project timeline.
+
+\section{Methodological Framework: From Bird Habitat Suitability to Spillover Risk}
+
+\subsection{Foundation: European-Scale Bird Habitat Suitability Models}
+
+The foundation of our spillover risk assessment rests on a comprehensive suite of habitat suitability models (HSMs) developed under Task 5.1 for the European bird fauna at 1~km spatial resolution and monthly temporal resolution. Occurrence records of all bird species recorded in Europe were retrieved from GBIF; after removing marine species and hybrids and after spatial thinning, 524 species retained enough records to be modelled, and 489 of them obtained at least one monthly ensemble model and the corresponding suitability maps (Section~\ref{sec:habitat_suitability}). The models predict a relative habitat suitability $p_i(x,t)$ for each species $i$ at location $x$ in calendar month $t$ from environmental covariates describing climate (temperature, precipitation, snow cover), vegetation phenology (NDVI), land cover and landscape composition, topography, distance to water and artificial light at night~\cite{guisanHabitatSuitabilityDistribution2017}.
+
+The habitat suitability score $p_i(x,t) \in [0,1]$ represents the relative quality of location $x$ as habitat for species $i$ in month $t$, with higher values indicating greater likelihood of presence. These models are built using species distribution modelling (SDM) frameworks that relate observed occurrence records from the openly accessible GBIF repository---which in Europe aggregates, among others, eBird and the large national ornithological portals---to spatially explicit environmental predictors. Because GBIF records are presence-only, the models are fitted against a target-group background rather than against true absences, so the predicted values are relative suitabilities and not calibrated occurrence probabilities. Monthly temporal resolution captures seasonal dynamics including breeding phenology, migration timing, and differential habitat use across the annual cycle; models are fitted per calendar month on ten years of records (2016--2025) and projected onto the environmental conditions of each month of the most recent complete year.
+
+A critical ecological assumption underpinning our approach is that \textbf{bird distributions track habitat suitability}, with species occurring in areas proportional to their predicted suitability~\cite{vanderwalSelectingPseudoabsenceData2009,boyceREVIEWCanHabitat2016}. The high mobility of birds—capable of covering large distances rapidly in response to environmental cues—makes this assumption of quasi-equilibrium distribution more reasonable than for sessile or slow-dispersing taxa~\cite{baniWinnersLosersHow2019,}. While local demographic lags and source-sink dynamics may create transient deviations from predicted suitability patterns, at the 1~km² grain and monthly temporal resolution employed here, such deviations are expected to be minor relative to the large-scale gradients that drive disease risk~\cite{baconHabitatSuitabilityDemography2017}.
+
+\subsection{Deriving Avian Community Composition from Stacked Suitability Maps}
+
+A key innovation of our approach is the derivation of \textbf{putative species composition} at each location by stacking individual species' habitat suitability maps. For any given 1~km² cell $x$ at time $t$, the predicted avian community consists of all species $i \in \{1, 2, \ldots, n\}$ for which $p_i(x,t) > 0$, weighted by their respective suitability scores. Only species whose maps cover the cell enter the sum: suitability maps are restricted to the species' known distribution (BirdLife range plus a 200~km buffer, Section~\ref{sec:habitat_suitability}) and to the calendar months in which the species is present in Europe, so that environmentally suitable but unoccupied regions and months outside the species' residency period do not contribute. This approach yields a spatially and temporally explicit representation of community structure that can be summarized using diversity metrics \ref{fig:shannon_calendar}.
+
+We compute an \textbf{analogous measure of avian biodiversity} similar to the Shannon diversity index, but based on habitat suitability rather than observed counts:
+
+\begin{equation}
+H(x,t) = -\sum_{i=1}^{n} \frac{p_i(x,t)}{P(x,t)} \log\left(\frac{p_i(x,t)}{P(x,t)}\right)
+\label{eq:shannon_suitability}
+\end{equation}
+
+where $P(x,t) = \sum_{i=1}^{n} p_i(x,t)$ is the total suitability summed across all species at location $x$ and time $t$. This suitability-weighted Shannon index $H(x,t)$ reflects both \textbf{species richness} (the number of species with non-zero suitability) and \textbf{evenness} (the degree to which suitability is distributed equally among species)~\cite{swaddleIncreasedAvianDiversity2008,ezenwaAvianDiversityWest2005}.
+
+Alternatively, we can compute a simpler species richness metric by counting the number of species exceeding a suitability threshold:
+
+\begin{equation}
+S(x,t) = \sum_{i=1}^{n} \mathbb{1}\left[p_i(x,t) > \tau\right]
+\label{eq:richness}
+\end{equation}
+
+where $\mathbb{1}[\cdot]$ is the indicator function and $\tau$ is a threshold (typically $\tau = 0.1$ or $\tau = 0.2$). Both $H(x,t)$ and $S(x,t)$ provide baseline characterizations of avian community structure that contextualize the disease risk calculations described below.
+
+%FEDE: We may be willing to add host vs non-host ratios in addition to Diversity indexes, or compute WNV host suitability (at "community-level") in each cell to then see how it is related to "biodiversity" in general. I think this is a very exciting avenue (not movement-related) to validate the role of biodiversity as "dilutor or amplifier" of WNV. Maybe, we find some interaction with the landscape: conditined to different landscapes, the relationship between diversity and community-level WNV host competence may be different.
+
+
+\begin{figure}[ht]
+ \centering
+ \includegraphics[height=0.8\textwidth]{pics/shannon_calendar_10x14_fix.pdf}
+ \caption{Monthly and annual Shannon index of predicted bird habitat suitability, representing the potentially species-rich and compositionally balanced bird community that each location could support given the SDM-based suitability surfaces.}
+ \label{fig:shannon_calendar}
+\end{figure}
+
+
+\subsection{Integrating Abundance Estimates from External Models}
+\label{sec:abundance}
+
+While habitat suitability models predict occurrence probability, disease transmission depends on absolute or relative abundance—the number of individuals present at a location. To address this, we integrate bird abundance estimates $A_i(x,t)$ produced by Willy Wint (ERGO) for the same spatial extent (Europe at 1~km² resolution) and temporal grain (monthly). These abundance models, developed using complementary data sources and methodologies, provide independent estimates of species densities that can be cross-validated against our suitability-based predictions.
+
+The relationship between habitat suitability $p_i(x,t)$ and abundance $A_i(x,t)$ is expected to be \textbf{positively correlated} \cite{estradaOccurrenceVsAbundance2012}: areas of high suitability should, on average, support higher population densities~\cite{boyceREVIEWCanHabitat2016,monnier-corbelSpeciesDistributionModels2023}. However, this relationship is not deterministic; density-dependent processes, source-sink dynamics, and stochastic demographic events can create deviations~\cite{dallasHabitatSuitabilityEstimated2018}. By having access to both suitability and abundance estimates, we can:
+
+\begin{enumerate}
+  \item \textbf{Validate the suitability-abundance relationship} empirically across species and habitats, identifying taxa for which the correlation is strong (supporting use of suitability as a proxy for abundance) versus weak (requiring direct abundance inputs).
+  \item \textbf{Calibrate suitability-to-abundance transformations} by fitting regression models $A_i(x,t) = f(p_i(x,t))$ to the paired datasets, allowing us to predict abundance from suitability for species or regions where ERGO abundance data are incomplete.
+  \item \textbf{Use abundance directly} in the risk model (Equation~\ref{eq:risk} below) where available, falling back to suitability-derived proxies only when necessary.
+\end{enumerate}
+
+For the final deliverable we intend to adopt the \textbf{direct abundance approach}, using Wint's estimates as the primary source for $A_i(x,t)$ and reserving suitability-based imputation for species not covered by those models. In the present draft no abundance term has yet entered any computation: the community and dispersal results reported below are produced without $A_i(x,t)$, and the comparison between the suitability-only and the abundance-weighted formulation is the step the next version will deliver.
+
+\subsection{Viral Competence Weights: Empirical Data and Phylogenetic Imputation}
+
+Not all bird species contribute equally to West Nile virus (WNV) amplification. Species-specific \textit{reservoir competence}—quantified by the magnitude and duration of viremia and its consequences for mosquito infectability—varies by several orders of magnitude among avian taxa \cite{komarExperimentalInfectionNorth2003,tolsaMacroecologyBirdsPotentially2018}. Empirical infection experiments have demonstrated that a limited subset of species disproportionately drive enzootic transmission, while many others act as weak or negligible amplifiers.
+
+To account for this heterogeneity, we assign each bird species $i$ a viral competence weight $V_i$, representing its per-capita contribution to mosquito infection. These weights are derived from experimentally measured traits describing within-host viral dynamics, including peak viremia titre, area under the viremia curve (AUC), duration of infectiousness, and host survival. Together, these traits capture both the intensity and persistence of host infectiousness, which jointly determine the probability of virus acquisition by feeding mosquitoes.
+
+However, direct experimental estimates of WNV competence are available for only a small fraction of European bird species. The vast majority of species lack laboratory infection data, reflecting logistical, ethical, and taxonomic biases in experimental sampling. To overcome this limitation and enable continent-wide risk assessment, we combine empirical competence data with phylogenetically informed trait imputation.
+
+Prior to imputation, we evaluated whether competence-related traits exhibit evolutionary structure, as phylogenetic imputation relies on the assumption that closely related species tend to show similar physiological responses to infection. Using a suite of comparative methods, we tested for phylogenetic signal and fitted alternative evolutionary models for each trait. These analyses revealed that key competence traits—most notably peak viremia titre and area under the viremia curve—exhibit significant phylogenetic structure, whereas other traits (e.g., survival and time to peak viremia) are better described by constrained or non-phylogenetic processes. Furthermore, phylogenetic regression analyses demonstrated significant family-level differentiation in peak viremia and AUC after accounting for shared ancestry, indicating that competence is not conserved uniformly at higher taxonomic levels such as order.
+
+Based on these results, we implement a trait-specific imputation framework that integrates both phylogenetic relatedness and taxonomic structure. For traits exhibiting phylogenetic signal, missing species values are inferred by borrowing information from related taxa while appropriately shrinking predictions toward global or family-level means, depending on data availability. For traits lacking detectable phylogenetic structure, imputation is performed without phylogenetic covariance. This approach ensures that imputed competence weights reflect empirically supported evolutionary patterns rather than assuming a single, uniform model across traits.
+
+The resulting species-level competence weights $V_i$ combine empirical observations and phylogenetically informed predictions, providing a consistent and biologically grounded basis for large-scale risk modelling. Full methodological details, statistical tests, and validation analyses underlying the imputation procedure are presented in Section~6.
+
+
+\subsection{Host Community WNV Risk Index}
+
+Integrating habitat suitability, abundance, and viral competence, we define the spillover risk at location $x$ and month $t$ as:
+
+\begin{equation}
+R(x,t) = \sum_{i=1}^{n} V_i \cdot p_i(x,t) \cdot A_i(x,t)
+\label{eq:risk}
+\end{equation}
+
+where:
+\begin{itemize}
+  \item $n = 489$ is the total number of modelled bird species;
+  \item $V_i \in [0,1]$ is the normalized reservoir competence weight for species $i$ (empirical or phylogenetically imputed);
+  \item $p_i(x,t) \in [0,1]$ is the relative habitat suitability for species $i$ at location $x$ in month $t$ from the Task~5.1 models (Section~\ref{sec:habitat_suitability});
+  \item $A_i(x,t) \geq 0$ is the estimated abundance (individuals per km²) for species $i$ at location $x$ in month $t$ from ERGO's models.
+\end{itemize}
+
+The product $V_i \cdot p_i(x,t) \cdot A_i(x,t)$ represents the \textbf{species-specific contribution} to local transmission potential. This term is maximized for species that are simultaneously highly competent ($V_i$ near 1), highly suitable habitat ($p_i$ near 1), and abundant ($A_i$ large). Conversely, incompetent species ($V_i$ near 0), species for which the habitat is unsuitable ($p_i$ near 0), or rare species ($A_i$ near 0) contribute negligibly even if present.
+
+% to that "species specific contribution" we could add the "exposure" of species to mosquitoes or WNV inferred from WNV prevalence literature review. For Europe we have collected many hundreds of species and the most frquent species has been tested in different environments. The prevalence ratio (from 0 to 1) could be used as another factor, so that host comptence is a product of "reservoir competence Vi * Exposure (ratio prevalnce).
+
+The summation over all species yields a \textbf{community-weighted reservoir index} $R(x,t)$, which can be interpreted as the expected number of infectious bird-days per km² per month at location $x$, weighted by transmission efficiency. High values of $R(x,t)$ indicate locations and times where the avian reservoir community has elevated capacity to support viral amplification and spillover to mosquitoes, and subsequently to humans.
+
+%FEDE: Not sure if this is a "spillover" functional or just a cell-based WNV Risk Index. Would be nice to compare R(x,t) with Biodiversity or richness measures 
+
+% To test if these can be interpreted as a spillover index we could try to get human and horse data (end-host) and test if there is any relationship between these values and cases in humans or horses.
+
+Equation~\ref{eq:risk} embeds several ecological assumptions that warrant explicit discussion:
+
+\paragraph{Additivity of species contributions.} We assume species operate independently in their contributions to transmission, without synergistic or antagonistic interactions. In reality, interspecific competition for resources, shared predation, or behavioral interference could create non-additive effects. However, at the community scale and monthly temporal grain, such fine-scale interactions are likely averaged out~\cite{luisSpeciesDiversityConcurrently2018,straussEffectDiversityDisease2024}.
+
+\paragraph{Temporal stationarity within months.} We assume conditions are approximately constant within each calendar month, neglecting intra-monthly fluctuations due to weather events or rapid demographic turnover. Monthly resolution balances temporal realism with computational feasibility and aligns with the temporal grain of input data (environmental covariates, phenological models).
+
+\paragraph{Equilibrium distribution.} Birds are assumed to redistribute in response to changing monthly habitat suitability, reaching approximate equilibrium within each time step. This assumption is most plausible for migratory species during stable residency periods (breeding, overwintering) and least plausible during active migration when individuals are in transit between seasonal ranges~\cite{brambillaHighresolutionHabitatSuitability2025}.
+
+\subsection{Wetland Identification for Source Zone Delineation}
+
+Wetlands serve as the primary enzootic foci for West Nile virus in Europe, providing co-occurrence of reservoir bird populations and mosquito breeding habitats~\cite{jourdainBirdMigrationRoutes2007,e4warning2025wetland}. To operationalize the concept of "wetland-to-urban spillover," we must first delineate wetland source zones from which the virus can propagate into surrounding peri-urban and urban areas.
+
+Two distinct wetland delineations appear in this deliverable, and they should not be confused. The dispersal component of Section~\ref{sec:spillover} needs a \emph{source zone} for a named outbreak, and takes it from the Ramsar Sites Information Service polygons intersected with the wet cells of the 1~km grid; that rule is implemented and is described where it is used. The continental wetland mask set out in the remainder of this subsection is a separate, planned product intended for the European-scale risk surface, and is not yet built.
+
+For that mask we will employ a globally available wetland classification derived from multi-temporal Landsat imagery, such as the Global Surface Water Explorer dataset or equivalent products from Copernicus Land Monitoring Service~\cite{pekelHighresolutionMappingGlobal2016}. These datasets provide 30~m resolution maps of water presence frequency, which we aggregate to 1~km² cells to match the grain of our bird models. A cell is to be classified as wetland if it meets the following criteria:
+
+\begin{itemize}
+\item Seasonal or permanent water presence: Water detected in $>$20\% of observations during the time period of interest (typically the transmission season, April--October).
+\item Natural or semi-natural land cover: Exclusion of urban water bodies, reservoirs, and industrial sites using land cover masks from Copernicus or national datasets.
+\item Emergent vegetation indicator: Normalized Difference Vegetation Index (NDVI) $>$ 0.3 within a 500~m buffer, indicating presence of wetland vegetation that supports both birds and mosquito larvae~\cite{e4warning2025wetland}.
+\end{itemize}
+
+We then intend to refine and evaluate this EO-based wetland index using two complementary information sources. First, the Water Availability Model developed within E4Warning by HR Wallingford is used to validate areas of recurrent surface and near-surface water and, where appropriate, to correct omissions or misclassifications in the remotely sensed index. Second, we intersect the resulting mask with the GLWD v2 wetland classification to recover additional mapped wetlands and to flag areas of disagreement for further inspection~\cite{lehnerMappingWorldsInland2025}.
+
+This classification will yield a binary wetland mask $W(x) \in {0,1}$, where $W(x) = 1$ denotes wetland and $W(x) = 0$ denotes non-wetland. 
+
+%Preliminary application to three focal study sites indicates that 15--30\% of 1~km² cells within a 50~km radius of major wetland complexes meet these criteria, with spatial clustering along river floodplains and coastal lagoons.
+
+The wetland mask serves dual purposes in our analysis:
+
+\begin{enumerate}
+\item Identifying high-risk source zones: Cells with $W(x) = 1$ and high $R(x,t)$ represent enzootic foci where intense viral amplification is occurring within the reservoir bird community.
+\item Analysing host community risk variation on local wetland-to-urban gradients: Testing the impact of local environmental degradation on bird biodiversity and the WNV host community risk.
+\item Defining the spatial domain for connectivity analysis: In subsequent WP7 integration, dispersal kernels will propagate risk from wetland cells ($W(x') = 1$) to surrounding urban cells ($W(x) = 0$), quantifying spillover gradients along the wetland-to-urban gradient.
+\end{enumerate}
+
+\subsection{Spatial Representation of the Suitability-Abundance Relationship}
+
+A valuable byproduct of having both habitat suitability ($p_i$) and independent abundance estimates ($A_i$) for the same spatial extent is the ability to empirically characterize their relationship. We compute, for each species $i$ and across all locations $x$ and months $t$, the correlation between $p_i(x,t)$ and $A_i(x,t)$. This analysis serves multiple purposes:
+
+\begin{enumerate}
+  \item \textbf{Validation}: Strong positive correlations ($\rho > 0.6$) provide empirical support for the theoretical expectation that abundance tracks habitat quality~\cite{boyceREVIEWCanHabitat2016}.
+  \item \textbf{Species-specific heterogeneity}: Variation in correlation strength across species identifies taxa for which suitability is a reliable abundance proxy (e.g., habitat specialists with strong niche fidelity) versus taxa where the relationship is weak (e.g., generalists, irruptive species)~\cite{dallasHabitatSuitabilityEstimated2018}.
+  \item \textbf{Spatial heterogeneity}: Examining correlations within subregions (e.g., Mediterranean vs. Continental biogeographic zones) reveals where habitat models perform well versus where demographic processes decouple from environmental predictors~\cite{estradaOccurrenceVsAbundance2012}.
+  \item \textbf{Calibration for future extensions}: If the suitability-abundance relationship is sufficiently consistent, we can develop transfer functions $A_i(x,t) = f(p_i(x,t))$ to predict abundance for additional species or time periods where Wint abundance data are unavailable.
+\end{enumerate}
+
+Preliminary scatter plots of $p_i$ versus $A_i$ for key selected species (e.g., Eurasian Magpie \textit{Pica pica}, House Sparrow \textit{Passer domesticus}, Carrion Crow \textit{Corvus corone} will be included in the results section to illustrate typical patterns.
+
+\subsection{Monthly Temporal Resolution and Seasonal Dynamics of the WNV Host Community Risk Index}
+
+West Nile virus transmission exhibits pronounced seasonality, driven by temperature-dependent mosquito population dynamics, bird breeding phenology, and migratory movements~\cite{vogelsModellingWestNile2017,kilpatrickWestNileVirus2006}. Our monthly temporal resolution captures these dynamics through:
+
+\begin{itemize}
+  \item \textbf{Bird breeding and juvenile recruitment}: Habitat suitability peaks during breeding months (May--July), when resident species reach maximum abundance and produce naive juveniles with high susceptibility to WNV infection~\cite{komarExperimentalInfectionNorth2003}.
+  \item \textbf{Migratory arrivals and departures}: Trans-Saharan migrants arrive in Europe in April--May and depart August--September. Their presence during the transmission season (June--August) contributes to reservoir capacity, while their autumn departure reduces it~\cite{jourdainBirdMigrationRoutes2007}.
+  \item \textbf{Vector seasonality}: Although not explicitly modelled in Equation~\ref{eq:risk} (which focuses on the reservoir component), mosquito abundance and biting rates peak in July--September, lagging bird breeding by 1--2 months~\cite{vogelsModellingWestNile2017}. The realized spillover risk is the product of reservoir risk $R(x,t)$ and vector suitability $M(x,t)$, with the integration of these components deferred to WP7.
+\end{itemize}
+
+We anticipate that $R(x,t)$ will exhibit:
+\begin{itemize}
+  \item \textbf{Peak values in July--August} in southern and central Europe, coinciding with high reservoir bird abundance, high temperatures (short extrinsic incubation period in mosquitoes), and naive juvenile recruitment.
+  \item \textbf{Lower values in spring} (April--May) when breeding is underway but juvenile cohorts have not yet fledged.
+  \item \textbf{Declining values in autumn }(September--October) as migrants depart, breeding populations disperse, and temperatures drop.
+  \item \textbf{Near-zero values in winter }(November--March) when mosquito activity ceases and many reservoir species have migrated south.
+\end{itemize}
+
+This seasonal signal will be explicitly quantified and visualized in the results section through time-series plots of mean $R(x,t)$ aggregated across wetland zones in focal study regions.
+
+\section{Habitat suitability mapping}
+\label{sec:habitat_suitability}
+
+Habitat suitability was modelled from publicly available, presence-only occurrence data from GBIF\footnote{Global Biodiversity Information Facility, \url{https://www.gbif.org}} (Figure~\ref{fig:shannon_calendar}). Although the availability of good presence and, in particular, absence data is pivotal in determining the quality of the model predictions, and although such data have been collected in ornithology for decades, their availability is highly restricted.\cite{e4warning_ga} Unfortunately, since much of these data rely on volunteer work and have classically been underfunded, and since they were long not regarded as important, the data owners need to rely on financial support or other forms of recognition to support the infrastructure needed to store and curate the data as well as to continue their initiatives.\cite{e4warning_ga} However, since an initiative of the scale that E4Warning aspires to requires consistent and continuously available data sets, it was decided to rely on openly accessible data sources only \cite{e4warning_ga}. It is however highly advisable for any kind of One Health approach to recognise the central importance of natural history collections and observation data and, according to their importance, also the necessity for proper and adequate financial as well as infrastructural support of such data Europe-wide.\cite{e4warning_ga}
+
+\subsection{European extent, time window and resolution}
+
+Bird habitat suitability was modelled at continental scale for Europe on a common 1~km grid (1/120$^\circ$) in geographic coordinates (EPSG:4326, WGS84), covering the European landmass as delineated in a study-area polygon derived from national borders. All environmental predictors were harmonised to this grid, so that model fitting, evaluation and prediction operate on a consistent raster framework.
+
+Models are fitted \emph{per calendar month} on a moving ten-year window of occurrence records, currently 2016--2025, and the fitted models are then projected onto the environmental conditions of individual months. Three prediction sets are produced from the same models: (i) the \textit{average month}, using predictors averaged over the ten-year window; (ii) each month of the most recent complete year (2025), which is the set used in the present deliverable; and (iii) each month of the running year, as soon as the corresponding environmental layers become available. The window moves forward by one year at each annual re-run, so the maps can be updated operationally without changing the workflow.
+
+\subsection{Occurrence data, filtering and spatial thinning}
+
+All occurrence records of the class Aves within the study area were downloaded from GBIF. Records of hybrids and of strictly marine species (whose distribution is governed by processes not represented in the terrestrial predictor set, and which are irrelevant as WNV reservoirs in the wetland-to-urban context) were excluded. For each remaining species $i$, records were restricted to the ten-year window and to the study area and were then thinned separately for each of the twelve calendar months: all years of a given month were pooled, and a minimum distance of 2~km---about twice the modelling resolution---was enforced between retained points, which removes the clustering created by uneven observation effort. The year of each record was retained so that it could be matched to the environmental conditions of the correct point in time. For computational reasons, the pool of a species $\times$ month was capped at 4,000 records before and 2,500 records after thinning, and species $\times$ month combinations with fewer than 10 thinned records were dropped, since model quality deteriorates sharply below that number.
+
+Of the 1,229 bird species with GBIF records in the study area, 69 were removed as hybrids, 36 as marine species and 600 because no calendar month retained enough records after thinning, leaving \textbf{524 species} for model fitting.
+
+In addition, the calendar months in which each species is actually present in Europe were compiled from the seasonal attributes of the BirdLife range polygons and from a migratory-species database, and months outside that period were not modelled, so that summer maps are not produced for winter visitors and vice versa.
+
+\subsection{Environmental predictors and temporal matching}
+
+The predictor set (Table~\ref{tab:sdm_covariates}) comprises 17 variables at three temporal resolutions: monthly (temperature, precipitation, snow cover, NDVI), annual (land-cover shares and land-cover heterogeneity, annual NDVI mean and seasonal NDVI amplitude) and static (elevation, distance to water, artificial light at night). All layers were produced on the common 1~km grid. In contrast to earlier versions of the workflow, the layers are generated within WP5 from openly accessible archives, which keeps the full time series reproducible and updatable for the moving window; they complement, and will be cross-checked against, the covariate suite of WP4 (D4.1).
+
+\begin{longtable}{p{3.6cm} p{2.0cm} p{5.6cm} p{4.0cm}}
+\caption{Environmental and anthropogenic covariates used for European bird habitat suitability modelling. All layers were harmonised to the common 1~km grid (1/120$^\circ$, EPSG:4326).}
+\label{tab:sdm_covariates}\\
+\hline
+\textbf{Variable} & \textbf{Temporal} & \textbf{Description} & \textbf{Source} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Variable} & \textbf{Temporal} & \textbf{Description} & \textbf{Source} \\
+\hline
+\endhead
+Temperature & monthly & Mean 2~m air temperature; thermal niche and phenology. & ERA5-Land monthly means (Copernicus C3S) \\
+Precipitation & monthly & Monthly total precipitation; water availability and productivity. & ERA5-Land monthly means (Copernicus C3S) \\
+Snow cover & monthly & Snow-covered fraction; limits winter habitat and food access. & MODIS MOD10CM \\
+NDVI & monthly & Vegetation greenness; seasonal habitat quality and productivity. & MODIS MOD13A3 \\
+NDVI mean & annual & Mean NDVI of the valid months of a year; overall productivity. & computed from MOD13A3 \\
+NDVI variation & annual & Within-year amplitude of NDVI; seasonality of the vegetation. & computed from MOD13A3 \\
+Tree cover & annual & Share of the 1~km cell covered by trees. & Esri Impact Observatory 10~m LULC \\
+Cropland & annual & Share of cropland; agricultural habitat and food resources. & Esri Impact Observatory 10~m LULC \\
+Grass and shrub & annual & Share of grassland, rangeland and shrub. & Esri Impact Observatory 10~m LULC \\
+Built-up & annual & Share of built-up surface; urban and peri-urban habitat. & Esri Impact Observatory 10~m LULC \\
+Wetland & annual & Share of flooded vegetation; wetland habitat. & Esri Impact Observatory 10~m LULC \\
+Bare ground & annual & Share of bare soil and rock. & Esri Impact Observatory 10~m LULC \\
+Open water & annual & Share of open water surface. & Esri Impact Observatory 10~m LULC \\
+Land-cover heterogeneity & annual & Shannon diversity of the seven land-cover shares; landscape structure. & computed from the LULC shares \\
+Elevation & static & Topography; climate and vegetation zonation. & WorldClim 2.1 elevation \\
+Distance to water & static & Distance to the nearest mapped water body or watercourse; wetland and riparian species. & EU-Hydro River Network Database v1.3 (CLMS) \\
+Artificial light at night & static & Mean night-time radiance over the ten-year window; urbanisation and disturbance. & VIIRS EOG VNL v2 annual composites \\
+\hline
+\multicolumn{4}{p{15cm}}{\footnotesize Not yet included, planned for the next model generation: maximum temperature (Tmax) and canopy height. Species distributions are additionally constrained by the BirdLife \textit{Birds of the World} range polygons (range masking) and by the months of presence in Europe.} \\
+\hline
+\end{longtable}
+
+Every occurrence record was annotated with the environmental layer closest in time: for monthly variables the same calendar month of the nearest available year, for annual variables the nearest year, and for static variables the single layer. A layer more than two years away from the record was not used. Records falling on cells without data---mainly coastal records, where the land layers end at the coastline, and northern winter records, where NDVI is missing under cloud or polar night---were filled from the mean of the valid immediate neighbours, and, failing that, from the same calendar month of the next-closest year. This reduced the share of records lost to missing covariate values from several percent to well below one percent; records still incomplete after these steps were dropped at the fitting stage.
+
+\subsection{Pseudo-absence generation: target-group background}
+
+GBIF records are presence-only: the absence of a record does not imply the absence of the species, and the spatial distribution of records reflects observer access as much as bird distribution. Pseudo-absences were therefore drawn as a \textbf{target-group background}~\cite{vanderwalSelectingPseudoabsenceData2009}: for each species and calendar month, background points were sampled from the pooled GBIF records of \emph{all other bird species} of the same month, rather than at random across the study area. Because the target group is surveyed by the same observers with the same methods, the background carries the same spatial bias as the presences, and the bias largely cancels in the comparison.
+
+A fixed number of 20,000 background points per species $\times$ month was used. In a presence--background framework the background is a sample of the \emph{environments available} in the study area rather than a set of probable absences, so it must be large enough to represent the whole environmental space of Europe even for species with few records; presences and background receive the same total weight in model fitting, so the ratio between them does not have to be tuned per species. Background points were thinned to one point per 2~km cell on the equal-area European projection (EPSG:3035), the same distance used for the presences, and each point was assigned a year drawn from the years of that month's occurrences before being annotated with the environment exactly as the presences were. Background points close to presences were deliberately \emph{not} removed: with a target-group background this would delete background precisely in the well-surveyed places where the species occurs, partly undoing the bias correction.
+
+\subsection{Model fitting and evaluation design}
+
+Models were fitted separately for each species and each calendar month with the \texttt{biomod2} framework. Within a month, variables without variation (for example snow cover in mid-summer) were dropped, and a principal components analysis (PCA) was computed on the predictors at all presence and background points, retaining the components that jointly explain 95\% of the variance. The PCA transformation is stored with the model and applied unchanged to the prediction layers, so that fitting and projection use identical predictor definitions.
+
+Evaluation uses \textbf{spatial blocks} rather than random splits of the points: the study area was divided into blocks of 100~km $\times$ 100~km (EPSG:3035), 20\% of the blocks were set aside as independent test data, and the remaining blocks were assigned to five cross-validation folds. Blocks with and without presences were assigned separately, so that each fold and the test set contain presences. Random point-level splits would place strongly autocorrelated neighbouring records in both training and test data and would therefore overestimate model quality substantially.
+
+Five algorithms were fitted per fold, plus one model per algorithm on all training data:
+
+\begin{itemize}
+ \item Generalised Additive Models (GAM),
+ \item Generalised Linear Models (GLM),
+ \item Generalised Boosted Regression Trees (GBM),
+ \item Maxent in its \texttt{maxnet} implementation (MAXNET),
+ \item Random Forests with the background down-sampled in each tree (RFd), which handles the strongly imbalanced presence--background data better than a standard random forest.
+\end{itemize}
+
+All algorithms used \texttt{biomod2}'s preset parameter sets; algorithm-specific tuning is foreseen for the next model generation. Presences and background were given equal total weight (prevalence 0.5). Three evaluation metrics were computed on the cross-validation folds and on the independent test blocks: the continuous \textbf{Boyce index}, the area under the ROC curve (AUC) and the True Skill Statistic (TSS). The Boyce index is the primary metric because it is designed for presence-only data and requires no absences; AUC and TSS computed against background instead of true absences are reported but are less reliable and are not comparable between species.
+
+\subsection{Ensemble habitat suitability models}
+
+Ensembles were built \emph{by algorithm} rather than by individual cross-validation run. For each species $\times$ month, the mean cross-validation Boyce index $\overline{B}_a$ was computed for every algorithm $a\in A = \{\mathrm{GAM},\mathrm{GBM},\mathrm{GLM},\mathrm{MAXNET},\mathrm{RFd}\}$. Algorithms reaching $\overline{B}_a \geq 0.5$ were retained, and their models fitted on all training data, $f_a(x)$, were combined into a weighted mean:
+
+\[
+\hat{p}(x) = \frac{\sum_{a \in A^{*}} \overline{B}_a \, f_a(x)}{\sum_{a \in A^{*}} \overline{B}_a},
+\qquad A^{*} = \{a \in A : \overline{B}_a \geq 0.5\}.
+\]
+
+Selecting single best-performing cross-validation runs, as in earlier versions of the workflow, rewards chance: a fold that happens to be easy produces a high score without the model being better. Averaging over folds and keeping only algorithms that perform consistently well avoids this. If no algorithm reached the threshold, no ensemble was produced for that species $\times$ month; the evaluation record is kept. The threshold of 0.5 is a project convention (a Boyce index of 0 corresponds to a random model and 1 to a perfect one) and is one of the parameters to be revisited in the next model generation.
+
+The resulting ensemble predictions $\hat{p}(x)$ are continuous values between 0 and 1 and are interpreted as \emph{relative} habitat suitability, not as calibrated probabilities of occurrence.
+
+\subsection{Monthly projections and range masking}
+
+For each prediction set, the environmental layers of the corresponding months were assembled on the 1~km European grid, the stored PCA transformation was applied, and the ensemble was projected onto the resulting component rasters, giving one GeoTIFF per species and month.
+
+Habitat suitability describes environmental conditions, not occupancy: a region can be perfectly suitable for a species that has never colonised it. Projections were therefore masked with the species' known distribution, taken from the BirdLife \textit{Birds of the World} range polygons (extant range, native and introduced origin) buffered by 200~km, so that suitable but demonstrably unoccupied regions are set to no-data while the uncertainty of the range boundaries and short-range movements beyond them are accommodated. Species without a BirdLife range were left unmasked. Together with the restriction to the months of presence in Europe, this makes the stacked maps interpretable as putative local communities.
+
+For downstream applications that require a binary or truncated surface (for instance a presence/absence mask, or a transformation of suitability into abundance), species- and month-specific thresholds can be derived from the distribution of ensemble predictions at the presence and background points; the continuous surfaces are used unchanged in the community and dispersal calculations of this deliverable.
+
+\subsection{Model performance and current limitations}
+
+Of the 524 modelled species, \textbf{489} obtained an ensemble model for at least one calendar month, resulting in \textbf{4,705} species $\times$ month suitability maps; for 35 species no month reached the ensemble threshold. Model quality was classified from the ensemble's Boyce index and AUC on the independent test blocks (good: Boyce $\geq 0.7$ and AUC $\geq 0.8$; fair: Boyce $\geq 0.5$ and AUC $\geq 0.7$; poor: Boyce $\geq 0$ and AUC $\geq 0.6$; unreliable below that). Classified by the median over their modelled months, 294 species are good, 138 fair, 51 poor and 6 unreliable; at the level of individual species $\times$ months, 2,758 maps are good, 1,223 fair, 611 poor and 113 unreliable. Of the 57 species that are poor or unreliable, 20 are so because of a thin data basis (fewer than 50 presences in the month) and 37 despite sufficient data---mostly rare vagrants, recently introduced species and wide-ranging generalists whose occurrence is weakly related to the mapped environmental gradients.
+
+Several limitations of the present model generation are known and documented, and will be addressed before the models enter the final deliverable D5.7:
+
+\begin{itemize}
+  \item \textbf{No algorithm tuning}: all algorithms ran with preset parameters; tuning (in particular for MAXNET and GBM) is expected to improve the weaker species.
+  \item \textbf{Missing predictors}: maximum temperature and canopy height are not yet part of the predictor set, and the Tmax layer in particular is relevant for thermal limits at the southern edge of species ranges.
+  \item \textbf{Taxonomic duplicates}: four species are currently modelled twice under two accepted names each, which splits their records between two weaker models; they will be merged in the next run.
+  \item \textbf{Presence-only data}: eBird complete checklists, which contain true non-detections and a measure of observer effort, would allow effort-corrected models and are the most promising improvement of the data basis, at the cost of a considerably heavier data pipeline.
+\end{itemize}
+
+The commented code of the workflow is available in the E4Warning WP5 repository\footnote{\url{https://github.com/E4Warning/WP5}}.
+
+\section{Bird movement and dispersal kernels}
+
+Spillover risk defined by Equation~\ref{eq:risk} quantifies the local reservoir transmission potential at each location and month. However, reservoir competence accumulated in wetland source zones must be spatially propagated to surrounding urban areas through dispersal of vectors and hosts. Mosquito flight distances and bird movement patterns define the spatial scale and geometry of this connectivity, shaping the gradient of spillover probability from enzootic foci to human populations~\cite{jourdainBirdMigrationRoutes2007,durandGeographicVariationsBirdborne2017}. 
+
+This section operationalizes dispersal into quantitative kernels $K(x, x'; t)$ that characterize the probability virus amplified at wetland location $x'$ reaches urban location $x$ via bird movement\cite{codlingRandomWalkModels2008,hodelCircularLinearCopulae2022}. As a first step, we will be using \textbf{discrete-time trajectory simulation} by means of empirically parameterized biased random walks. As a second step, we may include memory or preferential relocation to certain places (sleeping sites) as part of the dispersal process (REFS). These movement kernels that can be integrated with the reservoir risk surface to produce spillover shadows: spatial gradients in transmission probability extending from wetlands into surrounding landscapes.
+
+\subsection{Movement kernels: discrete-time empirically parameterized random walks}
+
+Movement can be characterized by two fundamental geometric properties: step length (the distance travelled between successive locations) and turning angle (the change in heading between consecutive movement segments)~\cite{demsarAnalysisVisualisationMovement2015,codlingRandomWalkModels2008}. When derived from empirical tracking data, these quantities form the foundation of \textbf{discrete-time trajectory simulation} approaches, which generate random walks while preserving key statistical properties of observed movement, including the mean, variance, autocorrelation, and covariance structure~\cite{moralesExtractingMoreOut2004}.
+
+In contrast to parametric continuous-time movement models (e.g., Brownian bridges or Ornstein–Uhlenbeck diffusion), which impose explicit distributional assumptions, biased random walks (BRWs) and correlated random walks (CRWs) rely on empirically fitted distributions of step lengths and turning angles, along with their lag-1 autocorrelation (i.e., movement persistence)~\cite{duchesneEquivalenceStepSelection2015,berthelotRandomWalkModel2021}. BRWs incorporate directional bias toward a target or landscape feature, whereas CRWs explicitly encode persistence—the tendency of an individual to continue moving in its previous direction~\cite{cohenGeneralizedDiffusionModel1981,pattersonStateSpaceModels2008}.
+
+More recently, movement models have been extended to include memory mechanisms beyond persistence and directional bias, such as preferential return to previously visited locations~\cite{songScaling2010,boyerPrefReloc2014,EvansMajumdarSReset2015}. These developments have opened new avenues for constructing more realistic discrete-time random walk models that better capture the complexity of animal and human movement patterns.
+
+This approach is particularly suited to WNV spillover modelling, as real bird movement exhibits complex patterns —sustained directional bias during migration, sinuous foraging movements in high-quality habitat, memory-driven revisits to suitable areas for foraging or roosting, rapid transit through unsuitable landscapes — that may violate parametric assumptions and are better captured empirically~\cite{berthelotRandomWalkModel2021}.
+
+
+Within \textbf{Task 5.5} (Movement ecology of candidate reservoir bird species, M4--M38), we analysed large-scale GPS and SigFox tracking data for 243 bird species spanning 46 families and 24 orders, retrieved from the Movebank database and processed using a standardized pipeline for data cleaning, resampling, and movement parameter extraction (see Deliverables D5.4) (Figure~\ref{fig:Distance}).
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.9\textwidth]{pics/DailyDistance.png}
+ \caption{Overview of the daily distances per species: median and inter-quantile range represented. For this plot, all the tracks that had at least 30 tracking days with their entire tracking period, including migratory if present, were included in the summary. Migratory status of the species was extracted from the AVONET database}
+\label{fig:Distance}
+\end{figure}
+
+\subsubsection{Empirically random trajectory generation: fundamental principles}
+
+Biased and/or Correlated Random Walk (BCR) models of animal movement are formulated in discrete time. The trajectory generation progresses iteratively and at each step $i$ the algorithm makes two probabilistic decisions: selecting a turning angle $\theta_i$ (change in direction) and a step length $s_i$ (distance traveled). In their classical formulation, step lengths and turning angles are assumed to be independent. However, this assumption is often ecologically unrealistic when modeling high-resolution movement, as animals typically alternate between distinct movement modes—such as directed travel (long steps with small turning angles) and area-restricted search or foraging (short steps with large turning angles). These behavioral modes induce both cross-correlation between steps and turns and temporal autocorrelation (movement persistence).
+
+In our case, movement is modeled on daily time scales. More specifically, we will be modelling day-night cycles of movement over a certain period of time or number of days (a month, a season, a whole year). At these scales, step lengths and turning angles represent a dispersal or spreading process rather than fine-scale locomotion. At this temporal resolution, step–turn correlations and directional persistence may arise in highly territorial or routinary species, or during migratory phases, but are not necessarily expected in general. Nevertheless, the validity of the "independence assumption" must be empirically assessed. Therefore, we explicitly test whether step lengths and turning angles can be modeled independently or whether their joint probability distribution must be retained when defining the probability of a given $(\theta_i, s_i)$ combination.
+
+In the first case, turn--step combinations are proportional to:
+\begin{equation}
+P_{s_i, \theta_i} = F_{S}(s_i)\cdot F_{\Theta}(\theta_i) 
+\label{eq:ertg_simple_next_step}
+\end{equation}
+
+In the second case, where the independence assumption is violated, we need to implement turn--step combinations as proportional to:
+
+\begin{equation}
+P_{s_i, \theta_i} = F_{S,\Theta}(s_i, \theta_i) \cdot \sqrt{F_{\Delta S}(s_i - s_{i-1}) \cdot F_{\Delta \Theta}(\theta_i - \theta_{i-1})}
+\label{eq:ertg_next_step}
+\end{equation}
+
+where:
+\begin{itemize}
+  \item $F_{S,\Theta}$ is the bivariate empirical cumulative distribution of step-length and turning-angle pairs from template trajectories, capturing the joint probability that animals combine specific step lengths with specific turning angles~\cite{hodelCircularLinearCopulae2022};
+  \item $F_{\Delta S}$ and $F_{\Delta \Theta}$ are univariate eCDFs of step-length and turning-angle differences (movement persistence), capturing the tendency to repeat or alter recent movement decisions~\cite{pattersonStateSpaceModels2008}.
+\end{itemize}
+
+For this, it will also be important to define phenological periods of the birds' movement (breeding, spring/autumn migration, wintering) in the dataset and analyze step-turn distributions separately. We may also evaluate the need to incorporate preferential return to previously visited sites, particularly resting or sleeping locations. This mechanism is relevant for spreading dynamics, as repeated returns to specific sites effectively reset the focal point of dispersal on subsequent days, resembling random walk processes with preferential revisits and/or resetting~\cite{songScaling2010,boyerPrefReloc2014,EvansMajumdarSReset2015}. Incorporating this behavior would require assessing empirical distributions that quantify the probability of revisiting a location after a given lag-day time.
+
+
+Trajectories will be generated by iteratively sampling from these empirical distributions, with each new daily displacement dependent on the previous night's location. This procedure is expected to yield ensembles of movement realizations that are geometrically indistinguishable from the empirical trajectories used to parameterize the distributions~\cite{berthelotRandomWalkModel2021}.
+
+
+\subsubsection{Habitat-weighted trajectories for spillover risk}
+
+A critical innovation is the ability to weight trajectories by \textbf{habitat suitability along the path}. Step-selection function (SSF) approaches have demonstrated that animals preferentially move through high-quality habitat and exhibit directional bias toward suitable patches~\cite{pattersonStateSpaceModels2008,fiebergHowGuideInterpreting2021,avgarIntegratedStepSelection2016}. This habitat-informed movement can be operationalized by assigning each simulated trajectory a cumulative suitability weight:
+
+\begin{equation}
+w^{\text{eco}}(T) = \prod_{k=0}^{n} \bigl[p_{\text{suit}}(x_k, t)\bigr]^{\alpha}
+\label{eq:habitat_weight}
+\end{equation}
+
+where $p_{\text{suit}}(x_k, t)$ is the habitat suitability at cell $x_k$ visited during step $k$ (from Section~\ref{sec:habitat_suitability}), and $\alpha > 0$ is a scaling exponent. $\alpha = 0$ yields purely geometric (habitat-agnostic) trajectories; higher $\alpha$ increasingly penalizes pathways crossing low-suitability matrix. 
+
+Ensemble distributions of trajectories weighted by Equation~\ref{eq:habitat_weight} then define the \textbf{habitat-informed dispersal kernel} $K(x, x'; t)$: the probability that an individual dispersing from wetland $x'$ reaches urban location $x$ while following ecologically plausible movement and habitat choices. Recent network models demonstrate that realized connectivity depends on both animal movement capacity and habitat configuration, with the interaction between dispersal behaviour and landscape structure jointly determining population-scale processes~\cite{rayfieldSpreadNetworkedPopulations2023}.
+
+For WNV, this means dispersal from wetlands preferentially routes through ecological corridors where both birds and mosquitoes co-occur, rather than across unsuitable barriers. This habitat-weighted connectivity better represents true spillover gradients than would simple Euclidean distance decays or habitat-agnostic kernels.
+
+
+\section{Wetland-to-urban spillover: implementation and first results}
+\label{sec:spillover}
+
+The preceding section describes the movement models developed in Task~5.5 and the general form of a habitat-informed dispersal kernel. This section describes the spillover component as it is \emph{implemented}: the question it answers, the quantity it computes, the data it needs, and a worked example for a single wetland. The implementation deliberately uses the fitted daily-distance kernels directly, rather than simulated trajectories, for reasons set out below; trajectory simulation remains the route by which directional persistence, memory and preferential return will enter the model in D5.7.
+
+\subsection{The question, and the quantity that is computed}
+
+The operational question is the one a public health agency asks on the day an outbreak is detected:
+
+\begin{quote}
+A WNV outbreak is detected at wetland $X$ in week $t$. \textbf{How far could the bird community of $X$ have carried the virus after day 1, 2, 3, \ldots?}
+\end{quote}
+
+The answer must be available for any wetland, any month and any number of days, which is why the component is built as a pipeline over raster layers rather than as a bespoke analysis of single sites.
+
+What the model produces must be named precisely. The daily distances fitted from the tracking data (Task~5.5) are \textbf{excursion radii}: the largest, or the median, distance between a bird's night roost and its daytime positions within one day cycle. A bird that commutes 20~km to a feeding site and returns in the evening contributes a 20~km step but has not moved at all. Chaining such distances therefore does not yield a forecast of \emph{where the birds are}; it yields a \textbf{reachability envelope} --- how far the virus could have been carried by day $n$ if each day's excursion went in a new, independent direction. This is the appropriate quantity for a worst-case spillover footprint, and it is labelled as such in every output. Where a location estimate is needed, the roost chain (below) is the comparable quantity, and it is reported alongside.
+
+\subsection{Source zones: wetlands and their wet parts}
+
+Source zones are taken from the Ramsar Sites Information Service: a WNV outbreak is attached to the Ramsar site in which it is detected. A Ramsar site is an administrative designation and routinely contains dry land and open sea --- Doñana includes dunes and pine forest --- so the site polygon itself is not a usable source zone. Within each site, the \textbf{wet cells} on the 1~km grid are identified and used as the starting cells, each weighted by the water area it contains:
+
+\begin{equation}
+W_0(x) \;=\; \frac{a_{\text{wet}}(x)}{\sum_{x'} a_{\text{wet}}(x')}, \qquad x \in \text{wet cells of } X,
+\label{eq:start_surface}
+\end{equation}
+
+where $a_{\text{wet}}(x)$ is the water-covered area of cell $x$. A cell counts as wet if at least 10\% of it is water, seasonal or permanent; cells of pure open sea inside a site are excluded. For Doñana this gives \textbf{209 starting cells} holding 100.8~km² of water.
+
+The wet fraction is taken from the Copernicus Global Land Service 100~m land cover, epoch 2019, which reports \emph{seasonal} water as a class of its own. The first version of the component used the Esri Impact Observatory land-cover shares already produced for the habitat models (Section~\ref{sec:habitat_suitability}); that class set misses seasonal marshes, and at Doñana it placed the starting cells on the coast and in the estuary rather than in the marismas --- the two delineations agree on less than a third of their cells. The price of the change is that the wetland is now a single 2019 snapshot and no longer follows the outbreak year. The Copernicus HRL Water and Wetness product, which carries an explicit wetness class, remains the better long-term source; its download and processing steps are written but are held back pending access to the service.
+
+In parallel, built-up patches are delineated on the same grid --- contiguous cells above a built-share threshold whose total built area exceeds 1~km² --- so that source zones, dispersal surfaces and target areas all live on one raster framework.
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.75\textwidth]{pics/spillover_start_cells.png}
+ \caption{Starting cells for the Doñana example: the wet parts of the Ramsar sites of the test window on the 1~km grid, from the Copernicus Global Land Service 100~m land cover (epoch 2019, seasonal and permanent water), each cell shaded by its water share. The dispersal surface of day 0 is this layer, normalised to sum to one.}
+ \label{fig:spillover_start}
+\end{figure}
+
+\subsection{Daily movement kernels}
+
+For each species, Task~5.5 provides Bayesian fits of the daily distance distribution --- exponential, gamma, Weibull, log-normal or half-Cauchy --- obtained from GPS tracking data, with migratory steps removed by an NSD-based classifier, and truncated below 50~m. The fit with the best information criterion is used, at its posterior median parameters. Two choices follow from the nature of these data:
+
+\paragraph{The tail is cut at an observed, not a fitted, distance.} The half-Cauchy fitted to \textit{Ciconia nigra} places non-negligible mass at distances no bird covers in a day. The kernel is therefore truncated at the 99.9th percentile of that species' observed non-migratory daily steps --- 73.6~km for \textit{Anas platyrhynchos}, 457.6~km for \textit{Ciconia nigra}; over the 99 species of the worked example the cut sits at a median of 370~km and a maximum of 1,209~km. The percentile is preferred to the single largest observed step, which is hostage to one outlier: the mallard's largest step is five times its 99.9th percentile (278~km against 73.6~km), which would enlarge the kernel matrix twenty-fourfold to carry 0.06\% of the fitted mass. The rule is not yet settled, every figure prints the rule it was made with, and the mass lost beyond the window is reported with every run --- a median of 0.03\% and at most 2.1\% of the kernel across the run.
+
+\paragraph{Roost fidelity is measured, not assumed.} An excursion kernel has no concept of going home, and a chain built from it alone diffuses at foraging speed. The share of day cycles on which a bird keeps its roost (a roost displacement below half a grid cell) is therefore measured per species from the same tracking data: 79\% for the mallard, 35\% for the black stork. The kernel used for the roost chain is the mixture
+\begin{equation}
+K_{\text{roost}} \;=\; (1-\pi_{\text{stay}})\,K \;+\; \pi_{\text{stay}}\,\delta_0 ,
+\label{eq:roost_kernel}
+\end{equation}
+while the excursion kernel $K_{\text{move}} = K$ is applied on top of the roost each day.
+
+Kernels are now available for 191 species, of which 99 also have a suitability map for the month of the worked example. Table~\ref{tab:kernel_steps} summarises two of them, chosen to bracket the range of daily distances. Both are also a warning: the black stork fit rests on 40 individuals of which the top bird contributes 14\% and the top five 51\% of all steps, and neither tracked population is Iberian. A per-species reliability flag is foreseen.
+
+\begin{table}[htbp]
+\centering
+\caption{Daily excursion distances of two of the 99 species of the worked example (non-migratory steps, maximum distance per day cycle), measured from the tracking data used for the kernel fits. Steps are those retained for the fit.}
+\label{tab:kernel_steps}
+\begin{tabular}{l r r r r r r}
+\hline
+Species & Steps & Individuals & Median & $q_{90}$ & Largest & Roost kept \\
+ & & & (km) & (km) & (km) & (share of days) \\
+\hline
+\textit{Anas platyrhynchos} & 20,623 & 131 & 1.1 & 4.3 & 278 & 0.79 \\
+\textit{Ciconia nigra} & 9,465 & 40 & 5.8 & 89.8 & 661 & 0.35 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Propagating the surface: convolution rather than simulated birds}
+
+The original design was a Monte Carlo procedure: draw 1,000 random starting points in the wetland, apply the kernel to each, weight the destinations by habitat suitability, resample 1,000 points, and repeat for the next day. On a fixed 1~km grid this approximates a quantity that can be computed exactly --- the convolution of the start surface with the two-dimensional kernel --- and it approximates it poorly.
+
+Because direction is uniform, the two-dimensional position density at distance $r$ is $g(r) = f(r)/(2\pi r)$, with $f$ the fitted (truncated) distance density. The probability mass of each grid cell is obtained by integrating $g$ over the cell --- finely near the origin, where $g$ is steep --- giving a kernel matrix $K$ with a circular window. The surface is then advanced by a fast Fourier transform.
+
+The comparison was run explicitly (Table~\ref{tab:points_vs_conv}, Figure~\ref{fig:points_vs_conv}): with 1,000 starting points, 26\% to 58\% of the probability mass sits in the wrong cells relative to the exact result, depending on how far the species ranges, and the error is still 3\% to 19\% at 100,000 points. Each resampling step adds fresh error, so the discrepancy compounds over days. The convolution has no sampling noise, no number of points to justify, is reproducible without a random seed, and takes seconds per species and day.
+
+\begin{table}[htbp]
+\centering
+\caption{Simulated starting points against the exact convolution, day~1, Doñana, 15 July 2025. Total variation distance (share of probability mass in the wrong cells), mean over 20 repetitions. The three species span the range of daily distances in the run.}
+\label{tab:points_vs_conv}
+\begin{tabular}{l r r r r}
+\hline
+Species & 100 points & 1,000 & 10,000 & 100,000 \\
+\hline
+\textit{Numenius arquata} & 0.66 & 0.26 & 0.10 & 0.04 \\
+\textit{Otis tarda} & 0.70 & 0.30 & 0.10 & 0.03 \\
+\textit{Pernis apivorus} & 0.88 & 0.58 & 0.34 & 0.19 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.9\textwidth]{pics/spillover_points_vs_convolution.png}
+ \caption{Random starting points versus the exact convolution for the day-1 surface (Doñana, July). Left: surfaces from 100 and 1,000 simulated starting points against the convolution. Right: total variation distance from the exact surface as a function of the number of points, 20 repetitions per point count.}
+ \label{fig:points_vs_conv}
+\end{figure}
+
+\subsection{The daily chain}
+
+The chain is run at two levels, so that the slow relocation of the roost and the fast daily excursion are not confused:
+
+\begin{align}
+R_n &= \mathcal{N}\!\left[\left(\frac{R_{n-1}}{S_m * K_{\text{roost}}} * K_{\text{roost}}\right) \odot S_m\right], & R_0 &= W_0, \label{eq:roost_chain}\\
+E_n &= \mathcal{N}\!\left[R_{n} * K_{\text{move}}\right], \label{eq:reach_chain}
+\end{align}
+
+where $*$ is the two-dimensional convolution, $\odot$ the cell-wise product, $S_m$ the habitat suitability map of the outbreak month $m$ for that species (Section~\ref{sec:habitat_suitability}), and $\mathcal{N}[\cdot]$ renormalisation to unit sum. $R_n$ is the roost distribution after $n$ days --- comparable with observed roost-to-roost displacement --- and $E_n$, the reported product, is the reachability envelope of day $n$. Suitability weights the roost step only: once the roost is chosen, the day's excursion radiates freely from it, and is merely masked to the cells where the suitability map is defined.
+
+The division in Equation~\ref{eq:roost_chain} is not cosmetic, and it replaces a global renormalisation used in the first version of the component. Written the simple way --- weight the whole map by suitability, then rescale it to sum to one --- the preference compounds: a cell twice as attractive as another is twice as likely on day~1 and four times as likely by day~2, so that after a week the surface describes the ranking of the European landscape rather than where a bird could have flown. Worse, it moves probability between places no bird could travel between in a day, so a good patch 200~km away draws mass out of the wetland simply by being good. Measured on its own output, the roost surface of the earlier version regressed on $\log$ suitability at slope $+1.40$ by day~5 and $+1.93$ by day~8.
+
+Dividing by $S_m * K_{\text{roost}}$, the suitability \emph{reachable} from each origin, turns the weighting into a choice within each bird's own range: every origin keeps exactly its own share of the probability and redistributes it only among the cells it could actually reach that night. The surface still sits on better-than-average habitat, but by a constant margin from day~2 onwards instead of a growing one. The change matters for the headline result: against the version it replaced, the share of probability on urban cells fell by 13\% on day~3 and by 51\% by day~8, and the share on any built-up cell by 21\% to 44\%. The higher figures reported previously were in part an artefact of probability being redistributed across the map rather than flown there.
+
+Weighting by habitat suitability each day is the point at which the two halves of WP5 meet: the kernel supplies the radius, the suitability map supplies the direction. The kernel developer endorses this division of labour explicitly, which closes the concern that habitat is counted twice (once implicitly in the tracking data and once in the weighting).
+
+Three properties of the chain are reported with every run rather than hidden: the probability mass that falls beyond the kernel window and is dropped; the mass that lands on cells without a suitability value (sea, or outside the modelled domain) and is redistributed by the renormalisation --- a median over species of 7.8\% on day~1 and 7.1\% on day~5, down from about a quarter when the starting cells still sat on the coast; and the ratio between the modelled roost chain and the observed roost-to-roost displacement of the same species.
+
+\subsection{From single species to the bird community}
+
+Species are propagated separately --- the suitability weighting and the renormalisation are species-specific and non-linear --- and combined afterwards:
+
+\begin{equation}
+C_n(x) \;=\; \mathcal{N}\!\left[\;\sum_{s} a_{s,t}\, v_s\, c_s\, \pi_s(n)\; E_{s,n}(x)\right],
+\label{eq:community}
+\end{equation}
+
+with, for species $s$: $a_{s,t}$ the number of birds present at the wetland in week $t$ (weekly abundance index); $v_s$ the probability that an individual carries the virus (prevalence, from the European WNV screening compilation); $c_s$ the reservoir competence (Section~\ref{sec:competence}); and $\pi_s(n) \in [0,1]$ the infectiousness weight of day $n$, namely the overlap of that day with the interval $(\text{inc}_s,\ \text{inc}_s + \text{inf}_s]$, with $\text{inc}_s$ the incubation period and $\text{inf}_s$ the number of infectious days. Each species is propagated for its own $\text{inc}_s + \text{inf}_s$ days --- currently between 3 and 10 --- rather than for a single length fixed across the community.
+
+Two points about the window matter epidemiologically. First, \textbf{birds keep flying during incubation}: every species is propagated from day~1 and only its \emph{weight} is zero at the start, so infectiousness begins where the bird has got to by then, not at the wetland. Second, because each species switches off once its infectious days are over, the community surface of later days is carried by progressively fewer species --- which is itself a result worth reporting.
+
+The implementation is staged, as agreed in the project plan:
+
+\begin{itemize}
+  \item \textbf{Step 1} (implemented): $a_{s,t} v_s c_s \equiv 1$ for every species present at the wetland in that month, with only the infectiousness weight $\pi_s(n)$ active. The result is the \emph{potential reach} of the community, and it isolates the movement geometry and the epidemiological timing from the uncertainty in abundance and competence.
+  \item \textbf{Step 2} (code in place, waiting on inputs): the full weighting. Comparing the two shows how much abundance and host competence change the picture, which is the comparison the deliverable promises.
+\end{itemize}
+
+The incubation periods and infectious durations now in use are \textbf{simulated placeholder values} of the right order of magnitude, not literature estimates. Because they set both how long each species is propagated and how heavily it is weighted on each day, they are load-bearing, and no number in the worked example that depends on them should be read as a result until measured values replace them.
+
+Two surfaces are produced per day, and they answer different questions: the \textbf{community surface} $C_n$ --- where the virus most probably is --- and the \textbf{envelope} $\max_s E_{s,n}(x)$ --- whether \emph{any} species of the community could have brought it to cell $x$. The envelope is not a probability distribution and ignores how many birds there are; it is reported as a bounding case. The per-species contribution to each distance band is kept throughout, so the model can always answer \emph{which} species carries the virus how far.
+
+\subsection{Arrival in urban areas}
+
+The question the deliverable has to answer is not "where are the birds" but "when does the virus reach people". There is no arrival \emph{date}: the model yields a probability surface, so arrival is only defined against a stated level. The component therefore reports, per day and separately for each species and for the community: the share of the surface lying on urban, on suburban and on rural cells; the first day on which that share passes each of a set of stated levels (0.1\%, 1\%, 5\%); the exposure $\sum_x C_n(x)\,\text{pop}(x)$, i.e. how many people live where the dispersing community is; and the individual urban patches holding the most probability, with their distance from the wetland.
+
+Urban areas are defined by the GHSL degree of urbanisation (GHS-SMOD, epoch 2020), the population-based EU/UN DEGURBA standard: urban centres (SMOD class 30) count as urban, dense and semi-dense clusters and suburban cells (classes 21--23) as suburban, and the remaining settled classes (12--13) as rural, with GHS-POP on the same grid supplying the population. This replaces the stand-in built from the Esri built-up shares that the first version used, in which a patch rule was needed because a plain built-share threshold classifies every hamlet as urban.
+
+\subsection{Worked example: Doñana}
+
+The chain was run end to end for the Doñana Ramsar site for an outbreak on 15~July~2025. Of the 191 species with a fitted kernel, 99 also have a suitability map for July, and 74 of those have a defined suitability on at least one starting cell and enter the community; the remaining 25 are written out with the reason they dropped. Each species runs for its own incubation and infectious window, so the community chain extends to day~10 while individual species stop between day~3 and day~10. Table~\ref{tab:donana_days} gives the spread of the community surface and Figure~\ref{fig:community_days} the surfaces themselves.
+
+Day~1 is empty by construction: every species of the community is still incubating, so none carries a non-zero weight and there is no community surface for that day. This follows from the epidemiological timing rather than from the movement model, and it is the most visible change from the earlier, unweighted version.
+
+\begin{table}[htbp]
+\centering
+\caption{Doñana, 15 July 2025, 74 species, infectiousness weighting only: spread of the community surface. Distances are measured from the nearest starting cell; areas are the smallest set of cells holding the stated share of the probability mass. On day~1 every species is still incubating, so no surface exists.}
+\label{tab:donana_days}
+\begin{tabular}{r r r r r r r}
+\hline
+Day & Infectious & 50\% within & 90\% within & 99\% within & Area holding 90\% & Share on \\
+ & species & (km) & (km) & (km) & (km²) & urban cells \\
+\hline
+1 & 0 & --- & --- & --- & --- & --- \\
+2 & 26 & 0.9 & 19 & 106 & 3,059 & 0.21\% \\
+3 & 56 & 1.2 & 30 & 140 & 5,099 & 0.27\% \\
+4 & 69 & 1.2 & 35 & 160 & 6,057 & 0.28\% \\
+5 & 64 & 1.5 & 40 & 178 & 7,275 & 0.31\% \\
+6 & 50 & 1.5 & 50 & 201 & 9,874 & 0.34\% \\
+7 & 37 & 1.5 & 52 & 191 & 10,465 & 0.32\% \\
+8 & 21 & 1.2 & 29 & 183 & 4,922 & 0.18\% \\
+9 & 7 & 1.7 & 32 & 199 & 5,449 & 0.25\% \\
+10 & 2 & 3.8 & 54 & 251 & 10,708 & 0.39\% \\
+\hline
+\end{tabular}
+\end{table}
+
+How the spread distributes over distance is the substantive result. On day~2, 53\% of the community surface is still within 1~km of the wetland and 11\% lies beyond 10~km; by day~5 that is 43\% and 23\%, and by day~10, 25\% and 34\% (Table~\ref{tab:donana_bands}). With 74 species the picture is no longer carried by one or two birds: on day~5 the largest single contribution to the 0--1~km band is 1.7\% of the surface (\textit{Ixobrychus minutus}), and the species on top of the long-distance bands are the soaring migrants and raptors --- \textit{Aegypius monachus} and \textit{Falco eleonorae} at 50--100~km, \textit{Pernis apivorus} and \textit{Neophron percnopterus} beyond 100~km. Which species leads the envelope also changes through the run as infectious windows open and close: \textit{Cuculus canorus} on days~2--4, \textit{Pernis apivorus} on days~5--6, \textit{Calidris canutus} on days~7--8 and \textit{Falco columbarius} on days~9--10. Because the urban share is reported per species as well, the same breakdown answers which birds would bring the virus into town.
+
+Arrival in town is slow and, at this site, slight. The share of the community surface on urban cells rises from 0.21\% on day~2 to 0.39\% on day~10, with 1.6--2.0\% on suburban cells and about 2\% on any built-up cell; the implied exposure is 28 to 41 people. Against the stated levels, the community passes 0.1\% on day~2 and never reaches 1\% or 5\% within ten days. The settlement holding the most probability is the one overlapping the site itself, followed by Seville --- 1.1 million people, 20~km from the nearest starting cell --- which holds 0.28\% of the day-5 surface. Two features of the model depress these numbers by construction and are taken up below: wetland birds have low suitability in cities, and the weighting is the within-reach form of Equation~\ref{eq:roost_chain}, which is markedly more conservative than the global form used before.
+
+\begin{table}[htbp]
+\centering
+\caption{Share of the community surface by distance band from the wetland (Doñana, 15 July 2025, 74 species, infectiousness weighting only). Each column sums to one.}
+\label{tab:donana_bands}
+\begin{tabular}{l r r r}
+\hline
+Distance band & Day 2 & Day 5 & Day 10 \\
+\hline
+0--1 km & 0.532 & 0.427 & 0.245 \\
+1--10 km & 0.321 & 0.341 & 0.414 \\
+10--50 km & 0.106 & 0.151 & 0.234 \\
+50--100 km & 0.028 & 0.051 & 0.058 \\
+100--500 km & 0.011 & 0.030 & 0.047 \\
+$>$500 km & $<$0.001 & $<$0.001 & 0.001 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.95\textwidth]{pics/spillover_days_species.png}
+ \caption{Per-species reachability envelopes by day (Doñana, 15 July 2025), one row per species, for a selection of the 74 species of the community. The same colour scale is used across days; note the difference in extent between short-ranging waterbirds and wide-ranging raptors, and that each species stops at the end of its own infectious window.}
+ \label{fig:days_species}
+\end{figure}
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.95\textwidth]{pics/spillover_community_days.png}
+ \caption{Community surface by day (Doñana, 15 July 2025, 74 species, step~1: infectiousness weighting only, abundance and competence not yet included), with the distance quantiles of Table~\ref{tab:donana_days} and the per-species contribution by distance band. Day~1 is empty because every species is still incubating.}
+ \label{fig:community_days}
+\end{figure}
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.95\textwidth]{pics/spillover_urban_arrival.png}
+ \caption{Arrival in urban areas (Doñana, 15 July 2025): share of the daily surface on urban, suburban and rural cells, per species and for the community, with the settlements holding the most probability. Urban classes are GHS-SMOD, epoch 2020, and population comes from GHS-POP.}
+ \label{fig:urban_arrival}
+\end{figure}
+
+\emph{These numbers are a methods test, not a result:} the kernel truncation rule is not settled, the incubation periods and infectious durations are simulated placeholders, and abundance, prevalence and host competence are not yet in the weighting.
+
+\subsection{Validation against observed displacement}
+
+Because the roost coordinates are part of the tracking tables, the chain can be checked against data rather than only against intuition. Observed roost-to-roost displacement was computed per individual for non-migratory day cycles $k$ days apart, and compared with the modelled roost chain $R_n$. Over all 99 species and lags of 1 to 14 days, the modelled 90th percentile is 0.91 times the observed one --- close, and if anything conservative --- with 52\% of species-days within a factor of two. The agreement is weakest on day~1 (median ratio 0.79) and settles from day~5 onwards (0.96 at lag~5, 0.94 at lag~10); the species that look too narrow are mostly birds whose observed roost movement is a few hundred metres, which a 1~km grid cannot resolve either way. Beyond the first day the comparison is genuinely out of sample, because roost fidelity is measured from one-day movements only. Individual species still diverge in both directions: the mallard runs from 0.52 at lag~1 to 1.55 at lag~5 and 2.09 at lag~10, the signature of an independent-steps chain growing like a random walk while real birds return to the same roosts, whereas the black stork stays between 0.26 and 0.36 throughout.
+
+Within the Doñana run itself the chain is additionally weighted by habitat suitability and masked to land, and it is correspondingly narrower: the median ratio over species and days is 0.35. The difference between the two figures is the cost of the habitat weighting and of the mass lost to sea, and it is reported rather than absorbed.
+
+The ratio between modelled and observed spread is printed with every run, and the run now stops with an error if the agreement degrades beyond a stated tolerance, so the check cannot be passed silently. The model has deliberately \textbf{not} been tuned to close the gap, because the benchmark is itself contaminated by residual migration --- a 99th percentile of 1,214~km after five "non-migratory" stork days is not local movement.
+
+\subsection{Limitations and open points}
+
+The following are stated as limitations of this draft rather than resolved in it:
+
+\begin{itemize}
+  \item \textbf{No mosquitoes.} A bird surface is not a risk surface. Where the virus can actually be passed on depends on the presence of competent vectors, which enters as a destination weight (vector suitability from WP4) in the next version.
+  \item \textbf{No migration}, by design: the kernels are the non-migratory fits, and the component models local movement around an outbreak. Long-distance introduction is a separate question.
+  \item \textbf{Only species with tracking data.} Kernels exist for 191 species; at Doñana in July, 99 of them also have a suitability map and 74 enter the community. There are no surrogate kernels from related species or body mass; a species without a fitted kernel drops out, and the share of the community lost this way is reported.
+  \item \textbf{One kernel per year.} Seasonal kernels are not available, so only the habitat suitability map varies by month --- although outbreaks occur in late summer, when daily distances differ from the annual average.
+  \item \textbf{Comparability of the abundance index between species} is unconfirmed, and step~2 of the community weighting depends on it.
+  \item \textbf{Habitat weighting suppresses urban arrival by construction}, since wetland birds have low suitability in cities. The species that matter for spillover are the bridge species that use both habitats. Four of them --- blackbird, starling, feral pigeon and carrion crow --- are now in the community, but house sparrow and magpie still have no fitted kernel and remain absent.
+  \item \textbf{The epidemiological table is simulated.} Incubation periods and infectious durations are placeholders, and they now set both the length of each species' chain and its weight on each day, so every figure that depends on timing is provisional.
+  \item \textbf{The wetland is a 2019 snapshot}, because the land-cover product that resolves seasonal water is a single epoch; the wet cells therefore do not follow the outbreak year.
+  \item \textbf{Directions are uniform.} The fits give distance only, so the kernel is circular; directional persistence enters with trajectory simulation in D5.7.
+  \item \textbf{Projection.} The test runs on the geographic grid of the habitat maps, where cell area shrinks northwards while the kernel matrix assumes a constant cell size; an equal-area grid or latitude banding is required before the European run.
+\end{itemize}
+
+\section{WNV viremic load \& reservoir competence}
+\label{sec:competence}
+West Nile virus (WNV) exhibits marked species-specific variation in viremia magnitude and duration following experimental infection, reflecting differences in innate and adaptive immune responses, metabolic rates, and age-class susceptibility~\cite{komarExperimentalInfectionNorth2003,turellUpdatePotentialNorth2005}. High-viremia species, such as American Robin (\textit{Turdus migratorius}), House Sparrow (\textit{Passer domesticus}), and Eurasian Magpie (\textit{Pica pica})—can sustain viraemias exceeding 10$^{4}$ plaque-forming units per milliliter (PFU/mL) for 3--5 days, making them efficient reservoirs capable of infecting large numbers of mosquitoes in a single blood meal~\cite{komarExperimentalInfectionNorth2003}. Conversely, refractory species exhibit rapid viremia clearance or subthreshold titres that do not allow mosquito infection~\cite{turellUpdatePotentialNorth2005}. This heterogeneity in species competence is a primary determinant of spatiotemporal variation in WNV spillover risk.
+
+To quantify species-specific viral competence, we compiled a comprehensive database of experimental West Nile virus (WNV) infection studies through a systematic literature review that combined structured database searches and snowballing techniques. All candidate publications were subjected to full-text screening prior to inclusion. Studies were included if they met the following criteria: (i) the publication reported data from controlled experimental infections of animals with WNV, with sufficient methodological detail on infection protocols (including inoculation dose, infection method, and WNV lineage or strain); (ii) the host species was clearly identified, and the number of experimentally infected individuals was reported; (iii) quantitative laboratory outcomes, primarily time-resolved viremia measurements and mortality data, were provided in the main text, tables, figures, or supplementary materials; and (iv) the exposure status of experimental animals prior to infection was explicitly stated, ensuring that free-living animals had not been previously infected with WNV or antigenically related viruses, vaccinated, or affected by other diseases, and that captive animals were unvaccinated at the time of infection. Studies evaluating WNV vaccines were also retained when they included control groups of intentionally exposed, unvaccinated individuals, as these provided comparable information on infection dynamics and immune responses.
+
+Two reviewers independently screened and extracted information from each study to ensure consistency and reliability. Extracted variables included: (i) publication metadata (title, first author, year of publication, DOI); and (ii) experimental details and outcomes, including host species identity and taxonomy (standardized using the same taxonomic harmonization procedure adopted for the WNV Host Prevalence Database), WNV lineage and strain, year and geographic origin of virus isolation, infection dose and units, number of infected individuals, time-series viremia titers, and mortality data expressed as the number of surviving individuals over the study period.
+
+Daily viremia titers and survival data were extracted from textual descriptions, tables, figures, or supplementary materials. When viremia curves were presented graphically, values were digitized using WebPlotDigitizer \cite{Burda2017}. Viremia titers were generally reported as means across experimentally infected individuals; when individual-level curves were available, they were averaged to obtain a single representative curve per study, ensuring consistency across data sources.
+
+Infection doses and viremia titers were reported either as plaque-forming units (PFU) or as the 50\% tissue culture infectious dose (TCID$_{50}$). To ensure comparability among studies, all values were converted to PFU\,ml$^{-1}$ using a standardized conversion factor (PFU\,ml$^{-1}$ = TCID$_{50}$\,ml$^{-1}$ $\times$ 0.7), following established virological conventions \cite{DiStefano1995,Golnar2014,Geiger2021}.
+
+The systematic review resulted in the inclusion of 104 experimental studies, comprising 338 viremia curves and representing 97 host species (Figure~\ref{fig:phylogeny_experiments}). Birds (Aves) constitute the most extensively studied group, with 78 species spanning 12 orders and 30 families, and a total of 1,925 experimentally infected individuals. Within Aves, the orders Passeriformes, Galliformes, and Columbiformes are the most represented, comprising 39, 12, and 6 species, respectively (Figure~\ref{fig:orderspeak}). Mammals are represented by 13 species from 10 families across 5 orders (237 individuals), while Reptilia and Amphibia are more sparsely sampled, with 4 reptile species (97 individuals) and 2 amphibian species (74 individuals).
+
+From the systematic review we estimated species-level estimates for multiple components of viral competence, including peak viremia titre, time to peak viremia, area under the viremia curve, maximal decay rate (Vmax), which represents the rate of viral clearance –with higher values suggesting a more efficient immune response or better viral control by the host,– and host survival. We can consider species with viremia curve above a threshold of \(10^{4}\,\textnormal{PFU/ml}\) as competent WNV reservoirs. The threshold is based on experimental infections in \textit{Culex pipiens} \cite{tiawsirisupVectorCompetenceAedes2008,tiawsirisupComparisionWestNile2005}. Although several vector species have been identified for WNV, we focus on \textit{Culex pipiens} given its widespread distribution, relative abundance, moderate competence, and high field infection rates in the field\cite{Vogels2017, Tolsa-Garcia2023} (Figure~\ref{fig:curves}). 
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.9\textwidth]{pics/Transmission_efficiency.png}
+ \caption{\textbf{A)} {Top} Logistic infection curve representing the transmission efficiency of birds on \textit{Culex pipiens} mosquitoes exposed to varying concentrations of West Nile virus (WNV) in vertebrate blood meals (measured as $\log_{10} \,\text{PFU}/\text{ml}$). Experimental data show that transmission begins to occur when host viremia exceeds a threshold of approximately $4\,\log_{10} \,\text{PFU}/\text{ml}$. Beyond this point, the probability of mosquito infection increases following a sigmoidal (logistic) pattern. {Down} Based on this threshold, hosts whose viremia curves surpass this level are considered competent hosts, while those that do not reach this threshold are categorized as non-competent hosts.~\textbf{B)} Key metrics derived from fitted experimental viremia curves are shown for the American Robin (\textit{Turdus migratorius}) as an example. These include: the estimated peak viral titer and the day on which it occurs (peak day), the duration of the viremia above the $4\,\log_{10} \,\text{PFU}/\text{ml}$ threshold, and the transmission-relevant area under the curve (AUC), which quantifies the cumulative potential for infecting mosquitoes. The time to maximal decay reflects the point of most rapid viral clearance. The lower panel depicts the observed daily survival ratio of infected individuals under experimental conditions. While certain parameters—such as peak titer, peak day, time to maximal decay, and decaying rate, are intrinsic to host species, others, such as viremia duration above the infectious threshold, AUC, and bird-to-mosquito transmission efficiency, are emergent properties of the host–vector interaction. It is important to note that the infectious threshold may vary depending on mosquito species. \textit{Culex pipiens} was selected for its ubiquity, abundance, ecological relevance in both avian and mammalian feeding, and its well-documented role as a bridge vector between wildlife and humans, particularly in periurban settings.}
+\label{fig:curves}
+\end{figure}
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.9\textwidth]{pics/Order_peaktiter.png}
+ \caption{\textbf{Distribution of experimentally measured peak viremia across avian orders.}
+ Boxplots summarize peak viremia expressed as $\log_{10}(\mathrm{PFU}/\mathrm{ml})$
+ for avian orders represented by more than three species in the dataset.
+ Individual points correspond to species-level measurements. The dashed horizontal line indicates the threshold commonly associated with efficient mosquito infection ($10^{4}$~PFU/ml). Colours and silhouettes indicate taxonomic affiliation.}
+\label{fig:orderspeak}
+\end{figure}
+
+\subsection{Phylogenetic distribution of West Nile Virus competence}
+
+For the majority of European bird species ($>$1,000) empirical measurements of West Nile virus (WNV) competence—such as peak viremia titre, duration of infectiousness, or survival—are entirely lacking. Available experimental data are taxonomically sparse and unevenly distributed across the avian phylogeny, with a strong bias toward a limited subset of passerine species. This data gap precludes direct estimation of reservoir competence for most potential hosts and necessitates an inference framework capable of borrowing information across related taxa while respecting evolutionary constraints. To address this limitation, we employ phylogenetic imputation, leveraging the well-established observation that closely related species tend to exhibit similar physiological responses to viral infections due to shared immune system architectures and evolutionary history~\cite{guthHostPhylogeneticDistance2019,tolsaMacroecologyBirdsPotentially2018}. This phylogenetic approach is supported by recent findings showing that field-derived molecular prevalence—a proxy for competence—exhibits phylogenetic signal and correlates with experimental RCI ($R^2 = 0.54$), enabling identification of understudied but potentially competent taxa such as woodpeckers (Piciformes) and raptors (Accipitriformes)~\cite{tolsaMacroecologyBirdsPotentially2018}. 
+
+Because phylogenetic imputation relies on the assumption that trait values covary with evolutionary relatedness, we explicitly tested for phylogenetic signal prior to imputation. For each trait, we quantified phylogenetic structure using Pagel’s $\lambda$ and Blomberg’s K, as implemented in the R package \textit{phytools}, and evaluated robustness across raw, square-root, and log(x+1) transformations \cite{pearse2025,munkemuller2012}.
+
+Pagel’s $\lambda$ estimates ranged from near zero to moderate values across competence-related traits (Table~\ref{tab:phylo_signal}). Peak viremia titre exhibited strong and statistically significant phylogenetic signal, with $\lambda$ values ranging from approximately 0.47 to 0.57 across transformations ($p < 10^{-4}$). The area under the viremia curve showed weaker but consistent phylogenetic structure ($\lambda \approx 0.18$--0.25; $p \approx 0.01$--0.04). In contrast, maximal decay rate (Vmax) showed no detectable phylogenetic signal ($\lambda \approx 0$), and evidence for phylogenetic structure in time to peak viremia was weak and non-significant. Blomberg’s $K$ values were uniformly low and non-significant across all traits, indicating that although phylogenetic covariance is present for some traits, resemblance among closely related species is weaker than expected under a pure Brownian motion model.
+
+\begin{table}[ht]
+\centering
+\caption{Phylogenetic signal of West Nile virus competence-related traits across avian species. Pagel’s $\lambda$ and Blomberg’s $K$ were estimated under alternative trait transformations. Reported values summarize the range observed across transformations.}
+\label{tab:phylo_signal}
+\begin{tabular}{lcccc}
+\hline
+Trait & $n$ species & Pagel’s $\lambda$ & $\lambda$ $p$-value & Blomberg’s $K$ ($p$-value) \\
+\hline
+Peak viremia titre   & 78 & 0.47--0.57 & $< 10^{-4}$ & 0.13--0.14 (ns) \\
+AUC viremia       & 73 & 0.18--0.25 & 0.01--0.04 & 0.07--0.10 (ns) \\
+Time to peak viremia  & 72 & 0.32--0.34 & ns     & 0.11--0.12 (ns) \\
+Maximal decay rate (Vmax) & 72 & $\approx 0$ & ns     & 0.06--0.08 (ns) \\
+Survival        & 78 & $\approx 0.16$ & ns   & 0.18--0.19 (ns) \\
+\hline
+\end{tabular}
+\end{table}
+
+To further characterize the evolutionary processes underlying competence-related traits, we fitted a set of alternative continuous-trait evolutionary models using \texttt{geiger::fitContinuous}. Candidate models included Brownian motion (BM), Ornstein--Uhlenbeck (OU), early burst (EB), Pagel’s $\lambda$, and a white-noise (phylogenetically independent) model \cite{pennell2014geiger}. Model support was evaluated using Akaike’s Information Criterion corrected for small sample size (AICc).
+
+Model selection results were highly consistent across trait transformations (Table~\ref{tab:evol_models}). Peak viremia titre and area under the viremia curve were best explained by the Pagel’s $\lambda$ model in all transformations, indicating partial but significant phylogenetic covariance. Time to peak viremia and host survival were consistently best fit by an Ornstein--Uhlenbeck model, suggesting constrained or optimum-centered evolutionary dynamics rather than drift-like evolution. In contrast, maximal decay rate (Vmax) was best described by a white-noise model, confirming the absence of phylogenetic structure.
+
+\begin{table}[ht]
+\centering
+\caption{Evolutionary model selection for West Nile virus competence-related traits. The table reports the consensus best-fitting model across raw, square-root, and log(x+1) transformations based on AICc.}
+\label{tab:evol_models}
+\begin{tabular}{lccp{4.5cm}}
+\hline
+Trait & $n$ species & Best-supported model & Interpretation \\
+\hline
+Peak viremia titre   & 78 & Pagel’s $\lambda$ & Partial phylogenetic covariance \\
+AUC viremia       & 73 & Pagel’s $\lambda$ & Weak but consistent phylogenetic covariance \\
+Time to peak viremia  & 72 & OU        & Constrained / optimum-centered dynamics \\
+Survival        & 78 & OU        & Constrained dynamics \\
+Maximal decay rate (Vmax) & 72 & White noise    & No phylogenetic structure \\
+\hline
+\end{tabular}
+\end{table}
+
+These results demonstrate that different components of viral competence are shaped by distinct evolutionary processes and therefore require trait-specific imputation models. Rather than assuming Brownian motion or imposing an arbitrary distance-decay function, we use the empirically supported evolutionary model for each trait to guide phylogenetic imputation.
+
+For traits exhibiting significant Pagel’s $\lambda$ (peak viremia titre and area under the viremia curve), missing species values will be imputed under a $\lambda$-transformed phylogenetic covariance structure, allowing information to be borrowed from related species while appropriately shrinking predictions toward the global mean. For traits best described by an Ornstein--Uhlenbeck (OU) process (time to peak viremia and survival), imputation will assume constrained evolution toward a trait-specific optimum.
+
+In addition to phylogenetic signal, we tested whether competence-related traits exhibit systematic differentiation across higher taxonomic levels after accounting for shared evolutionary history. For peak viremia titre and area under the viremia curve, we fitted phylogenetic linear models with Pagel’s $\lambda$ covariance structure and included host order or host family as categorical predictors. Model support was assessed using likelihood ratio tests comparing models with and without taxonomic effects.
+
+These analyses revealed significant family-level differentiation for both peak viremia titre and area under the viremia curve ($p = 0.002$ and $p = 0.003$, respectively), whereas order-level effects were weaker or non-significant. Notably, families within Passeriformes spanned a wide range of mean peak viremia values, from highly competent families (e.g., Corvidae, Fringillidae, Parulidae, Passerellidae) to families with substantially lower viremia levels, indicating that competence is not conserved uniformly at the order level. Together, these results demonstrate that variation in viral competence is structured both by phylogenetic relatedness and by family-specific shifts in trait means, motivating an imputation framework that explicitly accommodates both sources of variation.
+
+These results demonstrate that different components of viral competence are shaped by distinct evolutionary processes and therefore require trait-specific imputation models. Rather than assuming Brownian motion or imposing an arbitrary distance-decay function, we will use the empirically supported evolutionary model for each trait to guide phylogenetic imputation.
+
+For traits exhibiting significant Pagel’s $\lambda$ (peak viremia titre and area under the viremia curve), imputation will be implemented within a phylogenetic regression framework that accommodates both phylogenetic covariance and family-level differentiation. Specifically, species-level trait values are modeled as the sum of family-specific mean effects and phylogenetically structured residual variation.
+
+Let $\mathbf{x}$ denote the vector of species-level trait values across all taxa in the phylogeny, partitioned into observed ($\mathbf{x}_{\mathrm{obs}}$) and missing ($\mathbf{x}_{\mathrm{mis}}$) components. Trait values are modeled as
+\begin{equation}
+\mathbf{x} = \mathbf{X}\boldsymbol{\beta} + \boldsymbol{\varepsilon},
+\qquad
+\boldsymbol{\varepsilon} \sim 
+\mathcal{N}\!\left(\mathbf{0}, \boldsymbol{\Sigma}_{\lambda}\right),
+\end{equation}
+where $\mathbf{X}$ is a design matrix including an intercept and family-level indicator variables, $\boldsymbol{\beta}$ is the corresponding vector of fixed-effect coefficients representing family-specific mean shifts, and $\boldsymbol{\Sigma}_{\lambda}$ is the phylogenetic variance--covariance matrix derived from the ultrametric tree, with internal branch lengths rescaled by the estimated Pagel’s $\lambda$.
+
+Under this formulation, phylogeny governs the covariance structure of residual deviations from family-level means, allowing closely related species within families to share information while preventing spurious extrapolation across distantly related lineages. Conditional on the observed trait values, the posterior distribution of missing values follows a multivariate normal distribution:
+\begin{equation}
+\mathbf{x}_{\mathrm{mis}} \mid \mathbf{x}_{\mathrm{obs}} \sim 
+\mathcal{N}\!\left(
+\boldsymbol{\mu}_{\mathrm{mis} \mid \mathrm{obs}},
+\, \boldsymbol{\Sigma}_{\mathrm{mis} \mid \mathrm{obs}}
+\right),
+\end{equation}
+where the conditional mean and covariance are obtained by standard multivariate normal conditioning:
+\begin{align}
+\boldsymbol{\mu}_{\mathrm{mis} \mid \mathrm{obs}} &= 
+\mathbf{X}_{\mathrm{mis}}\boldsymbol{\beta} +
+\boldsymbol{\Sigma}_{\mathrm{mis,obs}}
+\boldsymbol{\Sigma}_{\mathrm{obs,obs}}^{-1}
+\left(\mathbf{x}_{\mathrm{obs}} - \mathbf{X}_{\mathrm{obs}}\boldsymbol{\beta}\right), \\
+\boldsymbol{\Sigma}_{\mathrm{mis} \mid \mathrm{obs}} &=
+\boldsymbol{\Sigma}_{\mathrm{mis,mis}} -
+\boldsymbol{\Sigma}_{\mathrm{mis,obs}}
+\boldsymbol{\Sigma}_{\mathrm{obs,obs}}^{-1}
+\boldsymbol{\Sigma}_{\mathrm{obs,mis}}.
+\end{align}
+
+This approach ensures that imputed values reflect both family-level differences in mean competence and phylogenetic similarity among species, with predictions for sparsely sampled families shrinking toward family-specific or global means depending on data availability and the estimated strength of phylogenetic signal. Uncertainty is propagated by generating multiple imputed datasets through sampling from the conditional posterior distribution, and downstream analyses are conducted across imputations.
+
+Together, this hierarchical, model-based imputation framework provides a biologically grounded and statistically coherent approach for estimating viral competence in European bird species lacking direct experimental data, while explicitly accounting for both evolutionary history and taxonomic structure.
+
+\subsection{Phylogenetic structure and heterogeneity of West Nile Virus competence}
+
+The pruned avian phylogeny for European species, color-coded by major taxonomic order and family, is shown in Figure~\ref{fig:phylogeny}. Only a small subset of these species have empirical measurements of West Nile virus (WNV) competence, resulting in a highly uneven and taxonomically biased distribution of data across the tree. Available viremia measurements are strongly concentrated within Passeriformes, which account for more than half of all species with available data (40 of 78 species; 51.3\%). Additional representation is provided by Galliformes (14.1\%), Columbiformes (7.7\%), Anseriformes and Pelecaniformes (each 5.1\%), while other orders—including raptors (Accipitriformes and Falconiformes), owls (Strigiformes), and waders (Charadriiformes)—are represented by relatively few species (Figure~\ref{fig:phylogeny_experiments}).
+
+Within Passeriformes, empirical data span multiple families rather than being dominated by a single clade. The most represented passerine families include Corvidae (11 species), Icteridae (8 species), Turdidae (4 species), and Fringillidae (3 species), collectively encompassing a wide range of ecological strategies, habitat associations, and host--vector contact rates. This taxonomic breadth provides an opportunity to evaluate whether West Nile virus (WNV) competence is conserved at the order level or structured more finely within the passerine radiation.
+
+Songbirds are widely recognised as key enzootic hosts of WNV due to their abundance, frequent exposure to ornithophilic mosquitoes, and, in some taxa, high levels of viremia \cite{komarExperimentalInfectionNorth2003,tolsaMacroecologyBirdsPotentially2018}. As a result, passerines are often treated as a single functional reservoir group in large-scale WNV risk assessments. In contrast, our analyses reveal pronounced heterogeneity in competence-related traits within Passeriformes. Phylogenetic regression models accounting for shared evolutionary history detected significant differentiation in peak viremia titre and area under the viremia curve at the \emph{family} level, whereas order-level effects were weak or non-significant. Families such as Corvidae, Fringillidae, Parulidae, and Passerellidae exhibited consistently higher mean peak viremia and cumulative viral output, while other passerine families showed substantially lower values. These differences span more than an order of magnitude and are epidemiologically meaningful in terms of mosquito infection probability.
+
+From an evolutionary perspective, this pattern indicates that key competence-related traits are only partially conserved across deep phylogenetic scales, with substantial divergence among closely related lineages. Rather than representing a shared property of Passeriformes as a whole, high WNV competence appears to be associated with specific evolutionary trajectories at intermediate taxonomic levels. This interpretation is consistent with the presence of moderate Pagel’s $\lambda$ but low Blomberg’s $K$ for peak viremia and AUC, indicating phylogenetic covariance without strong similarity among nearest relatives.
+
+These results have important implications for downstream modelling and imputation. Treating Passeriformes as a single competence class, or borrowing information uniformly across the order, would obscure biologically meaningful variation and risk systematically over- or under-estimating competence for many species. Instead, imputation and weighting schemes must account for both phylogenetic relatedness and family-level shifts in trait means.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{pics/Phylo.png}
+\caption{Phylogenetic tree of the $\sim$500 European bird species used in habitat suitability modelling for West Nile Virus spillover risk assessment. The tree is pruned from the complete avian phylogeny (Aves 1.3) and colour-coded by major taxonomic groups: Passerines (green), Raptors (red), Owls (brown), Waders and Shorebirds (orange), Waterbirds (light blue), Herons and Allies (grey), Pigeons and Doves (black), Gamebirds (purple), Gulls and Seabirds (cyan). Branch lengths reflect phylogenetic distance in millions of years. This phylogenetic framework enables phylogenetic distance imputation of viremic competence for data-poor species based on measurements from closely related taxa.}
+\label{fig:phylogeny}
+\end{figure}
+\FloatBarrier
+
+%Among the major groups represented in the phylogeny:
+
+%\begin{itemize}
+ % \item \textbf{Passerines} (songbirds, $n \approx 650$ species in Europe) exhibit the widest range of peak viremia titre and AUC indicating high competence values, from $V \approx 0$ (refractory species such as Great Tit, \textit{Parus major}) to $V \approx 1$ (highly competent corvids, thrushes, and sparrows). The diversity of passerine niches, from urban synanthropes to forest specialists, suggests heterogeneous spillover risk across landscapes.
+
+  %\item \textbf{Raptors} (\textit{Accipitridae}, $n \approx 25$ European species) generally exhibit low empirical competence, though some Accipiters show elevated viremia. Imputed values for data-poor raptors reflect their phylogenetic position within a generally refractory clade, though individual species (e.g. Eurasian Kestrel, \textit{Falco tinnunculus}) occupy urban and peri-urban habitats where spillover is plausible.
+
+  %\item \textbf{Owls} (\textit{Strigiformes}, $n \approx 10$ European species) lack direct viremia measurements for European taxa but are imputed as low-to-moderate competence based on avian immune system evolution and phylogenetic proximity to measured raptors. Their nocturnal activity and prey ecology (small mammals, arthropods) make direct contact with mosquito vectors less frequent than for day-active species.
+
+  %\item \textbf{Waders and Shorebirds} (\textit{Charadriiformes}, $n \approx 120$ species, including gulls and terns) inhabit wetland margins and coastal zones—critical WNV amplification habitats. Some species (e.g. Herring Gull, \textit{Larus argentatus}) exhibit moderate empirical competence, while others are imputed as low-competence based on phylogenetic distance to measured relatives.
+
+  %\item \textbf{Waterfowl and Gamebirds} (\textit{Anseriformes} and \textit{Galliformes}, $n \approx 80$ species) include obligate wetland species with frequent overlap with mosquito larvae and floating vegetation. Empirical competence varies; dabbling ducks (\textit{Anas} spp.) exhibit variable viremia, while most geese and swans are imputed as low-competence.
+
+  %\item \textbf{Herons, Egrets, and Allies} (\textit{Pelecaniformes} and \textit{Ardeidae}, $n \approx 25$ species) are intensely host-seeking to mosquitoes due to their wading ecology and marsh habits. Several species (e.g. Gray Heron, \textit{Ardea cinerea}) show high empirical competence and are frequently detected with WNV RNA in surveillance programs.
+%\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[height=0.8\textwidth]{pics/Experiments_phylo.png}
+\caption{Phylogenetic distribution of West Nile virus competence traits across European bird species. The pruned avian phylogeny is shown with tips coloured by host order. Heatmap tracks represent species-level peak viremia titre (log$_{10}$ PFU ml$^{-1}$), a binary peak viremia threshold (peak $<4$ vs. $\geq4$), and area under the viremia curve (AUC). Trait values are aligned to the phylogeny to illustrate how competence-related traits vary across evolutionary lineages. The figure highlights substantial heterogeneity within orders—particularly Passeriformes—indicating that reservoir competence is structured at finer taxonomic scales than order alone.}
+\label{fig:phylogeny_experiments}
+\end{figure}
+\FloatBarrier
+
+\subsection{Integration with habitat suitability and spillover risk}
+
+The species-specific competence weights $V_i$ (empirical or phylogenetically imputed) are integrated into the spillover risk functional (Equation~\ref{eq:risk}) to weight each species' contribution by its viremic capacity. Species with high suitability, high abundance, and high competence in overlapping habitats—particularly in wetland zones adjacent to urban areas—are identified as priority risk hotspots for targeted surveillance and intervention.
+
+\section{Executive Summary}
+The attached document is a first–draft methodological report for Deliverable D5.6 of the E4Warning project, which aims to model wetland–to–urban spillover risk of West Nile virus (WNV) across Europe.\footnote{Overall aim and deliverable description.} The report situates WNV within the broader context of mosquito–borne diseases expanding under climate change and urbanization, and frames spillover as an interface phenomenon emerging along wetland–to–urban gradients where reservoir birds, mosquito vectors, and humans co–occur in space and time.\footnote{Spillover as interface phenomenon section. }
+
+The core of the work is an integrated One Health modelling framework that combines: (i) high–resolution (1 km), monthly habitat–suitability models for 489 European bird species, fitted from ten years of GBIF records against a target–group background and masked with the species' known ranges (Task 5.1); (ii) independent, monthly bird abundance estimates for the same grid; (iii) species–specific viral competence weights, partly from experimental infection studies and partly imputed phylogenetically; and (iv) movement and dispersal information for both birds and mosquitoes derived from tracking, mark–release–recapture, and environmental and hydrological data.\footnote{Methodological framework and tasks T5.1–T5.6.} Stacking monthly suitability maps yields community–level indices, including a suitability–based Shannon diversity metric and a community WNV reservoir index \(R_{x,t}\), defined as the sum over species of competence × suitability/abundance and interpreted as local avian amplification potential.\footnote{Sections on diversity indices and WNV host community risk index. }[1]
+
+Wetlands are identified as key enzootic foci. The report sets out a harmonized wetland mask to be constructed from global surface–water products, Copernicus land–cover, NDVI–based vegetation criteria, hydrological water–availability modelling, and the GLWD v2 wetland database, all resampled to 1 km; in the dispersal component that is actually implemented, source zones are instead the Ramsar site polygons intersected with the wet cells of the 1 km grid.\footnote{Wetland definition and data sources. } This mask is combined with the reservoir index to define wetland source zones and to quantify wetland–to–urban gradients around focal sites, providing the spatial template for spillover modelling.\footnote{Application to focal study sites.} The concept of “dispersal shadows” is introduced to represent how mosquito and bird movement spreads risk from these sources into surrounding peri–urban and urban cells using distance– and movement–informed kernels, at scales of roughly 1–2 km for mosquitoes and broader scales for birds.\footnote{Dispersal shadows and connectivity section.}
+
+Finally, the document clarifies how WP5 interfaces with other work packages. WP4 supplies Earth–observation covariates, hydrological outputs, and vector suitability maps, while WP7 embeds WP5 outputs into agent–based and statistical models of emerging risk across Europe.\footnote{Connections to WP4 and WP7.} The discussion links the framework to literature on reservoir competence indices, diversity–disease relationships (dilution vs. amplification), spatial connectivity in mosquito–borne disease models, and operational early–warning systems such as EYWA and D–MOSS, highlighting E4Warning’s innovation in explicitly incorporating avian reservoir dynamics at continental scale and monthly temporal resolution.\footnote{Analogous approaches in the literature and E4Warning positioning.}
+\newpage
+\printbibliography[block=ragged]
+
+\end{document}

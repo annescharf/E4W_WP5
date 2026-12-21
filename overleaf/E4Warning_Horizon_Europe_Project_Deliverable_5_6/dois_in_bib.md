@@ -1,0 +1,97 @@
+# DOIs of the references already in biblio.bib
+
+79 DOIs, one per line — paste into Zotero "Add Item by Identifier".
+
+```
+10.1002/ece3.2821
+10.1002/ece3.4838
+10.1002/jrsm.1232
+10.1007/BF00276132
+10.1007/s44197-024-00254-0
+10.1016/0166-0934(95)00057-2
+10.1016/j.biocon.2012.03.031
+10.1016/j.ecolmodel.2008.11.010
+10.1016/j.gecco.2023.e02442
+10.1016/j.idm.2022.10.006
+10.1016/j.landurbplan.2022.104629
+10.1016/j.lanepe.2022.100370
+10.1016/j.onehlt.2022.100462
+10.1016/j.onehlt.2022.100478
+10.1016/j.tree.2006.09.010
+10.1016/j.tree.2007.10.009
+10.1016/j.tree.2016.09.012
+10.1016/j.tree.2019.03.004
+10.1016/j.tree.2020.08.014
+10.1016/j.virol.2015.07.004
+10.1017/9781139028271
+10.1038/emi.2017.82
+10.1038/nature11631
+10.1038/nature20584
+10.1038/nphys1760
+10.1038/s41597-025-04973-2
+10.1038/s41598-017-05185-4
+10.1038/s41598-021-93387-2
+10.1038/s41598-022-27236-1
+10.1038/s41598-024-60725-z
+10.1038/s41598-025-91996-9
+10.1038/s41598-025-97072-6
+10.1073/pnas.1108490108
+10.1073/pnas.1807106115
+10.1073/pnas.2023540118
+10.1073/pnas.2201553120
+10.1073/pnas.2218860120
+10.1073/pnas.2409658122
+10.1089/vbz.2005.5.40
+10.1089/vbz.2006.0589
+10.1093/bioinformatics/btu181
+10.1093/jmedent/42.1.57
+10.1098/rsif.2008.0014
+10.1098/rsif.2020.0761
+10.1098/rsif.2021.0096
+10.1098/rspb.2005.3284
+10.1098/rspb.2018.2178
+10.1098/rstb.2019.0296
+10.1101/2021.01.01.425052
+10.1103/PhysRevLett.106.160601
+10.1103/PhysRevLett.112.240601
+10.1111/1365-2656.12359
+10.1111/1365-2656.13441
+10.1111/2041-210X.12528
+10.1111/2041-210X.13821
+10.1111/geb.12820
+10.1111/geb.70012
+10.1111/j.2041-210X.2012.00196.x
+10.1111/jbi.70019
+10.1186/s40462-015-0032-y
+10.1371/journal.pbio.0040082
+10.1371/journal.pcbi.1002500
+10.1371/journal.pntd.0002768
+10.1371/journal.pntd.0003163
+10.1371/journal.pntd.0013447
+10.1371/journal.pone.0002488
+10.1371/journal.pone.0122947
+10.1371/journal.pone.0185962
+10.14745/ccdr.v42i10a13
+10.15252/embj.2021107711
+10.1603/0022-2585(2008)45[452:VCOAVD]2.0.CO;2
+10.1890/03-0269
+10.1890/07-1861.1
+10.24072/pcjournal.641
+10.3201/eid0903.020628
+10.3201/eid1303.060301
+10.3389/fpubh.2024.1435233
+10.4269/ajtmh.15-0809
+10.5194/essd-17-2277-2025
+```
+
+## Entries in biblio.bib without a DOI
+
+Add these by hand:
+
+- `e4warning_ga` — E4Warning Grant Agreement (project document)
+- `e4warning2023` — https://www.e4warning.eu
+- `e4warning2025wetland` — https://climate-health.eu/2025/07/09/vector-borne-disease-in-times-of-global-change-how-to-use-wetlands-across-europe-as-sentinels-for-early-warning/
+- `ecdc2024` — https://www.e4warning.eu/eu-topic/
+- `eywa2024` — http://beyond-eocenter.eu/index.php/web-services/eywa
+- `felsensteinPhylogeniesComparativeMethod1985` — https://www.jstor.org/stable/2461605
+- `meyerPowerLawModelsInfectious2014` — https://www.jstor.org/stable/24522277

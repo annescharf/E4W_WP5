@@ -1,37 +1,26 @@
-# Aim
-create of each bird species habitat suitability models. 
-- the models are based on the last 10 years (complete years) of bird observation data
-- each bird observation point should be annotated with the environmental layer closest in time
-- predictions are made for:
-	- an average month (eg prediction for an average january), for each month
-	- for each month of the most current complete year
-	- for each month of the current running year for which there a available data
+#Aim
+- intersect habitat suitability and dispersal kernels and estimate where the birds could be after day 1, 2, 3, etc. So for wetland X we choose 1000 random starting points for species Y and make the kernels for day one, these are weighted by habitat suitability. Than from where species Y would most probably be after day 1, choose random 1000 starting points, apply the kernels, weight them by habitat suitability obtaining the places where it would end up in day 2. Do this for all species present at wetland X, for the appropriate amount of days. Idea is to be able to enter any coordinates and number of days and obtain the results. To obtain the community of birds of a specific place, we probably also have to include date somehow.
+- in a second step we would take into account abundances. This way we can compare both approaches.
+- for the deliverable we can than show examples for the selected hotspots or something like this
+- scripts should be written in the spillover/scripts folder
+- the folder structure is described in README.md; all scripts run from the top folder (E4W/)
 
-# Pipeline
-1. this pipeline is intended to be rerun once a year. The data for the models always will include the last 10 full years, the models will predict monthly habitat suitability for the last year, and for the month of the present year for which environmental data are available. Follow this pieline step for step, do not produce one large script, but separated in cohesive scripts. one step may produce several scripts. were "check with the literature" is mentioned, let me know about what you found before proceeding. Once a script is developed, give me a summary of what it does, and add this summary to the top of the script. Add if this script would be a candidate to run on a HPC.
+#Resources
+- hsm/ folder for all related to the habitat suitability modeling. Scripts have mostly run on a HPC, when you need specific files or folders, name them exactly so I can download them from the HPC into the hsm/ folder 
+- spillover/local/kernels_test contains just data for two species, this is how it will look for all species and scripts can be based on this
+- spillover/data/raw/kernels contains the kernel data for all species (191): same Studies/{Genus_species}/7_migration and 9_distance_fits folders as spillover/local/kernels_test, but as CSV (3_active_moves_cleaned.csv, 9_distance_fits_parameters.csv, 9_distance_fits_loo_comparison.csv) instead of the stan .rds files
+- spillover/data/raw/abundance, contains weekly abundances for many species
 
-1. create a script to download data from gbif for the last 10 years, use the script "scripts_old/01.gbif_download_e4w.R". Make suggestions for improving this code if you found something to improve
+#Details for the spillover/local/kernels_test folder
+Folder structure:
+1. Folder Studies - contains data divided by species; within species folder there are:
+- 7_migration contains the data.tables with raw daily distances obtained from the tracking data and used to fit kernels; column sl_ indicates maximum daily distance, and column sl_median is the median daily distance; migration_nsd is whether the step is classified as migratory or not. 
+- 9_distance_fits is where is all the fit information. Fits are done for both maximum and median distance and with and without migratory filter. If the file name has nsd_TRUE it means NSD-GAM filter was applied, and FALSE are the fits without migratory filter. sl_fit indicates maximum daily distance fits, while sl_median_fit indicates median fits. 
+2. Folder Scripts - contains small script for you and the one needed to get fit predictions
+3. Files summarizing stan fits and parameters
 
-1. Download bird range data from ebird, this needs to be done manually (https://datazone.birdlife.org/contact-us/request-our-data). BirdLife Bird range polygons (BirdLife International and Handbook of the Birds of the World (2025) Bird species distribution maps of the world. Version 2021.1. Available at http://datazone.birdlife.org/species/request). Already done, available in the folder "/species"
+It is important to run the code snippet from Data_transfer_Anne.R that changes the relative paths in the stan fits list - you need to do this in order to access the stan outputs from your PC. Below that, you will find a copy of the code for plotting density kernels - I hope this is clear enough to indicate how to access the raw and predicted data and navigate through the stan outputs, depending on what you need.
 
-1. create a script to check for each species the % of observations that fall outside of its corresponding polygon
-
-1. create a script to determine when species are present in Europe (Europe.gpkg). Use the table "MigratorySpeciesDatabase.xlsx". The month that each migrating species is certainly out side of Europe, no habitat suitability predictions should be made.(1: all-year residents (only one polygon), 2: Breeding/Summer, 3: non-breeding/wintering). check with the lab paper code how this was actual done (the assigning of 1,2,3 to each month and species , check here: https://github.com/kamransafi/AnEnvIPaper/blob/main/Scripts_for_publication/01a_Sps_distrib_and_functional_richness.R and here: https://github.com/kamransafi/AnEnvIPaper/blob/main/Scripts_for_publication/00_Functions_library.R
-
-1. check with the literature and the proposal E4Warning.pdf the most adequate variables to include in the habitat suitability models. Create a script to download each of the identified variables. Take into account that monthly and yearly variables should be available for the last 10 years, and ideally continue collecting data. Environmental variables can be also just for europe, like copernicus Check if there are adequate variables here: Overview_modelling_and_dataflow.xlsx
-
-1. create a script to annotate all bird observations with all environmental data. Always annotate with the layer closest in time to the observation
-
-1. check with literature how to best deal with observation bias from gbif data, to avoid translating high observation effort with high presence of the species in a certain place. Create a script to deal with it.
-
-1. check with the literature which would be the best approach to do the habitat suitability models. Probably a cross validation will be needed, and each species should get a quality score as some models will perform better than others. Also set a min of observations needed to be able to model. Create the scripts to run the models, to validate them and to calculate the quality score per species.
-
-1. create a script to produce habitat suitability maps at 1km resolution. The area lying outside of the range of each species + a buffer (size to be determined) should be set to NA as the species will not occurr there. propose which of the environmental variable raster could be used as a template
-
-# resources
-- "gbif_ocurrence_data_per_species_all_eu" contains one .rds file per species
-- "global_MOD13A3.061__1km_monthly_NDVI_filtered" contains the files with the monthly ndvi values
-- /species/: contais the ranges of all bird species globally
 
 # Working rules for AI-assisted work in this folder
 Applies to every project beneath it; a project's own CLAUDE.md wins where they disagree.
@@ -45,6 +34,7 @@ Never commit or push to any git repositroy. Only do this if I tell you so explic
 - Authors are listed alphabetically by last name.
 - Prefer `move2` / `move2utils` over the legacy `move` package.
 - Name arguments explicitly rather than relying on position.
+- if the script should rather be run on a HPC ask first before implementing it
 
 ## Working with the person
 - Reading, inspecting and read-only `git` need no permission.
@@ -54,5 +44,4 @@ Never commit or push to any git repositroy. Only do this if I tell you so explic
 ## Credentials
 The only two here are the assistant's own login and the git key made for this account.
 Credentialled downloads happen in the human's account; the assistant works on the local copy.
-
 
