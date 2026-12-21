@@ -86,8 +86,11 @@ have **decided to live with**; something still to be decided is an entry in
   the habitat already in the kernels was confirmed by the kernel developer
   (answered 3.2).
 - **Probability that lands on sea or off the map is redistributed**, not treated
-  as lost — by day 5 the median species loses 9.7 % of its mass that way, the
-  worst 22 % (3.4).
+  as lost. On the weighted roost step the normalisation works within what each
+  origin can reach, so no mass is put on an undefined cell; on the reach surface
+  2–8 % per species per day lands there at Doñana and is spread over the rest
+  (3.4). The 9.7 % / 22 % figures in `validation.md` §6 are from the older,
+  globally normalised scheme and do not describe the current code.
 - **The grid is lat/lon.** The kernel matrix assumes constant cell size around the
   site; the Doñana day-5 surface already reaches 48° N, where cells are ~20 %
   narrower than assumed. This blocks a Europe-wide run (6.4).

@@ -40,10 +40,10 @@ annotate rather than rewrite somebody's notes.
 | What you have | Where it goes | Form |
 |---|---|---|
 | A decision — anything where another option was possible | `decision_log.md`, new entry at the top | date, who decided, what, why, what changed |
-| A question you cannot answer yourself | `open_questions.md`, a new numbered row | priority, who can answer, **what the code assumes meanwhile** |
-| An answer to one of those questions | the same row: change its status, keep the question text | never delete the row |
+| A question you cannot answer yourself | `open_questions.md`, a new numbered row | priority and **what the code assumes meanwhile** |
+| An answer to one of those questions | move the row, with its number, to `answered_questions.md` | keep the question text; never delete a row |
 | Why a line of code is the way it is | a comment on that line | one or two lines, the *why* only |
-| A measurement that justifies a choice | the decision entry, with the numbers | numbers, not adjectives |
+| A measurement that justifies a choice | `spillover/docs/validation.md`, and the numbers in the decision entry | numbers, not adjectives |
 | Something you tried that did not work | `decision_log.md`, as a decision against it | so nobody tries it twice |
 
 **Nothing is removed from the record.** A decision that is reversed gets a new

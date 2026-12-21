@@ -41,9 +41,12 @@ of the outbreak.
 
 ## The four report sites
 
-The report covers **four wetlands, not all of Europe**. Each is one entry in
-`sites` in `00_settings.R` — a Ramsar id, the outbreak date, and either a map
-extent or `NA` to derive one from the Ramsar polygons plus a buffer. Pick the
+The report covers **four wetlands, not all of Europe** (decided 2026-12-19).
+Only **Doñana is configured** so far; the other three are not chosen yet, and
+their commented-out placeholders sit in `sites` in `00_settings.R` waiting for a
+Ramsar id. Each site is one entry there — a Ramsar id, the outbreak date, and
+either a map extent or `NA` to derive one from the Ramsar polygons plus a
+buffer. Pick the
 site for a run with `--site=NAME`, which every script accepts:
 
 ```bash
@@ -56,7 +59,7 @@ spillover/scripts/run_site.sh Donana 2020 --from 09    # restart part way
 cells with 03 and runs checks 1–3, needed once per site; without it the run
 starts at 04 and reuses them) and writes one log per step to
 `spillover/local/logs/`. It leaves out everything that is not per-site: 01 (the
-epidemiology table), 02 (GHSL) and checks 4, 5 and 6. Every step is timed: at the end of a run (also a failed one)
+epidemiology table), 02 (the downloads) and checks 4, 5 and 6. Every step is timed: at the end of a run (also a failed one)
 it prints a table of start, end, duration and exit status per step with a total,
 writes it to `spillover/local/logs/{site}_timings_{run_id}.tsv` and appends the
 rows to `spillover/local/logs/timings.tsv`, which keeps all runs as a guide to how
@@ -371,9 +374,10 @@ PROBA-only cells sit **inland in the marismas**, where Esri sees 2 % water and
 lacks. So Esri's year choice was never the main problem (`esri5of7` vs
 `esri2020`: Jaccard 0.94); the missing seasonal water was.
 
-`proba2019` comes from `spillover/data/ERProbaLLC2019Water/` — unzip the
-Zenodo archive [10.5281/zenodo.11164943](https://doi.org/10.5281/zenodo.11164943)
-there. It is Copernicus Global Land Service 100 m land cover, epoch 2019
+`proba2019` comes from `spillover/data/ERProbaLLC2019Water/`, which
+`02_download_layers.R` fills from Zenodo
+[10.5281/zenodo.11164943](https://doi.org/10.5281/zenodo.11164943) — it unpacks
+the two 1 km percentage layers out of the 446 MB archive and deletes the rest. It is Copernicus Global Land Service 100 m land cover, epoch 2019
 (PROBA-V), aggregated to 1 km by ERGO; percentages 0–100 with 128 = no data.
 **The trade-off**: PROBA is a single epoch (2019) where Esri is an annual series,
 so we gave up matching the wetland year to the outbreak year, the persistence
@@ -502,7 +506,7 @@ of `run_hash`, so changing them produces a new run folder.
   `spillover/docs/archive/community_dispersal_approach.md` describes how species are combined.
 
 - **Urban definition (decided 2026-12-20):** `urban_source <- "ghsl"`. 02 has run
-  against the live JRC server (R2023A, epoch 2020), so 09 uses the EU/UN DEGURBA
+  against the live JRC server (R2023A, epoch 2020), so 10 uses the EU/UN DEGURBA
   classes: urban = 30 (urban centre), suburban = 21–23 (urban cluster), rural =
   12–13 (low density rural and rural cluster; 11 very low density rural and 10
   water are left out). The Esri built-area stand-in stays in the code for
@@ -512,5 +516,7 @@ of `run_hash`, so changing them produces a new run folder.
   moved to `spillover/scripts/reserve/` and `wet_source <- "copernicus"` only
   works after they have been run again. They were never tested against real CLMS
   data (lines marked `CHECK`).
-- Ramsar data: `ramsar/features_published/` (Ramsar Sites Information Service,
-  `features_published.zip`).
+- Ramsar data: `ramsar/features_published/`, downloaded by 02 from the RSIS
+  GeoServer. It is republished as sites are designated, so 02 never refreshes a
+  copy that is already there: a re-run must not change the wetlands under the
+  results.

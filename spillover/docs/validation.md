@@ -209,10 +209,13 @@ of all cells on every day**. By construction the envelope tracks whichever
 species has the widest kernel: useful as a bound, close to a single-species map,
 and to be labelled that way.
 
-**Mass lost off-map.** By day 5 the median species loses **9.7 %** of its
-probability to cells with no suitability value, the worst 22 %. That mass is
-redistributed by renormalising. Acceptable at Doñana; at a coastal or border site
-it would need checking.
+**Mass lost off-map.** By day 5 the median species lost **9.7 %** of its
+probability to cells with no suitability value, the worst 22 %, redistributed by
+renormalising. **This predates the reachable-set normalisation** (the A/B of
+2026-12-21): the weighted step no longer places mass on undefined cells at all,
+and the current four-species run loses 2–8 % per day on the unweighted reach
+surface only. The caution still stands — at a coastal or border site this needs
+checking.
 
 ### The check against the tracking data, over all 99 species
 

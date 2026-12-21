@@ -1,5 +1,5 @@
 suppressMessages({library(terra); library(ggplot2); library(tidyterra); library(patchwork); library(scales)})
-f <- "data_spillover/kernels/Donana/r565fb5/community/community_step1_nsd_TRUE_sl_max_hsm2025_07_day8.tif"
+f <- "spillover/results/kernels/Donana/r565fb5/community/community_step1_nsd_TRUE_sl_max_hsm2025_07_day8.tif"
 r <- rast(f)
 v <- values(r, mat = FALSE); v <- v[!is.na(v) & v > 0]
 # window holding 99.9 % of the probability, as fig 1 does

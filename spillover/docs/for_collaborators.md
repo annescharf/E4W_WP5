@@ -61,14 +61,17 @@ urban and suburban areas.
   excursion — everywhere the bird could have been that day.
 - **Check it against the birds.** Every run compares the modelled roost movement
   with the roost-to-roost displacement measured from the tracking data over the
-  same number of days. The ratio is reported, not tuned away, and a run fails
-  outright if the agreement degrades.
+  same number of days, and reports the ratio rather than tuning it away. A
+  separate check, run whenever the kernels change, fails outright if the
+  community median drifts out of tolerance.
 
 **Combining species**
 
 - **Weight each species by whether it can transmit that day** — 0 while
-  incubating, on during its infectious window. Abundance, prevalence and
-  competence are still to be added.
+  incubating, on during its infectious window — and, in the weighted version, by
+  **how many of that species are at the wetland and how many of them carry the
+  virus**: abundance × prevalence (× competence). Both versions are produced from
+  the same run, so they can be compared directly.
 - **Sum into a community surface** (where the virus most likely is) and an
   **envelope** (could *any* species have carried it here).
 - **Attribute the spread**: each species' share of the probability per distance
@@ -240,8 +243,26 @@ for a flat 5 — and its weight is 0 while it is still incubating, rises on the 
 the infectious window opens, and falls away when it closes. A bird keeps flying
 while incubating, so the surface propagates from day 1 and only the weight is
 switched on later: infectiousness then starts wherever the bird has got to by
-then, not back at the wetland. Abundance, prevalence and competence are the
-remaining factors of the weight and are not yet included.
+then, not back at the wetland.
+
+**The analysis is run twice, and the two answers differ.** In the first version
+every species counts equally, which answers *could the community have carried it
+here* — the potential reach. In the second each species is also weighted by its
+abundance at the wetland and the prevalence of infection in it, which answers
+*where the infectious birds actually are*. At Doñana in July the weighted
+community is far more concentrated: in a four-species test, 90 % of it lay within
+1.2 km of the wetland on day 4, against 7.6 km with every species counting
+equally, because the far-ranging species that dominate the first version are
+scarce there. Both belong in the result; neither is the answer on its own.
+
+Two things keep the weighted version provisional. Of the 99 species in the July
+run, **29 have both an abundance and a prevalence**, so the rest carry weight
+zero and are named rather than guessed at. And whether the abundance index is
+comparable *between* species is unanswered (4.2) — the species ranking of the
+weighted version rests on it. Host competence is a third factor in the formula,
+but the only figure available is positive for 11 of the 99 species and for just
+one that also has an abundance and a prevalence, so it is reported separately
+rather than folded in.
 
 ---
 
@@ -267,10 +288,14 @@ measurement is how far a bird ranges from its roost in a day, the chained result
 says *where the virus could have got to*, not *where it is*. Every map should be
 read and labelled that way.
 
-**It is a probability, not a count.** Each day's surface sums to one across the
-map. It says where the infectious fraction of the community could be, not how
-many birds that is; that needs the abundance and prevalence terms, which are not
-in yet.
+**The maps are probabilities; the counts are an index, not birds.** Each day's
+mapped surface sums to one across the map: it says where the infectious fraction
+of the community could be, not how many birds that is. The weighted version also
+produces an unnormalised surface that *is* additive — it can be summed over a
+city and compared between days and sites — but its units are the units of the
+abundance index, so it is an index of infectious birds per cell rather than a
+number of birds. Turning it into birds needs the comparability question (4.2)
+answered first.
 
 **The epidemiological numbers are placeholders.** Incubation times and infectious
 periods are currently simulated values of the right order of magnitude, not
@@ -290,8 +315,10 @@ model has not been fitted to. Across all species and lags, the modelled 90th
 percentile is 0.93 times the observed one — close, and if anything slightly
 conservative — with about half of all species-days within a factor of two. The
 species that look too narrow are mostly birds whose observed roost movement is a
-few hundred metres, which a 1 km grid cannot resolve either way. A run stops with
-an error if this agreement degrades, so the check cannot be passed silently.
+few hundred metres, which a 1 km grid cannot resolve either way. The ratio is
+reported on every run, and a dedicated check — run when the kernels change rather
+than on every site — stops with an error if the median leaves its tolerance band,
+so the agreement cannot quietly degrade.
 
 ---
 

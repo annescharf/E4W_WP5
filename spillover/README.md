@@ -90,10 +90,15 @@ script table, the settings, the run folders and the decisions behind them are in
   no surrogate kernels, so a species without tracking data drops out.
 - **No mosquitoes and no migration.** A bird surface is not a risk map, and
   migratory steps are filtered out by design.
-- **Doñana is the development site**; SITE2–SITE4 are placeholders in `sites` in
-  `00_settings.R` until their Ramsar ids are filled in. The last full run was
-  re-run on 2026-12-21 after the hashes changed; 07 at the full species count is
-  HPC work.
+- **Doñana is the development site**, and the only one configured; the other
+  three report sites are not chosen yet (commented-out placeholders in `sites` in
+  `00_settings.R`).
+- **The current run folder holds a four-species test, not the full community.**
+  The hashes changed on 2026-12-21 (paths left the hash), so everything from 04
+  on was re-run — but 07 at the full 99 species has not been redone since. It
+  took 57 minutes for 100 species at one site, so it is a long local run rather
+  than an impossible one; Europe-wide across sites and months is HPC work
+  (`docs/validation.md` §6, open question 6.5).
 - **Software:** R with data.table, terra, sf, ggplot2, patchwork, tidyterra,
   readxl, digest.
 

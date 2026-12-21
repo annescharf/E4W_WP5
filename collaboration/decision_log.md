@@ -58,6 +58,43 @@ to keep per row — it was mostly "project" anyway, and for the settled ones who
 decided is in this log. The number and priority columns are given tiny relative
 widths in the separator row, so the question and the status share the page.
 
+## 2026-12-22 — assistant default · The documents were audited against the code
+
+Every live document was checked claim by claim against the scripts, not against
+the other documents. Seven things were wrong and are fixed: `for_collaborators.md`
+said abundance, prevalence and competence were "still to be added" (they are in
+08/09 since 2026-12-21) and that a run "fails outright" when the chain disagrees
+with the tracking data (it reports the ratio; `check_6`, run per kernel set, is
+what fails); the tail rule had changed in the code without an entry (see below);
+`how_it_works.md` and `limitations.md` described off-map mass as redistributed,
+which the reachable-set normalisation changed — the weighted step now never puts
+mass on an undefined cell, and the 9.7 %/22 % figures belong to the older scheme;
+`scripts/README.md` said 09 uses the DEGURBA classes (it is 10), still told the
+reader to unzip the PROBA archive and fetch Ramsar by hand, and implied all four
+report sites were configured when only Doñana is; `results/simulated/README.md`
+still used the pre-renumbering script and folder names and said nothing read
+`epi_file`, which has been load-bearing since 2026-12-18.
+
+Mechanical checks that now pass: every setting, function and file name in
+backticks exists in the code; every path named exists on disk; no document names
+a retired script or folder. The numbers were re-measured rather than copied — 99
+species with a kernel and a July map, 191 kernel deliveries, 4705 suitability
+maps, run lengths 3–10 days, `stay_km` 0.5, `urban_levels` 0.1/1/5 %.
+
+## 2026-12-22 — recorded late · The tail is cut at the empirical 99.9 %, not at the largest observed step
+
+Found while auditing the documents against the code: `tail_rule` has been
+`"quantile_obs"` with `tail_quant = 0.999` since the full kernel set arrived (it
+is already `quantile_obs` in commit fda6be8, 2026-12-21), which **reverses the
+entry of 2026-12-17 below**, and no entry was written at the time. The reason is
+in `00_settings.R` and was demonstrated by the 100-species run: under
+`max_observed` one absurd step sets the kernel radius, and a single GPS outlier
+made a run impossible. Over the 99 species of the July run the truncation
+distance is median 362 km / max 1209 km under `quantile_obs` against median
+631 km / max 1685 km under `max_observed`. Open question 2.2 stays open — this is
+what the code does meanwhile, not the final rule. `how_it_works.md` and 2.2 said
+the old rule until today and now say this one.
+
 ## 2026-12-21 — Anne Scharf · New open question 4.11: which species the analysis uses
 
 Raised, not decided: should the analysis use only species that have all four of

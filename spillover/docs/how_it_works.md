@@ -92,9 +92,11 @@ Three things are derived from the raw daily-step tables, because the fits alone
 cannot give them:
 
 1. **A tail cut-off per species.** The fitted half-Cauchy of the black stork
-   draws thousands of km, which no bird flies in a day. Currently the largest
-   observed non-migratory step of the species; `tail_rule` also offers an
-   empirical quantile. Still open (2.2), and the caveat to carry into that
+   draws thousands of km, which no bird flies in a day. The code cuts at the
+   **empirical 99.9 % of the observed steps** per species
+   (`tail_rule = "quantile_obs"`, `tail_quant = 0.999`); the alternative,
+   `max_observed`, lets a single outlier set the kernel size. Still open (2.2),
+   and the caveat to carry into that
    decision is that truncated mass is renormalised **inward**, so cutting the
    tail does not discard long-distance birds, it converts them into extra
    probability near home — the opposite of what a risk product should do.
@@ -139,10 +141,16 @@ Suitability is **normalised within each origin's kernel reach** (`Z = w ⊛ K`),
 it steers the direction a bird lands in rather than comparing a cell against the
 whole map.
 
-Probability that lands on cells with no suitability value — sea, or outside the
-map — is currently redistributed by the renormalisation. Whether it should
-instead be treated as lost is open (3.4), and it matters now that the community
-step writes an absolute surface, where renormalising invents birds.
+**What happens to mass that falls on sea or off the map** differs between the two
+steps, and the run reports both. On the weighted roost step the reachable-set
+normalisation never places mass on a cell with undefined suitability, so there is
+nothing to lose there; what it can lose is an origin with *no* suitable reachable
+cell at all, whose mass is dropped and reported as `share_unreachable` (zero in
+the current Doñana run). On the unweighted reach step mass does land on undefined
+cells — 2–8 % per species per day at Doñana — and the final normalisation spreads
+it over the rest. Whether that should instead count as birds lost to the system
+is open (3.4), and it matters now that the community step writes an absolute
+surface, where renormalising invents birds.
 
 **Species without tracking data drop out.** No surrogate kernels from related
 species, body mass or guild means: a stated limitation of the deliverable, not an
