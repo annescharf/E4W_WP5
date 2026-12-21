@@ -1,10 +1,10 @@
 ### E4Warning
 ### Spillover
-### 09 - When does the virus reach urban areas? Urban arrival per day
+### 10 - When does the virus reach urban areas? Urban arrival per day
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   Takes the day surfaces of 07 (per species) and 08 (community) and asks how
+###   Takes the day surfaces of 07 (per species) and 09 (community) and asks how
 ###   much of the dispersing community is in urban and suburban cells on each day,
 ###   where it gets there first, and how many people live there.
 ###
@@ -16,16 +16,16 @@
 ###     P_rural(n)    the same for rural (settled countryside) cells
 ###     first day P_urban >= each level in `urban_levels` (named in the output)
 ###     exposure(n)   sum over cells of P(cell) x people(cell) - "how many people
-###                   live where the birds are" (needs the GHS-POP layer of 03)
+###                   live where the birds are" (needs the GHS-POP layer of 02)
 ###     the urban patches with the most probability, with distance from the wetland
 ###   all of it per species as well as for the community, because which species
 ###   carries the virus into town decides what one would do about it.
 ###
 ###   Urban definition: `urban_source` in 00_settings.R, either the GHSL degree of
-###   urbanisation (03) or a stand-in built from the Esri built-up shares. The
+###   urbanisation (02) or a stand-in built from the Esri built-up shares. The
 ###   stand-in needs a patch rule, because a plain threshold makes every hamlet
 ###   "urban" (Doñana window, built >= 20 %: 1871 patches, of which 115 hold
-###   >= 20 km² of built area). See docs_spillover/urban_arrival_proposal.md.
+###   >= 20 km² of built area). See spillover/docs/archive/urban_arrival_proposal.md.
 ###
 ###   Two things the numbers do NOT say:
 ###     - the daily habitat weighting suppresses urban arrival by construction
@@ -35,16 +35,18 @@
 ###     - a bird in a city is not an outbreak: that needs a competent mosquito and
 ###       a susceptible host there (open questions 5.1, 5.2)
 ###
-###   Input : community/community_step1_{fit}_hsm{set}_{MM}_day{n}.tif of the run (08)
+###   Input : community/community_{weights}_{fit}_hsm{set}_{MM}_day{n}.tif of the run (09)
 ###           days/conv_{species}_*_day{n}.tif of the run (07)
-###           spillover/results/urban/ghsl_smod_{epoch}.tif + ghsl_pop_{epoch}.tif (03)
-###             or hsm/data/env/landcover_annual_classes/built_{year}.tif (Esri stand-in)
-###           spillover/results/layers/{region}/ramsar_wet*_cells.csv (02)
+###           spillover/results/urban/ghsl_smod_{epoch}.tif + ghsl_pop_{epoch}.tif (02)
+###             or hsm/data/env/landcover_annual_classes/built_{year}.tif (Esri stand-in,
+###             outside the spillover data set - comparison only)
+###           spillover/results/layers/{region}/ramsar_wet*_cells.csv (03)
 ###   Output: the tables and the figure depend on the dispersal run and go into its
 ###           run folder, spillover/results/kernels/{region}/{run_hash}/urban/:
-###             urban_arrival_{fit}_{source}.csv
-###             urban_patches_{fit}_{source}.csv
-###             urban_arrival_{fit}_{source}.png
+###             urban_arrival_{fit}_{source}_{weights}.csv
+###             urban_first_day_{fit}_{source}_{weights}.csv
+###             urban_patches_{fit}_{source}_{weights}.csv
+###             urban_arrival_{fit}_{source}_{weights}.png
 ###           the mask depends only on the region and is shared by every run:
 ###             spillover/results/urban/{region}/urban_mask_{source}.tif
 ###             (1 urban, 2 suburban, 3 rural)
@@ -52,8 +54,8 @@
 ### HPC: No for one outbreak site. The urban mask is built once per region and
 ###   reused, so repeated runs are quick.
 ###
-### Run from the project folder (e4w), after 07, 08 and (for the GHSL source) 03:
-###   Rscript spillover/scripts/09_urban_arrival.R 2020
+### Run from the project folder (e4w), after 07, 09 and (for the GHSL source) 02:
+###   Rscript spillover/scripts/10_urban_arrival.R 2020
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -82,17 +84,20 @@ dir.create(arr_dir, recursive = TRUE, showWarnings = FALSE)     # this script's 
 # carries the classification that built it, because the mask is cached and reused
 # whenever its geometry matches - changing urban_smod would otherwise silently
 # reuse the old mask. Both come from 00_settings.R so that 11 reads the same name
-# 09 writes. (2026-12-20, external review.)
+# this script writes.
 src_tag <- urban_src_tag()
 
 # The community file carries the suitability set and month, so a run for another
 # month cannot be paired with this one by accident.
-com_file <- function(dd) file.path(com_dir, sprintf("community_step1_%s_hsm%s_%02d_day%d.tif",
-                                                    fit_id, hsm_set, hsm_month, dd))
+# ... and the weighting tag (08, applied by 09), so an urban arrival computed from
+# the step-1 community cannot be confused with an abundance-weighted one.
+wtag <- weight_tag()
+com_file <- function(dd) file.path(com_dir, sprintf("community_%s_%s_hsm%s_%02d_day%d.tif",
+                                                    wtag, fit_id, hsm_set, hsm_month, dd))
 sp_file  <- function(sp, dd) file.path(days_dir, sprintf("conv_%s_%s_hsm%s_%02d_day%d.tif",
                                                          gsub(" ", "_", sp), fit_id,
                                                          hsm_set, hsm_month, dd))
-# Species without day surfaces are DROPPED with a warning, as 07 and 08 do. This script used
+# Species without day surfaces are DROPPED with a warning, as 07 and 09 do. This script used
 # to stop, which at the full species count would halt every run for the species
 # that have no kernel.
 # Days per species: with use_epi each species was propagated for its own
@@ -109,12 +114,12 @@ days_sp    <- days_sp[species]
 n_days_run <- max(days_sp)          # the community runs as long as its longest species
 com_need <- vapply(seq_len(n_days_run), com_file, "")
 if (any(!file.exists(com_need)))
-  stop("run 08 first; missing: ", paste(com_need[!file.exists(com_need)], collapse = ", "))
+  stop("run 09 first; missing: ", paste(com_need[!file.exists(com_need)], collapse = ", "))
 
 # Written HERE, not before the species list is filtered: run_settings.csv is now
 # overwritten by whichever step writes last, so a step must not record a species
-# list it has not actually measured. Writing it at the top of the script made 09
-# claim the full 99 and overwrite 08's correct count of what really ran.
+# list it has not actually measured. Writing it at the top of the script made 10
+# claim the full 99 and overwrite 09's correct count of what really ran.
 write_run_settings(dir = run_dir, settings = run_settings, hash = run_hash,
                    extra = list(n_species = length(species),
                                 species_hash = hash_of(sort(species)),
@@ -133,7 +138,7 @@ pop_file  <- file.path(ghsl_dir, sprintf("ghsl_pop_%d.tif", ghsl_epoch))
 build_mask <- function(tmpl) {
   if (urban_source == "ghsl") {
     f <- file.path(ghsl_dir, sprintf("ghsl_smod_%d.tif", ghsl_epoch))
-    if (!file.exists(f)) stop("missing ", f, " - run 03 first, or set urban_source <- \"esri\"")
+    if (!file.exists(f)) stop("missing ", f, " - run 02 first, or set urban_source <- \"esri\"")
     smod <- crop(rast(f), tmpl)
     m <- classify(smod, rbind(cbind(urban_smod, 1), cbind(suburb_smod, 2),
                               cbind(rural_smod, 3)), others = NA)
@@ -188,12 +193,12 @@ if (file.exists(pop_file)) {
   pop_r <- crop(x = rast(x = pop_file), y = um)
   if (!compareGeom(x = pop_r, y = um, stopOnError = FALSE))
     stop("the population layer does not land on the community grid after cropping - ",
-         "rebuild it with 03")
+         "rebuild it with 02")
   pop_v <- values(pop_r, mat = FALSE)
   pop_v[is.na(pop_v)] <- 0
   cat(sprintf("  population layer: %.1f million people in the window\n", sum(pop_v) / 1e6))
 } else {
-  cat("  no population layer (run 03) - exposure columns will be NA\n")
+  cat("  no population layer (run 02) - exposure columns will be NA\n")
 }
 
 # distance (km) from the outbreak wetland, for the patch table
@@ -237,7 +242,7 @@ arr <- rbindlist(lapply(seq_len(n_days_run), function(dd) {
                dist_nearest_urban_km = if (any(v[is_urb] > 0)) min(d_v[is_urb][v[is_urb] > 0]) else NA_real_)
   }))
 }))
-fwrite(arr, file.path(arr_dir, sprintf("urban_arrival_%s_%s.csv", fit_id, src_tag)))
+fwrite(arr, file.path(arr_dir, sprintf("urban_arrival_%s_%s_%s.csv", fit_id, src_tag, wtag)))
 print(arr[who == "community"])
 
 # First day each level is passed, and whether it STAYS passed. P(urban) is not
@@ -255,9 +260,8 @@ first <- rbindlist(lapply(who, function(w) rbindlist(lapply(urban_levels, functi
              sustained   = length(d) > 0 && identical(sort(d), seq(min(d), max(d))) &&
                              max(d) == max(arr[who == w]$day))
 }))))
-# written, not only printed: this is the quantity the whole step is named after,
-# and 11 was recomputing it independently from the same table
-fwrite(first, file.path(arr_dir, sprintf("urban_first_day_%s_%s.csv", fit_id, src_tag)))
+# written, not only printed: this is the quantity the whole step is named after
+fwrite(first, file.path(arr_dir, sprintf("urban_first_day_%s_%s_%s.csv", fit_id, src_tag, wtag)))
 cat("\nfirst day P(urban) reaches each level (and whether it stays there):\n")
 print(first[who == "community"])
 if (nrow(first[who == "community" & !is.na(first_day) & !sustained]))
@@ -287,7 +291,7 @@ if (!nrow(patch_tab)) {
                           dist_km = numeric(), km2 = numeric(), people = numeric(),
                           lon = numeric(), lat = numeric())
 }
-fwrite(patch_tab, file.path(arr_dir, sprintf("urban_patches_%s_%s.csv", fit_id, src_tag)))
+fwrite(patch_tab, file.path(arr_dir, sprintf("urban_patches_%s_%s_%s.csv", fit_id, src_tag, wtag)))
 cat("\ntop urban/suburban patches on day", n_days_run, ":\n")
 print(patch_tab[day == n_days_run][seq_len(min(5, .N)),
                                .(p = signif(p, 3), dist_km = round(dist_km), km2 = round(km2),
@@ -405,6 +409,6 @@ p <- wrap_plots(list(wrap_plots(maps, nrow = 1, guides = "collect"),
                       "A bird in a town is not an outbreak - that also needs mosquitoes."),
     theme = theme(plot.title = element_text(face = "bold", size = 15),
                   plot.subtitle = element_text(size = 10, colour = "grey30")))
-png_file <- file.path(arr_dir, sprintf("urban_arrival_%s_%s.png", fit_id, src_tag))
+png_file <- file.path(arr_dir, sprintf("urban_arrival_%s_%s_%s.png", fit_id, src_tag, wtag))
 ggsave(png_file, p, width = 19, height = 11, dpi = 150, bg = "white")
 cat("\nwritten:", png_file, "\n")

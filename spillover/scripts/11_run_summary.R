@@ -1,10 +1,10 @@
 ### E4Warning
 ### Spillover
-### 10 - Cross-species summary of a finished run
+### 11 - Cross-species summary of a finished run
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   07, 08 and 09 each draw at most `map_species_max` species, because a map
+###   07, 09 and 10 each draw at most `map_species_max` species, because a map
 ###   panel per species stops being readable past a handful. With a hundred
 ###   species that leaves most of the run unplotted. This script reads the three
 ###   result tables instead of the rasters and shows the WHOLE run in three
@@ -20,18 +20,18 @@
 ###     3. Where it ends up: probability in built-up area per day - the community
 ###        surface against the spread of the single species.
 ###
-###   Panel 3 is skipped when 09 has not run (no urban table).
+###   Panel 3 is skipped when 10 has not run (no urban table).
 ###
 ###   All three live in the run folder spillover/results/kernels/{region}/{run_hash}/
 ###   (00_settings.R), so the summary can only mix tables of the same run:
 ###   Input : days/conv_days_stats_{fit}_hsm{set}_{MM}.csv (07)
-###           urban/urban_arrival_{fit}_{src}.csv (09, optional)
-###   Output: days/run_summary_{fit}_hsm{set}_{MM}.png
+###           urban/urban_arrival_{fit}_{src}_{weights}.csv (10, optional)
+###   Output: days/run_summary_{fit}_hsm{set}_{MM}_{weights}.png
 ###
 ### HPC: No - it reads three CSVs.
 ###
-### Run from the project folder (e4w), after 07 (and 08/09 if you want panel 3):
-###   Rscript spillover/scripts/10_run_summary.R 2020
+### Run from the project folder (e4w), after 07 (and 08-10 if you want panel 3):
+###   Rscript spillover/scripts/11_run_summary.R 2020
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -43,7 +43,7 @@ suppressPackageStartupMessages({
 # date - that is `date` in the site's entry); --site= and --date= are skipped
 args <- grep(pattern = "^--", x = commandArgs(trailingOnly = TRUE),
              value = TRUE, invert = TRUE)
-yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L   # same default as 09
+yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L   # same default as 10
 
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
@@ -57,7 +57,7 @@ if (!file.exists(stats_file))
   stop("no statistics from 07: ", stats_file, " - run 07 first")
 st <- fread(stats_file)
 n_sp <- uniqueN(st$species)
-# 07 stamps the site into the table, so 10 does not have to re-read the start cells
+# 07 stamps the site into the table, so this script does not have to re-read the start cells
 site_name <- if ("start_site" %in% names(st)) st$start_site[1] else "the outbreak site"
 cat("summarising", n_sp, "species over", max(st$day), "days\n")
 
@@ -65,8 +65,8 @@ cat("summarising", n_sp, "species over", max(st$day), "days\n")
 # 2. panel 1 - how far, across all species
 
 # A zero distance is a RESULT - a species that kept its roost inside the wetland -
-# not a missing value, and it vanishes silently on a log axis. 07 and 11 both floor
-# it at half a cell and say so; this panel did neither.
+# not a missing value, and it vanishes silently on a log axis. 07 and 12 floor it
+# at half a cell and say so, and so does this panel.
 km_floor <- 0.5
 st_pl <- copy(st)[is.finite(dist_q90_km)]
 st_pl[, km_plot := pmax(dist_q90_km, km_floor)]
@@ -169,13 +169,13 @@ p_val <- if (!nrow(val)) NULL else {
 }
 
 #-------------------------------------------------------------------------------
-# 4. panel 3 - probability in built-up area (needs 09)
+# 4. panel 3 - probability in built-up area (needs 10)
 
-# the same name 09 writes with, from 00_settings.R, so the two cannot disagree
-src_tag <- urban_src_tag()                       # same name 09 writes with
-urb_file <- file.path(arr_dir, sprintf("urban_arrival_%s_%s.csv", fit_id, src_tag))
+# the same name 10 writes with, from 00_settings.R, so the two cannot disagree
+src_tag <- urban_src_tag()
+urb_file <- file.path(arr_dir, sprintf("urban_arrival_%s_%s_%s.csv", fit_id, src_tag, weight_tag()))
 p_urb <- if (!file.exists(urb_file)) {
-  message("no urban table (09 has not run): ", urb_file, " - panel 3 skipped")
+  message("no urban table (10 has not run): ", urb_file, " - panel 3 skipped")
   NULL
 } else {
   arr <- fread(urb_file)
@@ -184,9 +184,9 @@ p_urb <- if (!file.exists(urb_file)) {
   # so the community share is 0 by construction - not because the birds are out
   # of town. Drawing a 0 % point there reads as an arrival on the first day the
   # line lifts, when at Donana both species already had 1.3 % and 1.9 % of their
-  # surface in built-up cells on day 1. 11 drops those days; 10 was plotting them.
-  com_stats_file <- file.path(com_dir, sprintf("community_step1_stats_%s_hsm%s_%02d.csv",
-                                               fit_id, hsm_set, hsm_month))
+  # surface in built-up cells on day 1. Those days are dropped here, as in 12.
+  com_stats_file <- file.path(com_dir, sprintf("community_%s_stats_%s_hsm%s_%02d.csv",
+                                               weight_tag(), fit_id, hsm_set, hsm_month))
   live_days <- if (file.exists(com_stats_file))
     fread(com_stats_file)[n_cells > 0 & !is.na(dist_q90_km)]$day else arr$day
   com_arr <- arr[who == "community" & day %in% live_days]
@@ -228,7 +228,7 @@ p <- wrap_plots(panels, ncol = 1) +
   plot_annotation(
     title = sprintf("Run summary: outbreak at %s on %s, %d species, day 1 to %d",
                     site_name, outbreak_label(), n_sp, last_day),
-    subtitle = sprintf(paste0("Every species in the run, read from the result tables of 07 and 09 ",
+    subtitle = sprintf(paste0("Every species in the run, read from the result tables of 07 and 10 ",
                               "(the map figures draw at most %d).\n",
                               "Kernel fit %s, %s habitat suitability month %02d. ",
                               "The surfaces are a reachability envelope, not where a bird is."),
@@ -236,8 +236,8 @@ p <- wrap_plots(panels, ncol = 1) +
     theme = theme(plot.title = element_text(face = "bold", size = 15),
                   plot.subtitle = element_text(size = 10, colour = "grey30")))
 
-png_file <- file.path(days_dir, sprintf("run_summary_%s_hsm%s_%02d.png",
-                                        fit_id, hsm_set, hsm_month))
+png_file <- file.path(days_dir, sprintf("run_summary_%s_hsm%s_%02d_%s.png",
+                                        fit_id, hsm_set, hsm_month, weight_tag()))
 ggsave(png_file, p, width = 13, height = 4.6 * length(panels), dpi = 150,
        bg = "white")
 cat("written:", png_file, "\n")

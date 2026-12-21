@@ -6,7 +6,7 @@
 ###
 ### NOT A PIPELINE STEP. Nothing downstream reads what it writes; it is run when
 ### you want to look at or describe the layers, not to produce a result. The
-### pipeline is 01 -> 02, 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 -> 10 -> 11
+### pipeline is 01, 02 -> 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 -> 10 -> 11 -> 12 -> 13
 ### (README.md).
 ###
 ### Summary:
@@ -20,7 +20,7 @@
 ###        cell area from terra::cellSize, it shrinks with latitude on the lon/lat grid)
 ###     4. patches with built area >= min_area_km2 are kept; all other cells -> NA
 ###   Kept cells retain their share value. Each value in `min_share_pct` gives its own
-###   output layer. 02 builds its layers on the same grid, taken from hsm_grid().
+###   output layer. 03 builds its layers on the same grid, taken from hsm_grid().
 ###
 ###   Region: set in 00_settings.R (`region`: an extent such as Doñana, country code(s)
 ###           such as "ESP", or NULL = whole Europe). The input is cropped (and masked)
@@ -28,8 +28,9 @@
 ###           border are cut there.
 ###   Settings (region, min_share_pct, min_area_km2, directions, paths): 00_settings.R
 ###
-###   Input : hsm/data/env/landcover_annual_classes/built_{year}.tif
-###           INT2U, 0–10000 = 0–100 % of the cell (05a covers 2017–2023)
+###   Input : hsm/data/env/landcover_annual_classes/built_{year}.tif (NOT part of the
+###           spillover data set: this check describes the landscape, it is not a step)
+###           INT2U, 0–10000 = 0–100 % of the cell (HSM 05a covers 2017–2023)
 ###   Output: spillover/results/layers/{region}/built_{year}_share{min_share}_minarea{min_area}.tif
 ###           same grid and units as the input (0–10000), NA outside kept patches
 ###
@@ -44,7 +45,6 @@ library(terra)
 
 #-------------------------------------------------------------------------------
 # Settings
-# year: from the command line if given, otherwise the value set here
 # the year is the first plain argument (the LAND-COVER year, not the outbreak
 # date - that is `date` in the site's entry); --site= and --date= are skipped
 args_cl <- grep(pattern = "^--", x = commandArgs(trailingOnly = TRUE),
@@ -58,13 +58,14 @@ source(file.path("spillover", "scripts", "00_settings.R"))
 # Checks
 
 if (is.na(yr) || yr < 2017 || yr > 2023)
-  stop("Year must be between 2017 and 2023 (coverage of Esri IO LULC v02); got: ", yr)
+  stop("Year must be between 2017 and 2023 (coverage of Esri IO LULC v03); got: ", yr)
 if (any(min_share_pct <= 0))
   stop("min_share_pct must be > 0 (with 0 all cells would form one patch)")
 
 in_file <- file.path(lc_dir, sprintf("built_%d.tif", yr))
 if (!file.exists(in_file))
-  stop("Input file not found — copy it from the HPC folder e4w/data/env/land_cover_annual/ into ",
+  stop("Input file not found. The Esri class shares are not part of the spillover data set - ",
+       "copy them from the HPC folder e4w/data/env/landcover_annual_classes/ into ",
        lc_dir, ":\n  ", in_file)
 
 dir.create(path = out_dir, recursive = TRUE, showWarnings = FALSE)

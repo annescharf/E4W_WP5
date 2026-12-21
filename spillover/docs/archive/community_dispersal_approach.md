@@ -94,3 +94,31 @@ long-lived-viraemia species only. Worth showing as a breakdown.
   migration is a separate question and is not covered by these surfaces.
 - Species without kernels: surrogates (kernel question 17); flag their share.
 - Species names: HSM, abundance and kernels must use one taxonomy (synonym table).
+
+---
+
+## What was implemented (2026-12-21)
+
+The proposal above is now code. `08_species_weights.R` builds the weights,
+`09_community_surface.R` applies them and `13_compare_weighting.R` compares the
+weightings; `spillover/scripts/README.md` ("Abundance: the second approach") is
+the reference, and `decided_steps.md` records the decisions. In short:
+
+- `a_s,t` — the weekly eBird index of the week the outbreak falls in, read at the
+  wet start cells and summarised to **one number per species**.
+- `v_s` — `global_ratio` from `All_Species_Merged.xlsx` (regional values
+  available via `prevalence_source = "region"`).
+- `c_s` — `AUC_above_PFU6`, used only in the `apc` weighting: it is > 0 for 11 of
+  the 99 July species, and only one of those also has an abundance and a
+  prevalence, so `apc` weights a single species (question 4.4). The announced competence list
+  has not arrived (4.5).
+- `pi_s(n)` — the infectious window of the simulated epidemiology table (01),
+  as the fraction of day *n* the bird spends infectious.
+- Both surfaces of the "Two surfaces worth keeping apart" paragraph are written:
+  `community_abs_{tag}` is `C_n` itself, `community_{tag}` is `C_n/sum(C_n)`.
+
+Of the "points to settle" above, two are now measured rather than guessed: the
+announced list still has not arrived, and `AUC_above_PFU6` leaves one species
+standing. Species names (the last point) remain the limiting factor: 25 of the
+99 species of the Doñana run have no weekly eBird folder at all, which is partly
+taxonomy and partly coverage, and nothing reconciles the two lists yet (6.1).

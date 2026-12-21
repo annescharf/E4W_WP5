@@ -1,15 +1,36 @@
 #Aim
 - intersect habitat suitability and dispersal kernels and estimate where the birds could be after day 1, 2, 3, etc. So for wetland X we choose 1000 random starting points for species Y and make the kernels for day one, these are weighted by habitat suitability. Than from where species Y would most probably be after day 1, choose random 1000 starting points, apply the kernels, weight them by habitat suitability obtaining the places where it would end up in day 2. Do this for all species present at wetland X, for the appropriate amount of days. Idea is to be able to enter any coordinates and number of days and obtain the results. To obtain the community of birds of a specific place, we probably also have to include date somehow.
-- in a second step we would take into account abundances. This way we can compare both approaches.
+- in a second step we would take into account abundances. This way we can compare both approaches. *(Both steps exist since 2026-12-21: same run, different weights, `--weights=step1|ap|apc`; 13 compares them.)*
 - for the deliverable we can than show examples for the selected hotspots or something like this
 - scripts should be written in the spillover/scripts folder
 - the folder structure is described in README.md; all scripts run from the top folder (E4W/)
 
+# Shared record — read this before editing anything
+Two people work on this model, each with their own Claude Code session, and
+neither session sees the other's conversation. The repository is the shared
+memory: **`collaboration/working_together.md` says how it works and what an
+assistant must do** (`collaboration/README.md` is the one-page version). The
+short form:
+- Read `collaboration/decision_log.md` and `spillover/docs/open_questions.md`
+  at the start of a session, before the first edit. The other side may have
+  decided something that makes your plan wrong.
+- Write every decision into `collaboration/decision_log.md` in the session it is
+  made, with
+  the date and who decided — including decisions against something, and
+  defaults you chose yourself because nobody said otherwise (mark those).
+- An assumption that rests on an open question goes into that question's row as
+  "what the code does meanwhile", and into the code as a comment.
+- Keep `spillover/scripts/README.md` true in the same edit that changes a
+  script's inputs, outputs or numbering.
+- Nothing is deleted from the record: a reversed decision gets a new entry, an
+  answered question keeps its row and changes status.
+
 #Resources
-- hsm/ folder for all related to the habitat suitability modeling. Scripts have mostly run on a HPC, when you need specific files or folders, name them exactly so I can download them from the HPC into the hsm/ folder 
+- hsm/ folder for all related to the habitat suitability modeling. Scripts have mostly run on a HPC, when you need specific files or folders, name them exactly so I can download them from the HPC into the hsm/ folder
+- a default spillover run reads NOTHING from hsm/: the suitability maps and Europe.gpkg live in spillover/data/hsm_maps/ and spillover/data/europe/, and the 1 km grid comes from spillover/data/grid_template_1km.tif (grid_template()), so only spillover/ has to go to Globus (2026-12-21). The Esri land-cover classes stay in hsm/data/env/ and are read only by the comparison options (wet_source/urban_source = "esri", check_1)
 - spillover/local/kernels_test contains just data for two species, this is how it will look for all species and scripts can be based on this
-- spillover/data/raw/kernels contains the kernel data for all species (191): same Studies/{Genus_species}/7_migration and 9_distance_fits folders as spillover/local/kernels_test, but as CSV (3_active_moves_cleaned.csv, 9_distance_fits_parameters.csv, 9_distance_fits_loo_comparison.csv) instead of the stan .rds files
-- spillover/data/raw/abundance, contains weekly abundances for many species
+- spillover/data/kernels contains the kernel data for all species (191): same Studies/{Genus_species}/7_migration and 9_distance_fits folders as spillover/local/kernels_test, but as CSV (3_active_moves_cleaned.csv, 9_distance_fits_parameters.csv, 9_distance_fits_loo_comparison.csv) instead of the stan .rds files
+- spillover/data/abundance, contains weekly abundances for many species
 
 #Details for the spillover/local/kernels_test folder
 Folder structure:

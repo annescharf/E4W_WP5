@@ -9,8 +9,8 @@
 ###   same values. See README.md for the order of the scripts.
 ###
 ###   Sections: SITES; OUTBREAK DATE; built patches (check_1, check_3); Ramsar and wet parts
-###   (02); dispersal kernels and community (04-08); weekly abundance; urban areas
-###   (03, 09); paths; helpers.
+###   (03); dispersal kernels and community (04-09); weekly abundance; how the
+###   community is weighted (08, 09, 13); urban areas (02, 10); paths; helpers.
 ###
 ###   WHEN the outbreak happens is the field `date` of the site (default
 ###   2025-07-15). The suitability set and month, the weekly abundance layer and
@@ -28,7 +28,7 @@
 ###   region: derived from the active site; it can also be set by hand to one of
 ###           - an extent c(xmin, xmax, ymin, ymax) in lon/lat (e.g. Doñana); inputs
 ###             are cropped to it
-###           - ADM0_A3 code(s) of countries in hsm/data/Europe.gpkg (e.g. "ESP",
+###           - ADM0_A3 code(s) of countries in spillover/data/europe/Europe.gpkg (e.g. "ESP",
 ###             c("ESP", "PRT")); inputs are cropped and masked to the country polygon(s)
 ###           - NULL for the whole study extent (Europe)
 ###   region_name: name of the output subfolder (and plot titles); for country codes
@@ -50,7 +50,7 @@
 #   date       : DATE OF THE OUTBREAK, "YYYY-MM-DD". Everything seasonal is
 #                derived from it (see the Outbreak date section below), so the
 #                season is set here once and nowhere else.
-#   extent     : c(xmin, xmax, ymin, ymax) in lon/lat for the layers of 02 and
+#   extent     : c(xmin, xmax, ymin, ymax) in lon/lat for the layers of 03 and
 #                the check scripts.
 #                NA = derive it from the Ramsar polygons plus `buffer_deg`
 #                (site_extent() below, cached in spillover/results/layers/site_extents.csv).
@@ -83,11 +83,11 @@ sites <- list(
 # Ramsar Sites Information Service polygons (features_published.zip, unzipped).
 # Defined here and not in the Ramsar section below, because the site extents are
 # derived from it while `sites` is being read.
-ramsar_file <- file.path("spillover", "data", "raw", "ramsar", "features_published", "features_publishedPolygon.shp")
+ramsar_file <- file.path("spillover", "data", "ramsar", "features_published", "features_publishedPolygon.shp")
 
 # The RSIS .dbf is ISO-8859-1 (see features_publishedPolygon.cst), so the names
 # have to be converted before anything greps them - otherwise every accented
-# site name raises "unable to translate ... to a wide string". 02 does the same.
+# site name raises "unable to translate ... to a wide string". 03 does the same.
 read_ramsar <- function(file = ramsar_file) {
   v <- terra::vect(x = file)
   v$officialna <- iconv(x = v$officialna, from = "latin1", to = "UTF-8")
@@ -173,8 +173,8 @@ if (!is.null(active_site)) {
 # so changing the date here changes the whole run and nothing has to be edited
 # anywhere else:
 #   hsm_year       the habitat suitability run to read      -> hsm_set
-#   hsm_month      which monthly suitability map weights the dispersal (05-08)
-#   abundance_week which weekly eBird layer step 2 of 08 reads (abundance_file())
+#   hsm_month      which monthly suitability map weights the dispersal (05-09)
+#   abundance_week which weekly eBird layer 08 reads (abundance_file_any())
 #   day_date(n)    the calendar date of day n, for figure captions
 # The date comes from the active site (field `date` in `sites`), so different
 # sites can have different outbreak dates; --date=YYYY-MM-DD overrides it for one
@@ -182,7 +182,7 @@ if (!is.null(active_site)) {
 #   Rscript spillover/scripts/07_species_days.R 2020 --date=2025-08-01
 # It is part of run_settings, so a run for another date lands in its own folder.
 #
-# NOT derived from it: the YEAR argument of 02 and the checks (the Esri land-cover year,
+# NOT derived from it: the YEAR argument of 03 and the checks (the Esri land-cover year,
 # which only covers 2017-2023) and the PROBA epoch of the wet layer. Those
 # describe the landscape, not the season of the outbreak.
 outbreak_date <- as.Date(if (!is.null(active_site) && !is.null(sites[[active_site]]$date))
@@ -205,7 +205,7 @@ min_area_km2  <- 1              # km² of built area a patch must contain to be 
 directions    <- 8L             # 8 = queen (sides or corners), 4 = rook (sides only)
 
 #-------------------------------------------------------------------------------
-# Ramsar sites and their wet parts (02)
+# Ramsar sites and their wet parts (03)
 
 # ramsar_file: defined in the Sites section above (the site extents need it)
 # a ~1 km cell belongs to a Ramsar site if at least this share of it lies inside
@@ -221,7 +221,7 @@ ramsar_min_cover_pct <- 50
 #                  not part of the pipeline any more (PROBA answers the same
 #                  question and needs no portal). The download and processing
 #                  scripts are kept in spillover/scripts/reserve/ (copernicus_*.R); this
-#                  branch of 02 only works after they have been run again.
+#                  branch of 03 only works after they have been run again.
 #   "proba"      : Copernicus Global Land Service Land Cover 100 m, collection 3,
 #                  epoch 2019 (PROBA-V), aggregated to 1 km by ERGO and published
 #                  on Zenodo (10.5281/zenodo.11164943, E4COV35). Seasonal and
@@ -259,27 +259,31 @@ wet_min_years        <- 5L
 # as wet. Seasonal water alone is the marsh signal; with permanent water added
 # the layer is comparable to the Esri "water + wetland" definition.
 wet_proba_layers     <- c("seasonal", "permanent")
-proba_raw_dir        <- file.path("spillover", "data", "raw", "ERProbaLLC2019Water")
+proba_raw_dir        <- file.path("spillover", "data", "ERProbaLLC2019Water")
 wet_copernicus_layer <- "waw_wet_water"
 wet_min_share_pct    <- 10
-# keep only cells touching land (hsm/data/Europe.gpkg): Ramsar sites can include sea,
+# keep only cells touching land (eu_file): Ramsar sites can include sea,
 # and Esri "water" does not separate sea from inland water
 wet_land_only        <- TRUE
 
 #-------------------------------------------------------------------------------
-# Dispersal kernels and community surfaces (04-08)
+# Dispersal kernels and community surfaces (04-09)
 
 # Fitted daily-distance kernels: the real fits delivered on 2026-12-17.
-#   spillover/data/raw/kernels/Studies/{Genus_species}/7_migration/3_active_moves_cleaned.csv
+#   spillover/data/kernels/Studies/{Genus_species}/7_migration/3_active_moves_cleaned.csv
 #     raw daily steps, distances in KM, coordinates in lon/lat (04)
-#   spillover/data/raw/kernels/Studies/{Genus_species}/9_distance_fits/
+#   spillover/data/kernels/Studies/{Genus_species}/9_distance_fits/
 #     9_distance_fits_parameters.csv      posterior summaries, one row per parameter
 #     9_distance_fits_loo_comparison.csv  LOO ranking of the five kernel families
-kernel_dir   <- file.path("spillover", "data", "raw", "kernels")
+kernel_dir   <- file.path("spillover", "data", "kernels")
 
-# habitat suitability maps (HSM script 11): hsm_dir/hsm_set/{Genus_species}_{MM}.tif,
-# INT2U 0-1000; hsm_grid() below makes 02 build its layers on exactly this grid
-hsm_dir      <- file.path("hsm", "results", "maps")
+# Habitat suitability maps, as the HSM pipeline writes them (INT2U 0-1000):
+# hsm_dir/{hsm_set}/{Genus_species}_{MM}.tif. hsm_grid() below makes 03 build its
+# layers on exactly this grid.
+# The spillover model reads its copy under spillover/data, NOT hsm/results: only
+# spillover/ goes to Globus, so everything the chain needs has to be inside it
+# (user, 2026-12-21). A new suitability run is copied into spillover/data/hsm_maps/{set}/.
+hsm_dir      <- file.path("spillover", "data", "hsm_maps")
 # set and month both come from the outbreak date, so the maps cannot be out of
 # step with it. Set hsm_set by hand only to read a suitability run of another
 # year than the outbreak (the 2025 run is the only one at the moment).
@@ -292,6 +296,12 @@ hsm_month    <- as.integer(format(outbreak_date, "%m"))
 # anyway. Species names come from the folder names under Studies (Genus_species),
 # which are also the names of the suitability maps.
 #   test run: species <- c("Anas platyrhynchos", "Ciconia nigra")
+# Which species the analysis uses is NOT decided (open question 4.11): this
+# function answers "those with a kernel fit and a suitability map for the month",
+# and the weighting then narrows it further - abundance and prevalence for `ap`,
+# competence as well for `apc`. Epidemiology does not narrow it today because 01
+# simulates a row per species with a kernel. 08 records every species with a
+# status, so another rule can be applied without re-running the chain.
 kernel_species <- function(dir = kernel_dir, month = hsm_month, maps = hsm_dir,
                            set = hsm_set, require_hsm = TRUE) {
   tags <- list.dirs(path = file.path(dir, "Studies"), full.names = FALSE, recursive = FALSE)
@@ -318,14 +328,14 @@ if (!dir.exists(file.path(hsm_dir, hsm_set)))
 species      <- kernel_species()
 
 #-------------------------------------------------------------------------------
-# Weekly abundance (step 2 of 08, not read yet)
+# Weekly abundance (read by 08, which turns it into the weights 09 applies)
 #
 # eBird Status & Trends weekly layers, 52 per species and year, named after the
 # FIRST DAY of their week: Weekly/.../{Genus_species}/weekly_index_{YYYY-MM-DD}.tif.
 # THE YEAR OF THE OUTBREAK IS IGNORED here (user, 2026-12-20): only day and month
 # decide the week, so any outbreak year can use the one epoch that is on disk
 # (2023). 15 July -> the week beginning 12 July.
-abundance_dir   <- file.path("spillover", "data", "raw", "abundance")
+abundance_dir   <- file.path("spillover", "data", "abundance")
 abundance_epoch <- 2023L   # only the folder names; the week match ignores the year
 abundance_sets  <- c(competence = file.path("Competence Species", "Weekly",
                                             sprintf("Geotiff_index_%d_aligned", 2023L)),
@@ -360,6 +370,65 @@ abundance_file <- function(sp, week = NULL, set = abundance_sets[["competence"]]
   ifelse(file.exists(f), f, NA_character_)
 }
 
+# The prevalence layers sit one level deeper: species whose records are positive
+# or negative for WNV are in two folders, so the species folder has to be looked
+# for in both. Only the eBird abundance index is read from them - a species
+# missing from the competence set may still have a weekly layer here.
+abundance_file_any <- function(sp, week = NULL) {
+  f <- abundance_file(sp = sp, week = week, set = abundance_sets[["competence"]])
+  if (!is.na(f)) return(f)
+  wk <- if (is.null(week)) abundance_week(set = abundance_sets[["prevalence"]]) else week
+  for (sub in c("Positive", "Negative")) {
+    g <- file.path(abundance_dir, abundance_sets[["prevalence"]], sub,
+                   gsub(" ", "_", sp), sprintf("weekly_index_%s.tif", wk))
+    if (file.exists(g)) return(g)
+  }
+  NA_character_
+}
+
+#-------------------------------------------------------------------------------
+# How the community is weighted (08, 09, 13)
+#
+# The two approaches CLAUDE.md asks to compare, as one setting:
+#   "step1" every species present counts equally -> the potential reach of the
+#           community (abundance plays no part). With use_epi it is still
+#           weighted by the infectious window - that is epidemiology, not abundance.
+#   "ap"    abundance x prevalence x infectious window
+#   "apc"   abundance x prevalence x competence x infectious window
+# The per-species day surfaces of 07 do not depend on this, so all three read the
+# same run folder and the weighting is only a tag in 09's file names - no new
+# run_hash, and 07 is not re-run. --weights=NAME overrides it for one run.
+community_weights <- "step1"
+.cli_w <- grep("^--weights=", commandArgs(trailingOnly = TRUE), value = TRUE)
+if (length(.cli_w)) community_weights <- sub("^--weights=", "", .cli_w[1])
+if (!community_weights %in% c("step1", "ap", "apc"))
+  stop("community_weights must be step1, ap or apc, not '", community_weights, "'")
+
+# A_s, the number of birds of a species at the outbreak wetland, from the weekly
+# eBird index over the wet start cells:
+#   "mean" the index of an average wet cell   (relative abundance at the site)
+#   "sum"  the index summed over the distinct abundance cells the wetland covers
+#          (closer to "how many birds are in the wetland", but it mixes the 3 km
+#          eBird cells with the 1 km model grid)
+abundance_stat    <- "mean"
+# v_s, the probability that a bird carries the virus, from All_Species_Merged.xlsx:
+#   "global" global_ratio; "region" the entry of `prevalence_region` in regions_ratios
+prevalence_source <- "global"
+prevalence_region <- "10"        # only used by prevalence_source = "region"
+# c_s, host competence. AUC_above_PFU6 is the only competence number on hand and
+# open question 4.4 is unanswered: it is > 0 for 11 of the 99 species of the July
+# Donana run and 0 for the house sparrow, a known competent host. That is why
+# "ap" exists next to "apc" - run both and compare before believing either.
+competence_var    <- "AUC_above_PFU6"
+merged_file       <- file.path(abundance_dir, "All_Species_Merged.xlsx")
+
+# The tag every file of 09-12 carries, so the three weightings cannot overwrite
+# each other's rasters, statistics or figures.
+weight_tag <- function(w = community_weights) w
+# The weights table 08 writes and 09 reads (species, day, weight, ...).
+weights_file <- function(w = community_weights, dir = com_dir)
+  file.path(dir, sprintf("community_weights_%s_%s_hsm%s_%02d.csv", w, fit_id, hsm_set, hsm_month))
+
 # WNV epidemiology per species: incubation, transmission, infectious period and
 # the resulting infectious day window. THE ONLY SIMULATED INPUT LEFT - the values
 # are placeholders, not from the literature. Replace this file with real numbers
@@ -375,7 +444,7 @@ epi_digest   <- if (file.exists(epi_file))
                                     algo = "xxhash32"), 1, 6)) else "none"
 
 # use_epi = TRUE: each species is propagated for exactly as long as it can carry
-# the virus, and weighted by whether it is infectious that day (07-11).
+# the virus, and weighted by whether it is infectious that day (07-12).
 # FALSE: the old behaviour, n_days for everybody and every day weighted 1.
 use_epi      <- TRUE
 # safety cap on the per-species day count, so one absurd epi row cannot start a
@@ -449,7 +518,7 @@ epi_weights <- function(sp, days = NULL, epi = read_epi()) {
 }
 
 # Figures: how many species get their own row of day maps (07) or their own colour
-# (08-11). Past a handful the panels are unreadable, so the rest are summarised.
+# (09-12). Past a handful the panels are unreadable, so the rest are summarised.
 map_species_max <- 6L
 # weight of a starting cell: "wet_area" (wet km2 of the cell) or "equal"
 start_weight <- "wet_area"
@@ -498,7 +567,7 @@ tail_quant <- 0.999     # only used by "quantile_obs"; 04 writes this column
 # keeps the same roost on most days (median roost move 40 m). With this on, the
 # kernel is mixed with a point mass at the origin of size `stay_share` (per
 # species, measured by 04), which stops the chain spreading about twice as fast
-# as the tracking data does. See docs_spillover/kernel_answers_audit.md.
+# as the tracking data does. See spillover/docs/kernels/audit.md.
 use_roost_fidelity <- TRUE
 stay_km <- 0.5          # a roost move below this counts as "stayed" (~half a cell)
 
@@ -529,7 +598,7 @@ suit_step <- "roost"
 # a species without tracking data drops out of the community. Stated as a
 # limitation of the deliverable (open question 2.6).
 
-# number of days to simulate (07, 08) when use_epi is FALSE, and the fallback for
+# number of days to simulate (07, 09) when use_epi is FALSE, and the fallback for
 # a species that is missing from the epidemiology table
 n_days       <- 5L
 # cells below this probability are dropped after each day, to keep the grid finite
@@ -542,7 +611,7 @@ min_p        <- 1e-12
 R_earth_km   <- 6371.0088
 
 #-------------------------------------------------------------------------------
-# Urban areas and urban arrival (03, 09)
+# Urban areas and urban arrival (02, 10)
 
 # Where the urban layers must cover: the WHOLE dispersal surface, not just the
 # outbreak wetland (the black stork reaches most of Iberia in 5 days).
@@ -550,7 +619,7 @@ R_earth_km   <- 6371.0088
 urban_extent <- c(-10, 31.5, 35, 71)
 
 # what counts as urban:
-#   "ghsl" : GHS-SMOD degree of urbanisation (EU/UN DEGURBA standard, from 03)
+#   "ghsl" : GHS-SMOD degree of urbanisation (EU/UN DEGURBA standard, from 02)
 #            urban = class 30 (urban centre), suburban = 21-23 (urban cluster),
 #            rural = 13 (rural cluster) and 12 (low density rural). Class 11
 #            (very low density rural) and 10 (water) are left out, so "rural"
@@ -561,7 +630,7 @@ urban_extent <- c(-10, 31.5, 35, 71)
 #            holds >= suburb_min_km2, and as rural below that (any built patch
 #            that is too small to be a town). Kept for comparison with "ghsl",
 #            which needs no stand-in rule.
-# DECIDED 2026-12-20: "ghsl". 03 has run, so the DEGURBA classes are on disk and
+# DECIDED 2026-12-20: "ghsl". 02 has run, so the DEGURBA classes are on disk and
 # the stand-in is no longer needed for the results.
 urban_source    <- "ghsl"
 ghsl_epoch      <- 2020L
@@ -581,24 +650,33 @@ urban_levels <- c(0.001, 0.01, 0.05)
 #-------------------------------------------------------------------------------
 # Paths
 
-lc_dir      <- file.path("hsm", "data", "env", "landcover_annual_classes")   # HSM 05a output
-eu_file     <- file.path("hsm", "data", "Europe.gpkg")
+# Inputs that come from the HSM pipeline but are kept inside spillover/ so that
+# the Globus copy of spillover/ is self-contained (user, 2026-12-21):
+eu_file     <- file.path("spillover", "data", "europe", "Europe.gpkg")     # land polygons
+
+# The Esri annual class shares (HSM 05a output) are the ONE exception: they stay
+# in the HSM folder and are NOT part of the spillover data set. Nothing in a
+# default run reads them - only the comparison paths do: wet_source = "esri"
+# (03), urban_source = "esri" (10), check_1 and the parked Copernicus script.
+# 488 MB was being copied to Globus to give 02 a grid, which grid_template()
+# now takes from a suitability map instead (user, 2026-12-21).
+lc_dir      <- file.path("hsm", "data", "env", "landcover_annual_classes")
 if (is.null(region_name))
   region_name <- if (is.null(region)) "EU" else if (is.numeric(region)) "extent" else paste(region, collapse = "_")
-out_dir     <- file.path("spillover", "results", "layers", region_name)            # 02, check_1-3
+out_dir     <- file.path("spillover", "results", "layers", region_name)            # 03, check_1-3
 plot_dir    <- file.path(out_dir, "plots")
-clms_dir    <- file.path("spillover", "data", "raw", "clms", region_name)       # reserve/copernicus_download.R
+clms_dir    <- file.path("spillover", "data", "clms", region_name)       # reserve/copernicus_download.R
 wet_dir     <- file.path("spillover", "results", "wetness_shares", region_name)    # reserve/copernicus_wetness_1km.R
-# The GHSL layers 03 downloads cover `urban_extent`, the whole European study
+# The GHSL layers 02 downloads cover `urban_extent`, the whole European study
 # window, so they are the SAME file for every site and belong in one shared
 # folder. They used to live under the region name, which meant a second site
-# could not find them and died in 09 - while run_site.sh never runs 03 at all,
-# because its comment still calls the download step "11". (2026-12-20.)
-ghsl_dir    <- file.path("spillover", "results", "urban")                          # 03 (downloaded layers)
-# The urban mask's file name, in ONE place, because 09 writes it and 11 reads it.
+# could not find them and died in 10. run_site.sh does not run 02 at all: it is
+# region-independent and runs once for every site. (2026-12-20.)
+ghsl_dir    <- file.path("spillover", "results", "urban")                          # 02 (downloaded layers)
+# The urban mask's file name, in ONE place, because 10 writes it and 12 reads it.
 # The name has to carry the classification that built it (otherwise changing
 # urban_smod silently reuses the old mask, since the geometry still matches), and
-# the moment 09 added that to the name but 11 did not, fig 1 lost its town
+# the moment 10 added that to the name but 12 did not, fig 1 lost its town
 # outlines without a word. Defined here so the two cannot drift apart again.
 urban_src_tag <- function() {
   if (urban_source == "ghsl") sprintf("ghsl%d", ghsl_epoch) else sprintf("esri%d", yr)
@@ -611,15 +689,15 @@ urban_class_tag <- function()
 urban_mask_file <- function(dir = urban_dir)
   file.path(dir, sprintf("urban_mask_%s_%s.tif", urban_src_tag(), urban_class_tag()))
 # the urban mask, by contrast, is cut to the run's own grid, so it stays per site
-urban_dir   <- file.path("spillover", "results", "urban", region_name)             # 09 (derived mask)
+urban_dir   <- file.path("spillover", "results", "urban", region_name)             # 10 (derived mask)
 
 #-------------------------------------------------------------------------------
-# Run identity (04-11)
+# Run identity (04-12)
 #
 # The problem this solves: a file name carrying only fit_id, suitability set and
 # month says nothing about tail_rule, tail_quant, kernel_pick, suit_step,
 # use_roost_fidelity, stay_km, L_km or min_p, all of which change the result. A
-# rerun would overwrite the previous one, and since 08 and 09 only test that the
+# rerun would overwrite the previous one, and since 09 and 10 only test that the
 # per-species day rasters exist, a partial rerun could assemble a community
 # surface out of two different models without a word.
 #
@@ -632,8 +710,8 @@ urban_dir   <- file.path("spillover", "results", "urban", region_name)          
 #
 # `species` is deliberately NOT hashed: the per-species files are separate, so a
 # longer or shorter species list reuses what is already computed. What it does
-# change is the COMMUNITY sum of 08, so the species count and a hash of the list
-# are written into the run settings and into 08's statistics instead.
+# change is the COMMUNITY sum of 09, so the species count and a hash of the list
+# are written into the run settings and into 09's statistics instead.
 # The leading "r" is not decoration: a bare hex hash like "008430" is read back
 # from a CSV as the number 8430, so the run recorded in a statistics table would
 # no longer match its own folder name.
@@ -641,7 +719,7 @@ hash_of <- function(x) paste0("r", substr(digest::digest(object = x, algo = "xxh
 
 # The LAND-COVER year. The steps that take it as their first plain argument set it
 # before sourcing this file; defining it here as well means every step hashes the
-# same value, and a step that never parses an argument (01, 03, 04) agrees with the
+# same value, and a step that never parses an argument (01, 02, 04) agrees with the
 # ones that do. Only a bare four-digit argument counts, so `Rscript 07 ... redraw`
 # cannot turn it into NA.
 if (!exists("yr") || length(yr) != 1 || is.na(yr)) {
@@ -656,7 +734,14 @@ if (!exists("yr") || length(yr) != 1 || is.na(yr)) {
 # roost displacement for lags 1..n_days_max, and 07 chains up to n_days_max days,
 # so a change of it changes 04's own output. Without it a step_stats folder built
 # for 5 lags would be reused by a run that needs 10 and nothing would notice.
-step_settings <- list(kernel_dir = kernel_dir, fit_key = fit_key, sl_var = sl_var,
+# WHAT the kernels are, not WHERE they are: a digest of the species the delivery
+# contains. The path used to be hashed instead, so moving or renaming the folder
+# orphaned every run built from it, while a genuinely different delivery at the
+# same path changed nothing. (2026-12-21.)
+kernel_set    <- if (dir.exists(file.path(kernel_dir, "Studies")))
+  hash_of(sort(list.dirs(file.path(kernel_dir, "Studies"), full.names = FALSE,
+                         recursive = FALSE))) else "none"
+step_settings <- list(kernel_set = kernel_set, fit_key = fit_key, sl_var = sl_var,
                       nsd_filter = nsd_filter, n_days = n_days,
                       n_days_max = n_days_max, stay_km = stay_km,
                       tail_quant = tail_quant)
@@ -668,7 +753,7 @@ step_hash     <- hash_of(step_settings)
 # how many days each species runs and whether any day is weighted 0), the epi
 # table's own contents, yr (the land-cover year, which picks the wet and built
 # layers whenever the Esri sources are in use), and the GHSL/Esri urban
-# classification (09 caches its urban mask under a name that did not mention it,
+# classification (10 caches its urban mask under a name that did not mention it,
 # so changing the SMOD class sets silently reused the old mask).
 run_settings  <- c(step_settings,
                    list(region = region, region_name = region_name,
@@ -692,7 +777,7 @@ run_settings  <- c(step_settings,
                         urban_smod = urban_smod, suburb_smod = suburb_smod,
                         rural_smod = rural_smod, urban_built_pct = urban_built_pct,
                         urban_min_km2 = urban_min_km2, suburb_min_km2 = suburb_min_km2,
-                        hsm_dir = hsm_dir, hsm_set = hsm_set, hsm_month = hsm_month,
+                        hsm_set = hsm_set, hsm_month = hsm_month,
                         step_hash = step_hash))
 run_hash      <- hash_of(run_settings)
 
@@ -700,25 +785,44 @@ step_dir    <- file.path("spillover", "results", "kernels", "step_stats", step_h
 run_dir     <- file.path("spillover", "results", "kernels", region_name, run_hash)
 kern_dir    <- run_dir                                                          # 05, 06
 days_dir    <- file.path(run_dir, "days")                                       # 07
-com_dir     <- file.path(run_dir, "community")                                  # 08
-arr_dir     <- file.path(run_dir, "urban")                                      # 09
+com_dir     <- file.path(run_dir, "community")                                  # 08, 09, 13
+arr_dir     <- file.path(run_dir, "urban")                                      # 10
 
 # Write the settings behind a hash, so a run can always be read back. Called by
 # every script that writes into one.
 #
 # It used to write only when the file was absent. 07 therefore wrote it first with
-# the species list it STARTED from, and 08's and 09's calls were silent no-ops - so
-# the Donana folder claimed n_species = 99 for a run that modelled 2, while 08's own
+# the species list it STARTED from, and 09's and 10's calls were silent no-ops - so
+# the Donana folder claimed n_species = 99 for a run that modelled 2, while 09's own
 # stats table next to it carried the right number. The last writer now wins, because
 # the later steps know more: they have seen which species actually produced a
 # surface. (Fixed 2026-12-20, external review.)
-write_run_settings <- function(dir, settings, hash, extra = NULL) {
+# `keep` names settings that only ONE step knows and that the later writers must
+# not drop. species_subset is written by 07 (it is the only step that parses
+# --species=), so 09's and 10's calls were erasing it and a four-species test run
+# ended up recorded as an ordinary run of four species. (Found 2026-12-21 while
+# testing the abundance weighting.)
+# Where the inputs were read from. Recorded in run_settings.csv but NOT hashed:
+# the same data under another path is the same run.
+path_settings <- function()
+  list(path_kernels = kernel_dir, path_hsm_maps = hsm_dir,
+       path_grid_template = grid_template_file, path_landcover = lc_dir,
+       path_europe = eu_file, path_abundance = abundance_dir)
+
+write_run_settings <- function(dir, settings, hash, extra = NULL,
+                               keep = "species_subset") {
   dir.create(path = dir, recursive = TRUE, showWarnings = FALSE)
   f <- file.path(dir, "run_settings.csv")
   one <- function(v) if (is.null(v)) "NULL" else paste(format(v), collapse = " | ")
-  tab <- data.frame(setting = c("hash", names(settings), names(extra)),
+  if (length(keep) && file.exists(f)) {
+    old <- utils::read.csv(f, colClasses = "character")
+    old <- old[old$setting %in% setdiff(keep, names(extra)), , drop = FALSE]
+    for (i in seq_len(nrow(old))) extra[[old$setting[i]]] <- old$value[i]
+  }
+  pth <- path_settings()
+  tab <- data.frame(setting = c("hash", names(settings), names(extra), names(pth)),
                     value   = c(hash, vapply(settings, one, ""),
-                                vapply(extra, one, "")),
+                                vapply(extra, one, ""), vapply(pth, one, "")),
                     row.names = NULL)
   utils::write.csv(x = tab, file = f, row.names = FALSE)
   invisible(tab)
@@ -727,7 +831,7 @@ write_run_settings <- function(dir, settings, hash, extra = NULL) {
 #-------------------------------------------------------------------------------
 # Helpers
 
-# How the wet layer of 02 is named, i.e. which source and which years it is:
+# How the wet layer of 03 is named, i.e. which source and which years it is:
 #   esri2020 | esrimean2017_2023 | esri5of7_2017_2023 | copernicus2018 | proba2019
 # Everything that reads a wet layer builds its file name from this, so the three
 # cannot be confused with each other.
@@ -757,9 +861,27 @@ wet_source_label <- function(yr = NULL) {
 }
 
 # The ~1 km grid everything is built on, cut to the region: an EMPTY raster with
-# the geometry of the habitat suitability maps (1/120 deg, EPSG:4326). 02 takes
+# the geometry of the habitat suitability maps (1/120 deg, EPSG:4326). 03 takes
 # its template from here, so the starting cells line up with the suitability maps
 # that weight them, without depending on a land-cover layer being built first.
+# The ~1 km grid as GEOMETRY ONLY, for a script that needs the grid and nothing
+# else (02). Taken from a suitability map and then cached in `grid_template_file`,
+# a single-value INT1U raster of a few hundred kB, so the grid can be had without
+# the 34 GB of maps. Delete the file to rebuild it.
+grid_template_file <- file.path("spillover", "data", "grid_template_1km.tif")
+grid_template <- function(ext = NULL, file = grid_template_file) {
+  if (!file.exists(file)) {
+    g <- hsm_grid(reg = NULL)
+    terra::writeRaster(x = terra::init(g, 1), filename = file, datatype = "INT1U",
+                       overwrite = TRUE,
+                       gdal = c("COMPRESS=DEFLATE", "PREDICTOR=2", "TILED=YES"))
+    message("grid template written from the suitability maps: ", file)
+  }
+  r <- terra::rast(x = file)
+  if (!is.null(ext)) r <- terra::crop(x = r, y = terra::ext(ext))
+  terra::rast(r)                                  # geometry only, no values
+}
+
 hsm_grid <- function(month = hsm_month, set = hsm_set, dir = hsm_dir, reg = region) {
   f <- list.files(path = file.path(dir, set), full.names = TRUE,
                   pattern = sprintf("_%02d\\.tif$", month))[1]
@@ -797,7 +919,7 @@ clip_to_region <- function(r, reg) {
 }
 
 # map layers in out_dir for one year, written by
-#   02     : ramsar_cover{c}.tif and ramsar_wet{w}_{tag}.tif
+#   03     : ramsar_cover{c}.tif and ramsar_wet{w}_{tag}.tif
 #   check_1: built_{year}_share{s}_minarea{a}.tif
 # Used by check_2 (maps) and check_3 (patch counts) only.
 # data.frame: file, layer, kind, threshold, label (plot title), legend (legend title)
@@ -807,7 +929,7 @@ list_layers <- function(yr) {
   files <- list.files(path = out_dir, pattern = pat, full.names = TRUE)
   if (length(files) == 0)
     stop("No layers found for ", yr, " in ", out_dir,
-         " — run 02 (and check_1_built_patches.R for the built layers) first.")
+         " — run 03 (and check_1_built_patches.R for the built layers) first.")
   b    <- sub(pattern = "\\.tif$", replacement = "", x = basename(files))
   num  <- function(re) suppressWarnings(as.numeric(sub(pattern = re, replacement = "\\1", x = b)))
   kind <- ifelse(grepl("^built_", b), "built", ifelse(grepl("^ramsar_cover", b), "ramsar", "wet"))

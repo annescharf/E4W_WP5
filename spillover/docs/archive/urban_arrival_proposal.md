@@ -1,7 +1,7 @@
 # When does the virus reach the first urban area?
 
 Proposal, 2026-12-15. What to count as urban and suburban, and how to compute
-the answer from the surfaces we already produce (09, 10).
+the answer from the surfaces we already produce (07 per species, 09 community).
 
 ## 1. The question needs rephrasing first
 
@@ -19,12 +19,14 @@ So the answerable questions are:
 | **How much** of the community is in urban cells on day *n*? | `P_urban(n)` = sum of the community surface over urban cells |
 | **When** does that pass a stated level? | first day `P_urban(n) ≥ p*`, with `p*` named in the output |
 | **Where** first? | the urban patch with the highest probability per day, and its distance from the wetland |
-| **How many** infectious birds? | step 2 only: expected number = `P_urban(n) × (number of infectious birds)` |
+| **How many** infectious birds? | step 2: the absolute community surface `C_n` of 09 summed over the urban cells |
 
 The last one is the only version that is epidemiologically meaningful, and it
-needs the abundance and competence weights (step 2). Until then, report
-`P_urban(n)` and be explicit that it is "the share of the dispersing community",
-not a risk.
+needs the abundance and competence weights. Those exist since 2026-12-21 (08's
+weights, applied by 09, selected with `--weights=`), but in the units of the
+eBird abundance index rather than birds, so it is an *index* of infectious birds
+until open question 4.2 is answered. `P_urban(n)` remains "the share of the
+dispersing community", not a risk.
 
 ## 2. What to call urban and suburban
 
@@ -42,7 +44,8 @@ definition our partners and any health authority will already use:
 
 Product: `GHS-SMOD R2023A`, epoch 2020 (or 2025), 1 km. A WGS 84 version exists,
 so it can be resampled onto our 1/120° grid with `method = "near"` in one step,
-exactly as 03 does for the Copernicus layers. `GHS-POP` on the same grid gives
+exactly as `reserve/copernicus_wetness_1km.R` does for the Copernicus layers.
+`GHS-POP` on the same grid gives
 the number of people per cell, which is what turns the result into a risk
 statement later (open question 5.2).
 
@@ -53,8 +56,8 @@ which are "built area" in a land-cover layer.
 
 ### Available right now: Esri built-up share (no download needed)
 
-We already have `built_{year}.tif` (share of each 1 km cell, 2017–2023), and 01
-already groups it into patches. A plain threshold is **not** enough: with
+We already have `built_{year}.tif` (share of each 1 km cell, 2017–2023), and
+`check_1_built_patches.R` already groups it into patches. A plain threshold is **not** enough: with
 built ≥ 20 % and no patch rule, 1,871 separate "urban" patches appear in the
 Doñana window, most of them hamlets and farm clusters. Adding a patch rule
 sorts them:
@@ -74,15 +77,17 @@ So as a stand-in:
   "urban".
 
 These cut-offs are chosen to reproduce DEGURBA's intent with the layer we have.
-They should be **calibrated against GHS-SMOD once it is downloaded**, and the
-comparison reported — that is the honest way to use a land-cover proxy.
+GHS-SMOD is now on disk and is the default (`urban_source <- "ghsl"`, decided
+2026-12-20), so the stand-in is kept only to be compared against it — that is the
+honest way to use a land-cover proxy.
 
-## 3. How to proceed
+## 3. What was built
 
-1. **Download GHS-SMOD and GHS-POP** (epoch 2020, 1 km, WGS 84) and bring them
-   onto our grid — a short script in the style of 02/03. No credentials needed.
-2. **Script 11 `urban_arrival.R`**: reads the day surfaces of 09 (per species)
-   and 10 (community), the urban/suburban mask and the population grid, and
+1. **`02_download_layers.R`** downloads GHS-SMOD and GHS-POP (release R2023A,
+   epoch 2020, 1 km) and brings them onto our grid. No credentials needed; it has
+   run against the live JRC server.
+2. **`10_urban_arrival.R`**: reads the day surfaces of 07 (per species)
+   and 09 (community), the urban/suburban mask and the population grid, and
    writes per day:
    - `P_urban(n)`, `P_suburban(n)`, and the same per species;
    - the first day each passes the stated levels (e.g. 0.1 %, 1 %, 5 %);
@@ -113,11 +118,13 @@ comparison reported — that is the honest way to use a land-cover proxy.
   is an upper bound on the bird side only, and should always be reported with
   that sentence attached (open questions 5.1, 5.2).
 
-## 5. Added to the open questions
+## 5. Where this is now recorded
 
-- Which definition is authoritative for the deliverable: GHS-SMOD (DEGURBA) or
-  the built-area proxy?
-- Which probability levels count as "reached"? That choice is arbitrary and must
-  be stated in every figure rather than hidden in the code.
+- Which definition is authoritative for the deliverable: **decided 2026-12-20**,
+  GHS-SMOD (DEGURBA); see `collaboration/decision_log.md`, newest first.
+- Which probability levels count as "reached" (`open_questions.md` 5.5)? That
+  choice is arbitrary and must be stated in every figure rather than hidden in
+  the code.
 - Should the clock be the day the probability passes a level, or the expected
-  number of infectious birds crossing 1 (step 2)?
+  number of infectious birds crossing 1? The second is computable now that 09
+  writes `C_n`, in index units (4.2).

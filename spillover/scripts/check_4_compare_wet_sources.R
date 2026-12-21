@@ -6,8 +6,8 @@
 ###
 ### NOT A PIPELINE STEP. Nothing downstream reads what it writes; it is run when
 ### you want to look at or describe the layers, not to produce a result. The
-### pipeline is 01 -> 02, 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 -> 10 -> 11
-### (README.md).
+### pipeline is 01, 02 -> 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 -> 10 -> 11 -> 12
+### -> 13 (README.md).
 ###
 ### Summary:
 ###   The wet parts of the Ramsar sites are the STARTING CELLS of the whole
@@ -28,14 +28,14 @@
 ###   see them. The Esri persistence rule fixes a different problem - the
 ###   arbitrariness of the year (Donana: 260 wet cells in 2021, 361 in 2018).
 ###
-###   This script compares the layers that 02 has written for the region: how
+###   This script compares the layers that 03 has written for the region: how
 ###   many cells each gives, how much they overlap (Jaccard), which cells only
 ###   one of them has, and where those sit. It decides nothing; it is the
 ###   evidence for choosing wet_source.
 ###
-###   Input : spillover/results/layers/{region}/ramsar_wet{pct}_{tag}.tif (02, one
-###           run per source: Rscript ...02_ramsar_wetlands.R YEAR --wet=proba)
-###           spillover/results/layers/{region}/ramsar_wetyears_{y1}_{y2}.tif (02,
+###   Input : spillover/results/layers/{region}/ramsar_wet{pct}_{tag}.tif (03, one
+###           run per source: Rscript ...03_ramsar_wetlands.R YEAR --wet=proba)
+###           spillover/results/layers/{region}/ramsar_wetyears_{y1}_{y2}.tif (03,
 ###           persistence rule) and the raw PROBA layers, for the seasonal split
 ###   Output: spillover/results/layers/{region}/compare_wet_sources.csv  (per source)
 ###           spillover/results/layers/{region}/compare_wet_sources_pairs.csv (overlap)
@@ -43,7 +43,7 @@
 ###
 ### HPC: No. Seconds for one region.
 ###
-### Run from the project folder (e4w), after 02 has run for each source:
+### Run from the project folder (e4w), after 03 has run for each source:
 ###   Rscript spillover/scripts/check_4_compare_wet_sources.R 2020 --site=Donana
 
 suppressPackageStartupMessages({
@@ -66,12 +66,12 @@ source(file.path("spillover", "scripts", "00_kernel_functions.R"))   # species_p
 
 dir.create(path = plot_dir, recursive = TRUE, showWarnings = FALSE)
 
-# ---- the layers 02 has written -------------------------------------------------
+# ---- the layers 03 has written -------------------------------------------------
 pat   <- sprintf("^ramsar_wet%g_(.+)\\.tif$", wet_min_share_pct)
 files <- list.files(path = out_dir, pattern = pat, full.names = TRUE)
 if (length(files) < 2)
   stop("fewer than two wet layers in ", out_dir,
-       " - run 02 once per source, e.g. --wet=esri and --wet=proba")
+       " - run 03 once per source, e.g. --wet=esri and --wet=proba")
 tags  <- sub(pattern = pat, replacement = "\\1", x = basename(files))
 names(files) <- tags
 cat("comparing: ", paste(tags, collapse = ", "), "\n", sep = "")
@@ -125,16 +125,16 @@ sf <- file.path(proba_raw_dir, c(seasonal = "erprobavLLC2019pcseaswat1km.tif",
 if (all(file.exists(sf))) {
   pr <- lapply(sf, function(f) {
     r <- crop(x = rast(x = f), y = tmpl, snap = "near")
-    # 02 guards its crop against the template and stops; this one did not, and a
-    # site whose extent runs past the PROBA tiles would have returned a different
-    # cell count and recycled silently through every count below
+    # same guard as in 03: a site whose extent runs past the PROBA tiles would
+    # otherwise give a different cell count and recycle silently through every
+    # count below
     if (!compareGeom(x = r, y = tmpl, stopOnError = FALSE))
       stop("the PROBA layer does not land on the template grid after cropping: ", f)
     ifel(test = r == 128, yes = NA, no = r)               # 128 = no data / sea
   })
   sv <- values(pr[[1]], mat = FALSE); pv <- values(pr[[2]], mat = FALSE)
   thr <- wet_min_share_pct
-  # the same land mask 02 applies, so the start-cell count below is 02's and not
+  # the same land mask 03 applies, so the start-cell count below is 03's and not
   # a near-miss of it
   land_v <- if (wet_land_only) {
     eu <- vect(x = eu_file)
@@ -144,12 +144,12 @@ if (all(file.exists(sf))) {
   } else rep(TRUE, ncell(tmpl))
   # TWO counts, because they answer different questions and only one of them is
   # about start cells. The per-layer decomposition (each layer thresholded on its
-  # own) says what seasonal water adds as a LAYER. 02's rule is different: it sums
+  # own) says what seasonal water adds as a LAYER. 03's rule is different: it sums
   # seasonal + permanent, caps at 100 %, thresholds the SUM and then drops cells
   # that touch no land polygon - so "seasonal-only" cells that are really start
-  # cells is the second number. At Donana they are 174 and 170; the README quoted
-  # the first as evidence for wet_source = "proba", which is the wrong grain, and
-  # at a site where a cell is 6 % + 6 % the two rules disagree outright.
+  # cells is the second number. At Donana they are 174 and 170; quote the second
+  # whenever the claim is about start cells - at a site where a cell is 6 % + 6 %
+  # the two rules disagree outright.
   wet_sum <- pmin(rowSums(cbind(sv, pv), na.rm = TRUE) / 100, 1)
   in_wet  <- in_ram & wet_sum >= thr / 100 & land_v
   seas <- data.table(
@@ -161,7 +161,7 @@ if (all(file.exists(sf))) {
     start_cells_seas_only = sum(in_wet & sv >= thr & pv < thr, na.rm = TRUE))
   print(seas)
   cat("\n  seasonal_only_layer   = each layer thresholded on its own (what the layer adds)\n",
-      "  start_cells_seas_only = the same cells that 02 would actually start the model from\n",
+      "  start_cells_seas_only = the same cells that 03 would actually start the model from\n",
       "  the second is the one to quote when the claim is about start cells\n", sep = "")
   seas_r <- ifel(test = !is.na(ram) & pr[[1]] >= thr & pr[[2]] < thr, yes = pr[[1]], no = NA)
   names(seas_r) <- "seasonal_only_pct"

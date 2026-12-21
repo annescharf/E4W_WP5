@@ -1,6 +1,6 @@
 ### E4Warning
 ### Spillover
-### 03 - 1 km shares of wetness / wetland classes from the CLMS layers downloaded by 02
+### 02 - 1 km shares of wetness / wetland classes from the CLMS layers downloaded by 03
 ### Authors: Anne K Scharf
 ###
 ### PARKED (2026-12-20): not part of the spillover pipeline. The wet parts are
@@ -9,11 +9,11 @@
 ### wanted later; run it from the project folder as before.
 ###
 ### Summary:
-###   Never run on real CLMS data (the portal was down on 2026-12-15, see 02);
-###   tested on synthetic data only. To revive: run 02, then this, then 04 with
+###   Never run on real CLMS data (the portal was down on 2026-12-15, see 03);
+###   tested on synthetic data only. To revive: run 03, then this, then 04 with
 ###   wet_source = "copernicus" in 00_settings.R.
 ###
-###   Turns the Copernicus layers in spillover/data/raw/clms/{region}/ into share
+###   Turns the Copernicus layers in spillover/data/clms/{region}/ into share
 ###   rasters (fraction of each ~1 km cell covered by a class) on exactly the grid of
 ###   the Esri share layers of HSM 05a (1/120°, EPSG:4326), cropped to the region of
 ###   00_settings.R. 04 uses `wet_copernicus_layer` (default waw_wet_water) to find
@@ -49,9 +49,10 @@
 ###        blocks falling in each ~1 km cell)
 ###   Values are stored like 05a: INT2U, 0–10000 = 0–100 % of the cell.
 ###
-###   Input : spillover/data/raw/clms/{region}/hrl_waw_2018/**.tif   (from 02)
-###           spillover/data/raw/clms/{region}/clc_2018/**.tif
-###           hsm/data/env/landcover_annual_classes/wetland_{any year}.tif (grid only)
+###   Input : spillover/data/clms/{region}/hrl_waw_2018/**.tif   (from 03)
+###           spillover/data/clms/{region}/clc_2018/**.tif
+###           hsm/data/env/landcover_annual_classes/wetland_{any year}.tif (grid only;
+###           grid_template() in 00_settings.R is the supported way to get the grid)
 ###   Output: spillover/results/wetness_shares/{region}/{layer}_2018.tif
 ###           spillover/results/wetness_shares/{region}/03_log.txt
 ###
@@ -74,7 +75,7 @@ ref_year <- 2018L                  # reference year of both CLMS products
 out_dir  <- wet_dir
 log_file <- file.path(out_dir, "03_log.txt")
 
-# inputs: folder (from 02) and file-name filters (CHECK: names of the CLMS files;
+# inputs: folder (from 03) and file-name filters (CHECK: names of the CLMS files;
 # quality / confidence layers are excluded)
 sources <- list(
   waw = list(dir = "hrl_waw_2018", keep = "WAW", drop = "QL|_DQ|CONF|WWPI|QA",
@@ -159,7 +160,7 @@ for (src_name in names(sources)) {
 
   r <- read_source(s = s)
   if (is.null(r)) {
-    logm("  no input files in ", file.path(clms_dir, s$dir), " — run 02 first; skipped")
+    logm("  no input files in ", file.path(clms_dir, s$dir), " — run 03 first; skipped")
     next
   }
   logm("  input: ", nrow(r), " x ", ncol(r), " cells, res ", paste(signif(res(r), 4), collapse = " x "),

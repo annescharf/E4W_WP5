@@ -13,7 +13,7 @@
 ###   centre, as in the convolution) and each takes ONE day-1 step: distance drawn
 ###   from the fitted kernel (truncated at L_km), direction uniform. Destinations
 ###   are counted per ~1 km cell, weighted by habitat suitability and renormalised.
-###   Kernel, grid, cell size and suitability are those of 07, so the only
+###   Kernel, grid, cell size and suitability are those of 05, so the only
 ###   difference to the convolution is sampling noise.
 ###
 ###   Error measure: total variation distance to the convolution surface,
@@ -31,8 +31,8 @@
 ###   the full count.
 ###
 ###   Input : conv_day1_*.tif of the run folder (05)
-###           spillover/results/layers/{region}/ramsar_wet*_cells.csv (02)
-###           spillover/data/raw/kernels/Studies/{Genus_species}/9_distance_fits/*.csv
+###           spillover/results/layers/{region}/ramsar_wet*_cells.csv (03)
+###           spillover/data/kernels/Studies/{Genus_species}/9_distance_fits/*.csv
 ###   Output (run folder, spillover/results/kernels/{region}/{run_hash}/):
 ###           compare_points_convolution_{fit}.csv and .png
 ###

@@ -6,8 +6,8 @@
 ###
 ### NOT A PIPELINE STEP, but unlike the other checks this one ASSERTS. It exits
 ### non-zero when the model fails its own benchmark, so it can be run in a
-### driver. The pipeline is 01 -> 02, 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 ->
-### 10 -> 11 (README.md).
+### driver. The pipeline is 01, 02 -> 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 ->
+### 10 -> 11 -> 12 -> 13 (README.md).
 ###
 ### Summary:
 ###   07 moves the roost with K_roost = (1 - stay) * K_excursion + stay * delta_0:

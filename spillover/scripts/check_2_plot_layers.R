@@ -1,28 +1,28 @@
 ### E4Warning
 ### Spillover
-### CHECK 2 - Plot each map layer of 02 and check 1, for ONE year
+### CHECK 2 - Plot each map layer of 03 and check 1, for ONE year
 ###            (not part of the pipeline: eyes on the layers)
 ### Authors: Anne K Scharf
 ###
 ### NOT A PIPELINE STEP. Nothing downstream reads what it writes; it is run when
 ### you want to look at or describe the layers, not to produce a result. The
-### pipeline is 01 -> 02, 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 -> 10 -> 11
+### pipeline is 01, 02 -> 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 -> 10 -> 11 -> 12 -> 13
 ### (README.md).
 ###
 ### Summary:
 ###   Makes one map (PNG) per layer of the year in spillover/results/layers/{region}/
-###   (built patches of check 1; Ramsar cells and wet parts of 02, see list_layers() in
+###   (built patches of check 1; Ramsar cells and wet parts of 03, see list_layers() in
 ###   00_settings.R): cells coloured by their value (built share, Ramsar cover or wet
-###   share, %), drawn over the country outlines (hsm/data/Europe.gpkg; region
+###   share, %), drawn over the country outlines (spillover/data/europe/Europe.gpkg; region
 ###   countries in black). All cells are drawn (no down-sampling).
 ###
 ###   Region and paths: 00_settings.R
-###   Input : spillover/results/layers/{region}/ layers of check 1 and 02
+###   Input : spillover/results/layers/{region}/ layers of check 1 and 03
 ###   Output: spillover/results/layers/{region}/plots/{layer}.png
 ###
 ### HPC: No — runs locally.
 ###
-### Run from the project folder (e4w), after 02 (and check 1):
+### Run from the project folder (e4w), after 03 (and check 1):
 ###   Rscript spillover/scripts/check_2_plot_layers.R 2020
 ### or set `yr` below and source the script in RStudio.
 
@@ -41,7 +41,7 @@ yr <- if (length(args_cl) >= 1) as.integer(args_cl[1]) else 2020L
 source(file.path("spillover", "scripts", "00_settings.R"))
 
 #-------------------------------------------------------------------------------
-# Layers of check 1 and 02 for this year
+# Layers of check 1 and 03 for this year
 
 layers <- list_layers(yr = yr)
 

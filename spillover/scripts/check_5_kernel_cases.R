@@ -6,8 +6,8 @@
 ###
 ### NOT A PIPELINE STEP. Nothing downstream reads what it writes; it is run to
 ### look at the behaviour of the kernel machinery, not to produce a result. The
-### pipeline is 01 -> 02, 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 -> 10 -> 11
-### (README.md).
+### pipeline is 01, 02 -> 03 -> 04 -> 05, 06 -> 07 -> 08 -> 09 -> 10 -> 11 -> 12
+### -> 13 (README.md).
 ###
 ### Summary:
 ###   Two numbers decide how a species spreads in 07, and they do so in opposite
@@ -53,9 +53,6 @@
 ###   nearest cell of a whole wetland and is pulled in by the habitat weighting).
 ###   They are comparable BETWEEN the four species, which is the point.
 ###
-###   Input : spillover/results/kernels/step_stats/{step_hash}/
-###             kernel_step_stats_{fit_id}.csv    (04: window radius, stay_share)
-###           spillover/data/raw/kernels/Studies/{Genus_species}/9_distance_fits/*.csv (fits)
 ###   STEP 2 - the same four cases, with habitat suitability. The second figure
 ###   repeats the four rows with the roost surface multiplied by a suitability
 ###   field once a day, on the `suit_step` step, exactly as 07 does, and ends
@@ -91,7 +88,7 @@
 ###
 ###   The weight does not change the SHAPE of a day's surface (for one species,
 ###   multiplying by a scalar and renormalising changes nothing); it changes how
-###   much that day counts when species are summed into a community at 08. The
+###   much that day counts when species are summed into a community at 09. The
 ###   figure therefore draws WEIGHT x probability on one scale per row, so that an
 ###   incubating day comes out blank - the bird is there, it just cannot pass the
 ###   virus on. The 90 % circle is still drawn on those days to show where it is.
@@ -101,6 +98,9 @@
 ###   they set both the run length and the weights. Nothing that depends on them
 ###   is reportable until they are replaced.
 ###
+###   Input : spillover/results/kernels/step_stats/{step_hash}/
+###             kernel_step_stats_{fit_id}.csv    (04: window radius, stay_share)
+###           spillover/data/kernels/Studies/{Genus_species}/9_distance_fits/*.csv (fits)
 ###   Output: spillover/results/kernels/step_stats/{step_hash}/
 ###             check_kernel_cases_{fit_id}.csv          (all three steps, column `step`)
 ###             check_kernel_cases_{fit_id}.png          (step 1: kernel alone)
@@ -167,12 +167,11 @@ st <- step_stats(fit_id = fit_id)     # 04: window radius input and stay_share
 cat(sprintf("04 table: %d species (%s)\n", nrow(st), step_dir))
 
 # ---- assertions on the kernel machinery ------------------------------------------
-# Added 2026-12-20 after an external review pointed out that this script, for all
-# its 600 lines of kernel exercise, contained no assertion at all: it drew whatever
-# kernel_matrix() and conv_fft() produced and said nothing. If conv_fft shifted the
-# surface by a cell, or kernel_matrix returned a kernel twice too wide, it would
-# have produced four tidy figures and a CSV. A check that cannot fail buys false
-# confidence, which is worse than no check.
+# Without these, the script would draw whatever kernel_matrix() and conv_fft()
+# produced and say nothing: if conv_fft shifted the surface by a cell, or
+# kernel_matrix returned a kernel twice too wide, it would still produce four tidy
+# figures and a CSV. A check that cannot fail buys false confidence, which is
+# worse than no check.
 #
 # These compare against INDEPENDENT references - a direct convolution and a Monte
 # Carlo draw of the same fitted kernel - not against the pipeline's own output, so
@@ -330,10 +329,8 @@ radial_q <- function(M, cell_km, q = c(0.5, 0.9, 0.99)) {
 # the four species span two orders of magnitude of range: a single-scale field
 # would be noise to one of them and a constant to another.
 #
-# NOT a habitat model. It has no relation to any species, and nothing about the
-# numbers below is estimated from anything. It stands in for "the landscape is
-# patchy at all scales, and some of it is unusable", so that the EFFECT of
-# weighting can be seen. The real maps enter the pipeline at 05 and 07.
+# NOT a habitat model: nothing in it is estimated from anything and it has no
+# relation to any species. The real maps enter the pipeline at 05 and 07.
 set.seed(hsm_seed)
 .hsm_lam <- hsm_lambda0_km * 2^(seq_len(hsm_octaves) - 1)      # wavelengths, km
 .hsm_amp <- .hsm_lam^hsm_beta                                   # pink amplitudes
@@ -475,17 +472,14 @@ run_one <- function(i, habitat = FALSE, step = 1L, days = n_days_check, wts = NU
 # Each species runs for ITS OWN number of days - incubation plus infectious period,
 # ceiling(infectious_to_day), capped at n_days_max - instead of a flat n_days, and
 # each day carries the weight of 00_settings.R's epi_weights(): the fraction of that
-# day the bird spends infectious. 0 while it is still incubating, a fraction on the
-# two boundary days, 1 in the middle.
+# day the bird spends infectious.
 #
 # The bird FLIES THROUGHOUT. Incubation is handled by the weight, never by holding
 # the bird back, because an incubating bird is travelling and becomes infectious
-# wherever it has got to by then, not back at the wetland. So the SHAPE of a day's
-# surface is untouched by the weighting; what the weight changes is how much that
-# day counts when the species are summed into a community (08). For one species on
-# its own, multiplying by a scalar and renormalising would change nothing, so the
-# figure draws weight x probability on one scale per row: an incubating day is then
-# blank - the bird is there, it just cannot pass the virus on.
+# wherever it has got to by then, not back at the wetland. The weight therefore
+# changes the HEIGHT of a day, not its shape - it is how much that day counts when
+# the species are summed into a community (09) - so the figure draws
+# weight x probability on one scale per row and an incubating day comes out blank.
 epi_tab <- read_epi()
 days_sp <- epi_days(sp = cases$species, epi = epi_tab)
 wts_sp  <- epi_weights(sp = cases$species, days = days_sp, epi = epi_tab)

@@ -5,7 +5,7 @@
 ###
 ### Summary:
 ###   First day of the dispersal model, for one species at a time. 07 repeats this
-###   for day 1..n, 08 combines the species into a community surface.
+###   for day 1..n, 09 combines the species into a community surface.
 ###
 ###   WHICH SURFACE THIS IS. The kernel built here is mixed with the measured
 ###   point mass at the origin (kernel_stay), so it is the ROOST kernel: what this
@@ -14,12 +14,10 @@
 ###   and is wider. Confirmed identical to 07's roost_*_day1.tif (max difference
 ###   9.3e-10, float32 storage noise). The distinction matters because the reach is
 ###   the deliverable and the roost is only the state the chain carries forward.
-###   (Named correctly 2026-12-20, external review - it used to call itself "the
-###   day-1 dispersal surface", which a reader takes for the headline product.)
 ###
 ###   Method (grid convolution; see README.md "Decisions" for why not random
 ###   starting points):
-###     1. start surface S: the wet cells of the site (02), weighted by
+###     1. start surface S: the wet cells of the site (03), weighted by
 ###        `start_weight`, summing to 1
 ###     2. 2-D kernel K: the fitted daily-distance kernel turned into probability
 ###        mass per grid cell, isotropic (direction uniform),
@@ -33,7 +31,7 @@
 ###        so their mass is redistributed over the suitable cells.
 ###
 ###   Kernel parameters: posterior medians from the per-species
-###   spillover/data/raw/kernels/Studies/{Genus_species}/9_distance_fits/9_distance_fits_parameters.csv,
+###   spillover/data/kernels/Studies/{Genus_species}/9_distance_fits/9_distance_fits_parameters.csv,
 ###   the family chosen by LOO from 9_distance_fits_loo_comparison.csv
 ###   (read_fits() in 00_kernel_functions.R), so no Stan object is needed.
 ###
@@ -46,9 +44,10 @@
 ###
 ###   Settings (species, site, kernel choice, suitability maps): 00_settings.R
 ###
-###   Input : spillover/results/layers/{region}/ramsar_wet*_{source}{year}[_cells.csv] (02)
-###           hsm/results/maps/{hsm_set}/{Genus_species}_{MM}.tif (HSM 11, 0-1000)
-###           spillover/data/raw/kernels/Studies/{Genus_species}/9_distance_fits/*.csv
+###   Input : spillover/results/layers/{region}/ramsar_wet*_{source}{year}[_cells.csv] (03)
+###           spillover/data/hsm_maps/{hsm_set}/{Genus_species}_{MM}.tif
+###             (0-1000; written by script 11 of the HSM pipeline, copied in here)
+###           spillover/data/kernels/Studies/{Genus_species}/9_distance_fits/*.csv
 ###   Output (run folder, spillover/results/kernels/{region}/{run_hash}/, see 00_settings.R):
 ###           conv_day1_{species}_{fit}_hsm{set}_{MM}.tif
 ###             3 layers: p_kernel (kernel only), p_weighted (x suitability), suitability
@@ -61,7 +60,7 @@
 ### HPC: No for one site and a few species. For many sites x hundreds of species ask
 ###   first; one species-day is seconds, but it multiplies.
 ###
-### Run from the project folder (e4w), after 02 and 04:
+### Run from the project folder (e4w), after 03 and 04:
 ###   Rscript spillover/scripts/05_kernel_day1_surface.R 2020
 
 suppressPackageStartupMessages({
@@ -89,7 +88,7 @@ dir.create(kern_dir, recursive = TRUE, showWarnings = FALSE)
 
 # ---- kernel parameters ------------------------------------------------------
 st <- step_stats(fit_id = fit_id)                       # 04: tail cut-off and roost fidelity
-# per-species fits of spillover/data/raw/kernels, reduced to one row per species (fit_key and
+# per-species fits of spillover/data/kernels, reduced to one row per species (fit_key and
 # kernel_pick from 00_settings.R); a species without the fit is dropped with a warning
 kern_tab <- read_fits(sp_list = species)
 write_run_settings(dir = kern_dir, settings = run_settings, hash = run_hash,
@@ -149,7 +148,8 @@ res_list <- lapply(seq_len(nrow(kern_tab)), function(i) {
   # Mass the tail cut-off throws away. It is NOT lost: the kernel is
   # renormalised by the convolution's own arithmetic, so a dropped long jump
   # reappears as probability near home. That makes it a number to report with
-  # every run, not an internal detail (tail_rule, decisions_due_full_kernel_set.md).
+  # every run, not an internal detail (tail_rule,
+  # spillover/docs/archive/decisions_due_full_kernel_set.md).
   mass_beyond <- (1 - stay) *
     (1 - F_trunc(r = radius_km, kernel = k, p = p, L = L_km))
   chk <- data.table(K_sum = sum(K),
@@ -186,13 +186,12 @@ res_list <- lapply(seq_len(nrow(kern_tab)), function(i) {
                                               sp_tag, fit_id, hsm_set, hsm_month)),
               overwrite = TRUE)
 
-  # Two sets of quantiles, because they answer different questions and the figure
-  # was quoting the wrong one. q*_excursion is the fitted EXCURSION kernel: how far
-  # a bird goes from its roost on a day it goes out. q*_effective is the kernel
-  # actually convolved here, which mixes in the measured chance of not moving the
-  # roost at all - for the mallard, stay = 0.79, so its effective median is 0 km
-  # while the excursion median is 0.95 km. The map shows the effective kernel; the
-  # caption used to print the excursion number next to it.
+  # Two sets of quantiles, because they answer different questions. q*_excursion is
+  # the fitted EXCURSION kernel: how far a bird goes from its roost on a day it goes
+  # out. q*_effective is the kernel actually convolved here, which mixes in the
+  # measured chance of not moving the roost at all - for the mallard, stay = 0.79,
+  # so its effective median is 0 km while the excursion median is 0.95 km. The map
+  # shows the effective kernel, so its caption must quote the effective numbers.
   q <- q_trunc(u = c(0.5, 0.9, 0.99), kernel = k, p = p, L = L_km)
   q_eff <- vapply(c(0.5, 0.9, 0.99), function(u)
     if (u <= stay) 0 else q_trunc(u = (u - stay) / (1 - stay), kernel = k, p = p, L = L_km),

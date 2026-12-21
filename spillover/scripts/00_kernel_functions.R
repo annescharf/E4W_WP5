@@ -1,10 +1,10 @@
 ### E4Warning
 ### Spillover
-### 00 - Dispersal-kernel functions shared by 05-11
+### 00 - Dispersal-kernel functions shared by 05-13
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   The fitted daily-distance kernels of spillover/data/raw/kernels are 1-D distributions of the
+###   The fitted daily-distance kernels of spillover/data/kernels are 1-D distributions of the
 ###   distance a bird moves in a day, truncated below at L km (steps under 50 m were
 ###   not fitted). This file turns them into what the dispersal model needs.
 ###
@@ -31,7 +31,7 @@
 ###   therefore gives a REACHABILITY ENVELOPE, not a location. The `stay` argument
 ###   compensates for part of this: with probability `stay` the bird keeps its roost,
 ###   so K becomes (1 - stay) * K + stay * delta(0). 04 measures `stay` per species
-###   from the tracking data. See docs_spillover/kernel_answers_audit.md.
+###   from the tracking data. See spillover/docs/kernels/audit.md.
 ###
 ###   kernel_matrix: direction is uniform, so the 2-D position density at distance r
 ###   is g(r) = f(r) / (2 pi r). The mass of a cell is the integral of g over it,
@@ -50,7 +50,7 @@
 ###
 ### HPC: No — function definitions, not run directly.
 ###
-### Sourced after 00_settings.R by 05-11 and check_4, check_5, check_6.
+### Sourced after 00_settings.R by 05-13 and check_4, check_5, check_6.
 
 kernel_d <- function(x, kernel, p) {
   switch(kernel,
@@ -99,7 +99,7 @@ parse_pars <- function(s) {
 # overstates how much mass stays in the start cell: for the mallard kernel the
 # centre cell holds 0.266 with a point start against 0.213 with a uniform start,
 # i.e. day-1 self-retention is about 25 % too high. See
-# docs_spillover/open_questions.md (3.x).
+# spillover/docs/open_questions.md (3.x).
 #
 # ii is a row offset and is used as +y (north) below, while terra's row index
 # increases southwards. This is harmless because K is exactly symmetric in rows
@@ -150,7 +150,7 @@ kernel_matrix <- function(kernel, p, L, radius_km, dx_km, dy_km, stay = 0) {
 }
 
 # ---- the delivered kernel fits ---------------------------------------------------
-# spillover/data/raw/kernels/Studies/{Genus_species}/9_distance_fits/ holds two CSVs per species:
+# spillover/data/kernels/Studies/{Genus_species}/9_distance_fits/ holds two CSVs per species:
 #   9_distance_fits_parameters.csv      one row per kernel family and parameter
 #                                       (mean, median, sd, q5, q95, rhat, ess, n_divergent)
 #   9_distance_fits_loo_comparison.csv  one row per kernel family (elpd_loo, looic,
@@ -224,7 +224,7 @@ read_fits <- function(sp_list, fit = fit_key, dir = kernel_dir, pick = kernel_pi
 # from 00_settings.R, which every caller sources first. Column lookups use $ and
 # not data.table's [ ]: inside [ ] the name `species` resolves to the COLUMN, so
 # `st[species == sp]` with a local variable called species silently matches
-# everything (this has bitten 07 and 08 before).
+# everything (this has bitten 07 and 09 before).
 step_stats <- function(fit_id) {
   f <- file.path(step_dir, sprintf("kernel_step_stats_%s.csv", fit_id))
   if (!file.exists(f))
@@ -289,7 +289,7 @@ conv_fft <- function(A, K) {
   out
 }
 
-# ---- shared helpers used by 05-11 ---------------------------------------------------
+# ---- shared helpers used by 05-13 ---------------------------------------------------
 # Start cells of ONE outbreak site. `site_pattern` is a regular expression on the
 # site name, which at European scale silently merges sites whose names share a
 # substring; `site_id` (a Ramsar id, 00_settings.R) is exact and should be used
@@ -308,7 +308,7 @@ select_site <- function(cells, id = NULL, pattern = NULL) {
 }
 
 # How the species are weighted in the community sum, in one sentence, for figure
-# captions. There is one of these because there was not: 08, 09 and 10 all printed
+# captions. There is one of these because there was not: 09, 10 and 11 all printed
 # "each species counts equally" on figures of a run that weighted them by the
 # simulated infectiousness windows (use_epi has been TRUE by default since
 # 2026-12-20), while 11 printed the truth. Three figures of one run disagreeing
@@ -317,16 +317,31 @@ select_site <- function(cells, id = NULL, pattern = NULL) {
 # `wrap` is the line width in characters: a subtitle long enough to say this
 # properly is long enough to run off the right edge of a panel, so the caller
 # says how wide its panel is rather than silently losing the end of the sentence.
-weight_sentence <- function(epi = use_epi, wrap = NULL) {
+weight_sentence <- function(epi = use_epi, wrap = NULL, w = community_weights) {
   s <- if (epi)
     paste0("Species are weighted by their incubation / infectious windows from the ",
-           "SIMULATED epidemiology table (01) - placeholder values, not data. ",
-           "Abundance, prevalence and vector competence are NOT in the weights yet.")
+           "SIMULATED epidemiology table (01) - placeholder values, not data. ")
   else
-    paste0("Every species counts equally (no infectiousness weighting). ",
-           "Abundance, prevalence and vector competence are NOT in the weights yet.")
+    paste0("Every species counts equally (no infectiousness weighting). ")
+  s <- paste0(s, switch(w,
+    step1 = paste0("Abundance, prevalence and vector competence are NOT in the weights: ",
+                   "this is the potential reach of the community, not how many infectious birds there are."),
+    ap    = paste0("On top of that each species is weighted by its weekly eBird abundance index at the ",
+                   "outbreak wetland and by its WNV prevalence (08). Host competence is NOT included."),
+    apc   = paste0("On top of that each species is weighted by its weekly eBird abundance index at the ",
+                   "outbreak wetland, its WNV prevalence and its host competence (08). Competence is ",
+                   "AUC_above_PFU6, which is 0 for most species - see open question 4.4."),
+    w))
   if (is.null(wrap)) s else paste(strwrap(x = s, width = wrap), collapse = "\n")
 }
+
+# The weighting in three words, for titles and file-name tags.
+weight_label <- function(w = community_weights)
+  switch(w,
+         step1 = "step 1: every species equal",
+         ap    = "step 2: abundance x prevalence",
+         apc   = "step 2: abundance x prevalence x competence",
+         w)
 
 # A colour per species (or per legend entry) for ANY number of them: a fixed
 # palette is recycled by name only up to its length, beyond that hcl.colors.
@@ -338,7 +353,7 @@ species_palette <- function(x) {
 }
 
 # ---- the probability colour scale, in one place --------------------------------
-# Every map of a probability surface in this pipeline (05, 06, 07, 08, 09, 11 and
+# Every map of a probability surface in this pipeline (05, 06, 07, 09, 10, 12 and
 # check_5) used to be drawn on a raw log10 scale: a legend reading -4, -6, -8,
 # -10, -12 that the reader has to translate, with the colour range running down
 # to the floor of the data (a 1-2 % quantile of the cell values). Two problems,
@@ -353,7 +368,7 @@ species_palette <- function(x) {
 #      and everything rarer is squished onto the palest colour. Fixed, not
 #      data-driven, is the point: two days, two species or two sites are only
 #      comparable by colour if the colour means the same thing in both.
-# Chosen 2026-12-21 (option D of docs_spillover/legend_options_demo.R).
+# Chosen 2026-12-21 (option D of spillover/docs/legend_options_demo.R).
 # This is a DISPLAY setting: it is in this file and not in 00_settings.R because
 # it changes no result and must not move run_hash.
 prob_floor_log10 <- -7     # colours stop at 1 in 10 million per cell

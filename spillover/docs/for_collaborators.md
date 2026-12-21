@@ -6,6 +6,7 @@ date: "2026-12-21"
 output:
   html_document:
     df_print: paged
+  pdf_document: default
 ---
 
 # The question
@@ -296,63 +297,53 @@ an error if this agreement degrades, so the check cannot be passed silently.
 
 # Open questions
 
-These are genuinely open and we would value your view.
+These are genuinely open and we would value your view. The four below are the
+ones where your judgement would change what we build. The number after each is
+its row in `open_questions.md`, the full register of what is undecided and what
+the code does meanwhile — quote it in a reply and we can record your answer
+against the right question.
 
-**Should return-to-roost be modelled at all?** The tracked birds keep the same
-roost on a large share of days, and the model currently carries that fidelity
-explicitly: the roost mostly stays put, and the day's excursion radiates from it.
-The alternative is to ignore roost fidelity and let the bird's position move
-freely each day. The two give very different answers over five days — with
-fidelity the spread is much slower and stays anchored near the wetland, without it
-the surface diffuses outward steadily. The case for keeping it is that it is what
-the tracking data shows. The case against is that an infected bird's behaviour
-during viraemia may not resemble a healthy bird's, that roost fidelity measured
-over a whole year may not hold in the weeks after an outbreak, and that for a
-precautionary risk product the faster, wider answer may be the more useful one.
-We can run it either way; which is the more defensible assumption for a
-public-health deliverable?
+**Should return-to-roost be modelled at all? (3.10)** The tracked birds keep the same
+roost on a large share of days, and the model carries that fidelity explicitly:
+the roost mostly stays put, and the day's excursion radiates from it. The
+alternative is to let the bird's position move freely each day. Over five days
+the two differ a great deal — with fidelity the spread stays anchored near the
+wetland, without it the surface diffuses outward steadily. For: it is what the
+tracking shows. Against: an infected bird may not behave like a healthy one,
+fidelity measured over a year may not hold in the weeks after an outbreak, and a
+precautionary product may want the wider answer. We can run it either way; which
+is the more defensible assumption for a public-health deliverable?
 
-**Is habitat suitability the right daily weight?** A suitability map says where a
+**Is habitat suitability the right daily weight? (3.3)** A suitability map says where a
 species *occurs*, not where it *lands* after a day's flight. Two parts of this we
-have now settled, and would still welcome a challenge on: it applies to **the
-choice of night roost** rather than to the day's excursion, and it acts **within
-the bird's reach** rather than across the whole map (see "The principle" above for
-why the second matters). What remains open is the first question — whether an
+have settled and would still welcome a challenge on: it applies to the choice of
+night roost rather than to the day's excursion, and it acts within the bird's
+reach rather than across the whole map. What remains open is whether an
 occurrence map is the right thing to steer a daily landing at all.
 
-**What happens to birds that fly out over the sea or off the map?** They are
-currently treated as if they had not gone there, and their probability is spread
-over the remaining land. The alternative is to treat them as lost to the system.
+**Which birds should be in the community? (4.11)** Only species with all of a movement
+kernel, a habitat map, an abundance and epidemiological data — or everything with
+a kernel and a map, with the missing pieces set aside? The data sets cover
+different species, so the two answers give communities of different size and
+composition.
 
-**How far into the tail of the movement distribution should we go?** The fitted
-distributions for wide-ranging species have tails that imply flights no bird makes
-in a day, so they have to be cut somewhere. Where the cut goes barely matters for
-compact species and matters a great deal for the wide-ranging ones — which are
-exactly the species that carry the virus furthest.
-
-**Is the abundance index comparable between species, or only within a species?**
-If only within, the weighted community sum needs a conversion before it means
-anything.
-
-**Does day 1 count from infection or from detection?** A bird infected some days
+**Does day 1 count from infection or from detection? (4.7)** A bird infected some days
 before the outbreak was noticed has fewer infectious days left than the model
 assumes.
+
+Three more are open and more technical: what happens to birds that fly out over
+the sea (3.4), how far into the tail of the movement distribution to go (2.2),
+and whether the abundance index is comparable between species (4.2).
 
 ---
 
 # Known limitations
 
-- **Only species with tracking data are modelled.** There are no surrogate kernels
-  borrowed from related species, body mass or guild averages; a species without
-  tracking data simply does not appear in the community.
-- **Local movement only.** Migration is deliberately excluded — migratory steps
-  are filtered out of the fits — so this is about the weeks after an outbreak, not
-  about seasonal transport along flyways.
-- **One movement distribution per species for the whole year.** Distances differ
-  by season, and outbreaks are a late-summer phenomenon; only the habitat
-  suitability varies by month.
-- **Directions are uniform.** Real birds hold a heading; the fits give distance
-  only, so the kernel is circular.
-- **The tracked populations are not always the local ones.** For some species most
-  of the tracking comes from a different part of Europe than the outbreak site,
-  and we assume the movement scales transfer.
+The full list, kept in one place so that it cannot drift between documents, is in
+`limitations.md`. In short: this is a **bird surface, not a risk map** (no
+mosquitoes, no human exposure layer); it shows **how far the virus could have
+been carried, not where the birds are**; only species with real tracking data are
+in it; migration is deliberately excluded; there is one movement distribution per
+species for the whole year and directions are uniform; the tracked populations
+are often not the local ones; and the epidemiological parameters are still
+placeholders.

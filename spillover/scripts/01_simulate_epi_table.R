@@ -4,11 +4,11 @@
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   The community weights of 08 step 2 need, per species, when a bird becomes
+###   The community weights of 08 (step 2) need, per species, when a bird becomes
 ###   infectious after it is bitten and for how long it stays infectious:
 ###     w_s,n = abundance x prevalence x competence x "infectious on day n"
 ###   Those numbers are not in the project yet, so this script writes a PLACEHOLDER
-###   table for every species that has a fitted dispersal kernel in `spillover/data/raw/kernels`,
+###   table for every species that has a fitted dispersal kernel in `spillover/data/kernels`,
 ###   i.e. for every species the dispersal model can actually propagate.
 ###
 ###   **Nothing here is from the literature.** Incubation time, transmission time
@@ -42,14 +42,13 @@
 ###   has to state which of the two durations ends where, because
 ###   infectious_from_day adds them.
 ###
-###   Input : spillover/data/raw/kernels/Studies/{Genus_species}/   (folder names = the species)
-###           hsm/results/maps/{hsm_set}/             (for the two has_hsm* columns)
+###   Input : spillover/data/kernels/Studies/{Genus_species}/   (folder names = the species)
+###           spillover/data/hsm_maps/{hsm_set}/      (for the two has_hsm* columns)
 ###   Output: spillover/results/simulated/epidemiology/wnv_epi_parameters_kernel_species.csv
 ###
-###   The older table of the deleted 100-species simulated test set
-###   (wnv_epi_parameters_simulated.csv) is left alone and is read by nothing: only
-###   30 of those 100 species have a real kernel, and species in both get DIFFERENT
-###   values, because that table drew them in sequence from one seed.
+###   The older 100-species table in the same folder (wnv_epi_parameters_simulated.csv)
+###   is read by nothing: it drew its values in sequence from one seed, so a species
+###   in both tables has DIFFERENT values there. Do not mix the two.
 ###
 ### HPC: No. Seconds.
 ###
@@ -95,7 +94,7 @@ setorder(epi, species)
 # are not the same rule: kernel_species() in 00_settings.R selects on hsm_month
 # alone (99 of 191 species in July 2025), while all 12 months is a stricter
 # 82. Filtering this table on the 12-month flag would drop 17 species that
-# 05-08 do run.
+# 05-09 do run.
 hsm_files <- list.files(path = file.path(hsm_dir, hsm_set), pattern = "_[0-9]{2}\\.tif$")
 hsm_all12 <- data.table(tag = sub(pattern = "_[0-9]{2}\\.tif$", replacement = "",
                                   x = hsm_files))[, .N, by = tag][N == 12L, tag]

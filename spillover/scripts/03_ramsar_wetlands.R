@@ -1,6 +1,6 @@
 ### E4Warning
 ### Spillover
-### 02 - Ramsar sites and their wet parts on the ~1 km grid (the starting cells)
+### 03 - Ramsar sites and their wet parts on the ~1 km grid (the starting cells)
 ### Authors: Anne K Scharf
 ###
 ### Summary:
@@ -33,21 +33,20 @@
 ###                                    wetness classes)
 ###      Optionally (wet_land_only) only cells touching land, so open sea inside a
 ###      site is not a starting cell.
-###      RESOLVED 2026-12-19 (check_4): "esri" was a stand-in while the CLMS portal was
-###      down, and its weakness was confirmed - Esri "flooded vegetation" misses the
+###      Why "proba" is the default (check_4): Esri "flooded vegetation" misses the
 ###      seasonal marshes, so its wet parts at Donana are the coastal/estuary ribbon
 ###      (a third of those cells partly sea) and not the marismas. "proba" sees the
-###      marshes (174 seasonal-only cells inside the Ramsar sites) and is now the
-###      default; "esri" stays for the comparison. The CLMS HRL route (reserve/) is no
-###      longer on the critical path: both scripts now live in
-###      spillover/scripts/reserve/.
+###      marshes (174 seasonal-only cells inside the Ramsar sites); "esri" stays for
+###      the comparison.
 ###
 ###   Settings (region, ramsar_*, wet_*): 00_settings.R
-###   Input : spillover/data/raw/ramsar/features_published/features_publishedPolygon.shp
+###   Input : spillover/data/ramsar/features_published/features_publishedPolygon.shp
 ###           (Ramsar Sites Information Service, features_published.zip)
-###           hsm/results/maps/{hsm_set}/*_{MM}.tif (grid only, hsm_grid())
-###           wet_source "proba"     : spillover/data/raw/ERProbaLLC2019Water/*.tif
+###           spillover/data/hsm_maps/{hsm_set}/*_{MM}.tif (grid only, hsm_grid())
+###           wet_source "proba"     : spillover/data/ERProbaLLC2019Water/*.tif
+###                                    (downloaded by 02, which therefore runs first)
 ###           wet_source "esri"      : hsm/data/env/landcover_annual_classes/{wetland,water}_{year}.tif
+###                                    (outside the spillover data set; the default source is proba)
 ###           wet_source "copernicus": spillover/results/wetness_shares/{region}/waw_wet_water_2018.tif
 ###                                    (parked - the scripts are in spillover/scripts/reserve/)
 ###   Output: spillover/results/layers/{region}/
@@ -70,7 +69,7 @@
 ###   rasterising ~1000 European site polygons on the full grid); not yet tried.
 ###
 ### Run from the project folder (e4w); it is the first step after 01:
-###   Rscript spillover/scripts/02_ramsar_wetlands.R 2020
+###   Rscript spillover/scripts/03_ramsar_wetlands.R 2020
 ### or set `yr` below and source the script in RStudio.
 
 library(terra)
@@ -96,15 +95,13 @@ if (!wet_source %in% c("esri", "copernicus", "proba"))
 
 # The grid comes from the habitat suitability maps (hsm_grid(), 00_settings.R):
 # they are what weights the dispersal, so the starting cells must line up with
-# them. It is the same 1/120 deg grid as the Esri land-cover layers, so layers
-# built against the old template (the built layer of what is now
-# check_1_built_patches.R) stay valid - checked with compareGeom.
+# them. It is the same 1/120 deg grid as the Esri land-cover layers.
 template  <- hsm_grid()
 cell_area <- cellSize(x = template, unit = "km")
 
 src_tag <- wet_tag(yr)      # esri2020 | esrimean.. | esri5of7.. | copernicus2018 | proba2019
 
-message("=== 02_ramsar_wetlands.R  year=", yr, "  region=", region_name,
+message("=== 03_ramsar_wetlands.R  year=", yr, "  region=", region_name,
         "  Ramsar cover >= ", ramsar_min_cover_pct, " %  wet (", src_tag, ") >= ",
         wet_min_share_pct, " %  grid from the ", hsm_set, " suitability maps ===")
 
@@ -191,7 +188,7 @@ if (wet_source == "esri") {
   f  <- file.path(proba_raw_dir, pf)
   miss <- f[!file.exists(f)]
   if (length(miss) > 0) stop("PROBA layer(s) not found:\n  ", paste(miss, collapse = "\n  "),
-                             "\n  (unzip the Zenodo archive into ", proba_raw_dir, ")")
+                             "\n  (run 02_download_layers.R, which fetches them into ", proba_raw_dir, ")")
   pr <- rast(lapply(f, function(x) {
     r <- crop(x = rast(x = x), y = template, snap = "near")
     ifel(test = r == 128, yes = NA, no = r) / 100          # 128 = no data / sea

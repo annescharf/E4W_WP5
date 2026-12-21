@@ -1,10 +1,10 @@
 ### E4Warning
 ### Spillover
-### 11 - Presentation figures of a finished run
+### 12 - Presentation figures of a finished run
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   05-09 each draw a working figure beside their own output: every day, every
+###   05-10 each draw a working figure beside their own output: every day, every
 ###   panel, every diagnostic. Those are for checking a run. This script draws the
 ###   RESULT of a finished run, for a report, a slide or a collaborator, as four
 ###   standalone figures, each answering one question in the title:
@@ -24,19 +24,20 @@
 ###                                             hold the most probability, and how
 ###                                             many people live there
 ###
-###   Nothing is computed here that 07-09 did not already compute: this script
+###   Nothing is computed here that 07-10 did not already compute: this script
 ###   reads the result tables and the community rasters of ONE run folder and
 ###   draws them. The only derived quantity is the containment outline of fig 1
 ###   (the smallest set of cells holding 50 % / 90 % of the day's probability),
-###   which is the map form of the dist_q50 / dist_q90 columns of 08.
+###   which is the map form of the dist_q50 / dist_q90 columns of 09.
 ###
 ###   Every figure carries the same footer: what the surface is (a reachability
 ###   envelope, not a bird location), that the species weights are the SIMULATED
-###   epidemiology of 01, and that abundance, prevalence and competence are still
-###   missing. A figure that leaves the project must say so on its face.
+###   epidemiology of 01, and which community weighting the run used - step1
+###   (every species equal), ap or apc (abundance x prevalence [x competence],
+###   08). A figure that leaves the project must say so on its face.
 ###
-###   Five things that were got wrong once and must stay right (external review,
-###   2026-12-20) - each is a way a correct number can still mislead a reader:
+###   Five things that were got wrong once and must stay right - each is a way a
+###   correct number can still mislead a reader:
 ###     1. A DAY WITH NO INFECTIOUS SPECIES IS NOT A DAY WITH NO VIRUS. Until the
 ###        first species leaves incubation the weighted community surface is all
 ###        zero. Those days are named in the caption, not drawn as a 0 % point,
@@ -46,8 +47,8 @@
 ###        species' infectious window ends. fig 2 says so next to the line, and
 ###        puts the infectious count directly below it on a shared x axis.
 ###     3. ONE DEFINITION OF "REACHED" PER RUN. The levels in `urban_levels` are
-###        read on p_urban, as 09 reads them, and the label says so. Reading them
-###        on p_built_any made this script claim a crossing 09 says never happens.
+###        read on p_urban, as 10 reads them, and the label says so. Reading them
+###        on p_built_any made this script claim a crossing 10 says never happens.
 ###     4. THE QUANTILES ARE DISTANCES TO THE NEAREST WET CELL, not to a point:
 ###        the wetland is tens of km across, so "90 % within 3 km" is a collar.
 ###        Every caption that quotes one says what it is measured from.
@@ -58,22 +59,22 @@
 ###
 ###   Input (run folder spillover/results/kernels/{region}/{run_hash}/, 00_settings.R):
 ###           days/conv_days_stats_{fit}_hsm{set}_{MM}.csv                     (07)
-###           community/community_step1_{fit}_hsm{set}_{MM}_day{n}.tif         (08)
-###           community/community_step1_stats_{fit}_hsm{set}_{MM}.csv          (08)
-###           community/community_step1_contribution_{fit}_hsm{set}_{MM}.csv   (08)
-###           urban/urban_arrival_{fit}_{src}.csv, urban_patches_...csv        (09, optional)
-###           spillover/results/urban/{region}/urban_mask_{src}.tif               (09, optional)
-###           spillover/results/layers/{region}/ramsar_wet*_{source}{year}_cells.csv (02)
-###   Output: {run folder}/figures/fig{1-4}_*_{fit}_hsm{set}_{MM}.png
+###           community/community_{weights}_{fit}_hsm{set}_{MM}_day{n}.tif         (09)
+###           community/community_{weights}_stats_{fit}_hsm{set}_{MM}.csv          (09)
+###           community/community_{weights}_contribution_{fit}_hsm{set}_{MM}.csv   (09)
+###           urban/urban_arrival_{fit}_{src}_{weights}.csv, urban_patches_...csv (10, optional)
+###           spillover/results/urban/{region}/urban_mask_{src}.tif               (10, optional)
+###           spillover/results/layers/{region}/ramsar_wet*_{source}{year}_cells.csv (03)
+###   Output: {run folder}/figures/fig{1-4}_*_{fit}_hsm{set}_{MM}_{weights}.png
 ###
 ###   Figures whose input is missing are skipped with a message, so the script
-###   runs on a part-finished run (fig 4 needs 09, the rest need 07 and 08).
+###   runs on a part-finished run (fig 4 needs 10, the rest need 07 and 09).
 ###
 ### HPC: No - it reads a handful of tables and the community rasters of one run.
 ###
-### Run from the project folder (e4w), after 08 (and 09 for fig 4):
-###   Rscript spillover/scripts/11_result_figures.R 2020
-###   Rscript spillover/scripts/11_result_figures.R 2020 --days=1,4,8 --site=Donana
+### Run from the project folder (e4w), after 09 (and 10 for fig 4):
+###   Rscript spillover/scripts/12_result_figures.R 2020
+###   Rscript spillover/scripts/12_result_figures.R 2020 --days=1,4,8 --site=Donana
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -120,15 +121,16 @@ dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
 
 sp_file_stats <- file.path(days_dir, sprintf("conv_days_stats_%s_hsm%s_%02d.csv",
                                              fit_id, hsm_set, hsm_month))
-com_file_stats <- file.path(com_dir, sprintf("community_step1_stats_%s_hsm%s_%02d.csv",
-                                             fit_id, hsm_set, hsm_month))
-con_file_stats <- file.path(com_dir, sprintf("community_step1_contribution_%s_hsm%s_%02d.csv",
-                                             fit_id, hsm_set, hsm_month))
+wtag <- weight_tag()                             # which weighting this run was built with
+com_file_stats <- file.path(com_dir, sprintf("community_%s_stats_%s_hsm%s_%02d.csv",
+                                             wtag, fit_id, hsm_set, hsm_month))
+con_file_stats <- file.path(com_dir, sprintf("community_%s_contribution_%s_hsm%s_%02d.csv",
+                                             wtag, fit_id, hsm_set, hsm_month))
 for (f in c(sp_file_stats, com_file_stats))
-  if (!file.exists(f)) stop("missing ", f, " - run 07 and 08 first")
+  if (!file.exists(f)) stop("missing ", f, " - run 07 and 09 first")
 
 st  <- fread(sp_file_stats)                      # one row per species and day (07)
-com <- fread(com_file_stats)                     # one row per day (08)
+com <- fread(com_file_stats)                     # one row per day (09)
 # the species that actually ran, not the 99 that 00_settings.R lists
 run_species <- sort(unique(st$species))
 n_sp        <- length(run_species)
@@ -137,17 +139,17 @@ site_name   <- if ("start_site" %in% names(st)) st$start_site[1] else "the outbr
 cat(sprintf("run %s: %d species, %d days, site %s\n",
             run_hash, n_sp, n_days_run, site_name))
 
-com_file <- function(dd) file.path(com_dir, sprintf("community_step1_%s_hsm%s_%02d_day%d.tif",
-                                                    fit_id, hsm_set, hsm_month, dd))
-# the same tag 09 writes the urban files and the urban mask with (09:85), so the
-# two scripts always look for the same files
-src_tag <- urban_src_tag()                       # same name 09 writes with
+com_file <- function(dd) file.path(com_dir, sprintf("community_%s_%s_hsm%s_%02d_day%d.tif",
+                                                    wtag, fit_id, hsm_set, hsm_month, dd))
+# the same tag 10 writes the urban files and the urban mask with, so the two
+# scripts always look for the same files
+src_tag <- urban_src_tag()
 
 # the footer every figure carries
 foot <- paste0(
   "What this is: a REACHABILITY envelope - how far the birds could have carried the virus, not where a bird is. ",
   "The fitted kernels are excursion distances from the night roost.\n",
-  # one sentence, from 00_kernel_functions.R, so that 08, 09, 10 and 11 cannot
+  # one sentence, from 00_kernel_functions.R, so that 09, 10, 11 and 12 cannot
   # drift apart about how the species were weighted - which they had: three of
   # them printed "each species counts equally" on an epi-weighted run
   weight_sentence(), "\n",
@@ -173,7 +175,7 @@ anno <- function(title, subtitle) {
 # 2. fig 1 - where could the virus be?
 
 # The days the community surface is not empty. With use_epi, day 1..k is zero
-# everywhere because every species is still incubating (weight 0), and 08 writes
+# everywhere because every species is still incubating (weight 0), and 09 writes
 # an all-zero raster with NA statistics for those days.
 live_days <- com[!is.na(dist_q90_km) & n_cells > 0]$day
 map_days <- if (nzchar(map_days_arg)) {
@@ -209,7 +211,7 @@ p1 <- if (!length(map_days)) {
                                             wet_min_share_pct, wet_tag(yr))))
   cells <- select_site(cells = cells, id = site_id, pattern = site_pattern)
   start_pts <- vect(as.matrix(cells[, .(lon, lat)]), crs = "EPSG:4326")
-  # how big the start-cell set itself is: the quantiles of 07/08 are distances to
+  # how big the start-cell set itself is: the quantiles of 07/09 are distances to
   # the NEAREST start cell, so "90 % within 3 km" means a 3 km collar around a
   # wetland of this size, not 3 km from a point
   site_span_km <- max(
@@ -217,7 +219,7 @@ p1 <- if (!length(map_days)) {
       cos(mean(cells$lat) * pi / 180),
     (max(cells$lat) - min(cells$lat)) * (pi / 180) * R_earth_km)
 
-  # the towns, if 09 has built the mask; urban and suburban together, as 09 draws them
+  # the towns, if 10 has built the mask; urban and suburban together, as 10 draws them
   mask_file <- urban_mask_file()
   urb_poly <- if (file.exists(mask_file))
     as.polygons(classify(rast(mask_file), cbind(c(1, 2, 3), c(1, 1, NA)), others = NA),
@@ -225,7 +227,7 @@ p1 <- if (!length(map_days)) {
 
   # The smallest set of cells holding `q` of the day's probability (a highest-
   # density region). This is the map form of the dist_q50 / dist_q90 columns of
-  # 08: those measure the same mass along a distance from the wetland, this one
+  # 09: those measure the same mass along a distance from the wetland, this one
   # keeps the shape. Cells are ranked by probability, not by distance, so the
   # outline follows the habitat and is not a circle.
   # `total` is the mass the share q is taken OF. When the raster passed in has
@@ -350,7 +352,7 @@ p1 <- if (!length(map_days)) {
 #
 # ONE set of named species and ONE palette for every figure of the set: a species
 # must not be blue in fig 2 and orange in fig 3. The set is chosen by how much of
-# the community surface the species carries (the contribution table of 08), which
+# the community surface the species carries (the contribution table of 09), which
 # is the quantity the figures are about; without that table it falls back to the
 # reach. Every other species is drawn grey or pooled into "other species".
 
@@ -360,7 +362,7 @@ con <- if (file.exists(con_file_stats)) {
   x <- x[p > 0]
   if (nrow(x)) x else NULL
 } else {
-  message("no contribution table from 08: ", con_file_stats)
+  message("no contribution table from 09: ", con_file_stats)
   NULL
 }
 
@@ -452,12 +454,12 @@ p_inf <- if (!use_epi) NULL else
 # How well the modelled roost chain matched the tracking data, from the same
 # table (07 writes ratio_q90 = modelled / observed roost displacement). A figure
 # that states "90 % within N km" six times must also state how good that N is;
-# the full picture is panel 2 of 10_run_summary.R.
+# the full picture is panel 2 of 11_run_summary.R.
 val <- st[is.finite(ratio_q90)]
 val_txt <- if (!nrow(val)) "The run carries no comparison with the tracking data (no ratio_q90 in the 07 table)." else
   sprintf(paste0("Check against the tracking data: on %.0f %% of species-days the modelled roost chain is within a factor\n",
                  "of 2 of that species' OBSERVED roost displacement (median ratio %.2f, 1.0 = agreement). ",
-                 "The full comparison is panel 2 of the run summary (10)."),
+                 "The full comparison is panel 2 of the run summary (11)."),
           100 * mean(val$ratio_q90 >= 0.5 & val$ratio_q90 <= 2),
           median(val$ratio_q90))
 
@@ -472,11 +474,11 @@ p2 <- wrap_plots(Filter(Negate(is.null), list(p_far, p_inf)), ncol = 1,
 
 n_rank <- 0L     # species in the ranking panel; sets the height of fig 3
 p3 <- if (is.null(con)) {
-  message("no contribution table from 08 - fig 3 skipped")
+  message("no contribution table from 09 - fig 3 skipped")
   NULL
 } else {
   {
-    # the bands of 08, in order, keeping only the ones this run reached
+    # the bands of 09, in order, keeping only the ones this run reached
     band_lab <- c("0-1 km", "1-10 km", "10-50 km", "50-100 km", "100-500 km", "> 500 km")
     band_lab <- band_lab[band_lab %in% unique(con$band)]
     # past a handful the stack is unreadable, so the small contributors are pooled
@@ -545,24 +547,24 @@ p3 <- if (is.null(con)) {
     wrap_plots(list(p_band, p_rank), ncol = 1,
                heights = c(1, max(0.3, min(1, 0.07 * n_rank)))) +
       anno("Which species carries the virus how far?",
-           sprintf("%d species, each counted by its infectiousness on the day (no abundance yet, so one bird of a rare species counts as much as a flock).", n_sp))
+           sprintf("%d species, each counted by its weight on the day - the footer says how the species were weighted in this run.", n_sp))
   }
 }
 
 #-------------------------------------------------------------------------------
-# 5. fig 4 - when does it reach a town? (needs 09)
+# 5. fig 4 - when does it reach a town? (needs 10)
 
-urb_file <- file.path(arr_dir, sprintf("urban_arrival_%s_%s.csv", fit_id, src_tag))
-pat_file <- file.path(arr_dir, sprintf("urban_patches_%s_%s.csv", fit_id, src_tag))
+urb_file <- file.path(arr_dir, sprintf("urban_arrival_%s_%s_%s.csv", fit_id, src_tag, wtag))
+pat_file <- file.path(arr_dir, sprintf("urban_patches_%s_%s_%s.csv", fit_id, src_tag, wtag))
 
 n_pat <- 0L     # towns in the ranking panel; sets the height of fig 4
 p4 <- if (!file.exists(urb_file)) {
-  message("no urban table (09 has not run) - fig 4 skipped: ", urb_file)
+  message("no urban table (10 has not run) - fig 4 skipped: ", urb_file)
   NULL
 } else {
   arr <- fread(urb_file)
   # On a day when every species is still incubating the community surface is
-  # all-zero, so 09 writes p_urban = p_built_any = 0. That 0 means "there is no
+  # all-zero, so 10 writes p_urban = p_built_any = 0. That 0 means "there is no
   # weighted community yet", NOT "the birds are not in towns" - the species
   # themselves are already in built-up cells on day 1. Drawing it as a point at
   # 0 % reads as an arrival on the first live day, which would be wrong: the
@@ -571,11 +573,11 @@ p4 <- if (!file.exists(urb_file)) {
   arr[, live := day %in% live_days]
   com_arr <- arr[who == "community"]
 
-  # The first day the community crosses each level in `urban_levels`. 09 defines
+  # The first day the community crosses each level in `urban_levels`. 10 defines
   # those levels on p_urban (SMOD 30, the urban CENTRE), and reports the same
   # first days from the same column - computing them from p_built_any here would
   # make two scripts of one run disagree about when a town was reached, and
-  # would have claimed a 1 % crossing that 09 says never happens.
+  # would have claimed a 1 % crossing that 10 says never happens.
   # P(urban) is NOT monotone: when a species with a lot of urban probability
   # stops being infectious it leaves the community, and the share drops back
   # under a level it had already crossed. "Reached on day 3" alone reads as an
@@ -629,7 +631,7 @@ p4 <- if (!file.exists(urb_file)) {
          subtitle = paste0(
            "Orange = the community surface, grey = one line per species (urban centre only). ",
            "There is no arrival DATE: the model gives\na probability, so the level that counts as \"reached\" has to be stated. ",
-           "The levels are read on the URBAN CENTRE line, as 09 does.\n",
+           "The levels are read on the URBAN CENTRE line, as 10 does.\n",
            if (length(setdiff(seq_len(n_days_run), live_days)))
              sprintf("Day %s carry no community line: every species is still incubating. The species are already in built-up cells on those days - they just cannot transmit.",
                      paste(setdiff(seq_len(n_days_run), live_days), collapse = ", ")) else ""),
@@ -638,7 +640,7 @@ p4 <- if (!file.exists(urb_file)) {
     theme(legend.position = "top")
 
   p_pat <- if (!file.exists(pat_file)) {
-    message("no patch table from 09 - the town ranking is left out of fig 4")
+    message("no patch table from 10 - the town ranking is left out of fig 4")
     NULL
   } else {
     pat <- fread(pat_file)
@@ -665,7 +667,7 @@ p4 <- if (!file.exists(urb_file)) {
             axis.text.y = element_text(size = 8))
   }
 
-  # `dist_nearest_urban_km` of 09 is NOT a static geography: it is the nearest
+  # `dist_nearest_urban_km` of 10 is NOT a static geography: it is the nearest
   # URBAN CENTRE cell the surface of that row has actually reached on that day.
   # Quoting it as "the nearest town is N km away" contradicted the panel below,
   # which ranks urban AND suburban patches and so lists one at 0 km. The closest
@@ -694,12 +696,14 @@ figs <- list(
 written <- character(0)
 for (f in figs) {
   if (is.null(f$p)) next
-  png_file <- file.path(fig_dir, sprintf("%s_%s_hsm%s_%02d.png", f$file, fit_id,
-                                         hsm_set, hsm_month))
+  # the weighting is in the name too: fig 1-4 of the step-1 community and of the
+  # abundance-weighted one are different answers and must not overwrite each other
+  png_file <- file.path(fig_dir, sprintf("%s_%s_hsm%s_%02d_%s.png", f$file, fit_id,
+                                         hsm_set, hsm_month, wtag))
   ggsave(png_file, f$p, width = f$w, height = f$h, dpi = 150, bg = "white",
          limitsize = FALSE)
   written <- c(written, png_file)
   cat("written:", png_file, "\n")
 }
-if (!length(written)) stop("no figure could be drawn - run 07, 08 (and 09) first")
+if (!length(written)) stop("no figure could be drawn - run 07, 09 (and 10) first")
 cat(sprintf("\n%d figure(s) in %s\n", length(written), fig_dir))

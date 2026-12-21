@@ -1,50 +1,66 @@
 ### E4Warning
 ### Spillover
-### 08 - Community dispersal surface per day (infectiousness weighted, no abundance yet)
+### 09 - Community dispersal surface per day
 ### Authors: Anne K Scharf
 ###
 ### Summary:
 ###   Combines the per-species day surfaces of 07 into one surface for the whole
 ###   bird community of the outbreak wetland:
-###     C_n = normalise( sum over species of w_s,n * W_s,n )
-###   Step 1 (this script by default): w_s,n = 1, every species present counts
-###   equally -> the potential reach of the community.
-###   Step 2: w_s,n = abundance x prevalence x competence x "infectious on day n"
-###   (see docs_spillover/community_dispersal_approach.md). The weights are read
-###   from `weights_file` (CSV: species, day, weight), so step 2 only needs that
-###   table; nothing else in the script changes. The abundance and prevalence
-###   layers for it are weekly: 00_settings.R picks the week from the outbreak
-###   date (abundance_week(), abundance_file()), so the season of the weights and
-###   the season of the suitability maps cannot drift apart.
 ###
-###   Note for step 2: birds keep flying during incubation, so every species is
-###   propagated from day 1 by 07 and only its weight is 0 until the incubation is
-###   over - infectiousness then starts where the bird is by then, not at the wetland.
+###     C_n(cell) = sum over species of  weight_s,n * W_s,n(cell)
 ###
-###   Outputs per day:
-###     - community surface: where the virus most likely is (sums to 1)
+###   The weights come from 08 and `community_weights` (--weights=) picks which
+###   set is read - the two approaches CLAUDE.md asks to compare are the same run,
+###   only weighted differently, so 07 is never re-run for them:
+###     step1  weight = infectious window only; every species counts equally
+###            -> the POTENTIAL REACH of the community
+###     ap     weight = abundance x prevalence x infectious window
+###     apc    weight = abundance x prevalence x competence x infectious window
+###   Every output file carries the tag, so the three cannot overwrite each other.
+###   13 compares them.
+###
+###   TWO surfaces are written per day (open question 4.10, decided with the user
+###   on 2026-12-21: write the absolute one and derive the other):
+###     community_abs  C_n itself, NOT normalised: with step 2 weights it is the
+###            expected number of infectious birds per cell, in the units of the
+###            weights (the eBird abundance index, so an index rather than a count).
+###            It is additive - summable over a city polygon - comparable between
+###            days, sites and months, and 0 on a day when every species is still
+###            incubating, which is the right answer rather than a division by zero.
+###     community      C_n / sum(C_n), the normalised surface: WHERE the virus is,
+###            given that it is somewhere. This is what 10, 11 and 12 read, and it
+###            is what step 1 means.
+###
+###   Note: birds keep flying during incubation, so every species is propagated
+###   from day 1 by 07 and only its weight is 0 until the incubation is over -
+###   infectiousness then starts where the bird is by then, not at the wetland.
+###
+###   Also written per day:
 ###     - envelope: the highest single-species probability per cell, i.e. could ANY
 ###       species have carried it there. Not a probability distribution (does not
 ###       sum to 1) and it ignores how many birds there are.
 ###     - the share each species contributes per distance band from the wetland
 ###       ("which species carries the virus how far")
 ###
-###   Settings (species, site, n_days, suitability maps): 00_settings.R;
-###   the distance bands and the weights file are set below.
+###   Settings (species, site, n_days, suitability maps, community_weights):
+###   00_settings.R; the distance bands are set below.
 ###
 ###   Input : conv_{species}_{fit}_*_day{n}.tif in the days/ folder of the run (07)
-###           spillover/results/layers/{region}/ramsar_wet*_cells.csv (02)
+###           community_weights_{tag}_{fit}_hsm{set}_{MM}.csv (08; step1 falls
+###           back to the infectious window alone if the file is not there)
+###           spillover/results/layers/{region}/ramsar_wet*_cells.csv (03)
 ###   Output (run folder, spillover/results/kernels/{region}/{run_hash}/community/):
-###           community_step1_{fit}_hsm{set}_{MM}_day{n}.tif
-###           community_envelope_{fit}_hsm{set}_{MM}_day{n}.tif
-###           community_step1_stats_{fit}_hsm{set}_{MM}.csv, ..._contribution_...csv,
-###           community_step1_{fit}.png
+###           community_{tag}_{fit}_hsm{set}_{MM}_day{n}.tif          normalised
+###           community_abs_{tag}_{fit}_hsm{set}_{MM}_day{n}.tif      C_n
+###           community_envelope_{tag}_{fit}_hsm{set}_{MM}_day{n}.tif
+###           community_{tag}_stats_{fit}_hsm{set}_{MM}.csv, ..._contribution_...csv,
+###           community_{tag}_{fit}.png
 ###
 ### HPC: No for a few species. For hundreds of species the species are read one day
 ###   at a time, but the common grid grows with the widest-ranging species - ask first.
 ###
-### Run from the project folder (e4w), after 07:
-###   Rscript spillover/scripts/08_community_surface.R 2020
+### Run from the project folder (e4w), after 07 (and 08 for the step-2 weights):
+###   Rscript spillover/scripts/09_community_surface.R 2020 --weights=ap
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -68,8 +84,12 @@ source(file.path("spillover", "scripts", "00_kernel_functions.R"))   # select_si
 #-------------------------------------------------------------------------------
 # Settings of this script
 
-weights_file <- NULL        # step 2: CSV with species, day, weight; NULL = all 1
 dist_breaks  <- c(0, 1, 10, 50, 100, 500, Inf)   # km, for the contribution bars
+
+# which weighting this run uses, and the tag every file of it carries
+wtag  <- weight_tag()
+wfile <- weights_file()
+cat(sprintf("community weighting: %s (%s)\n", wtag, weight_label()))
 
 
 # Only species that 07 actually modelled, i.e. those with a kernel fitted from
@@ -116,17 +136,33 @@ if (use_epi) {
   wt      <- CJ(species = species, day = seq_len(n_days))[, weight := 1]
 }
 n_days_run <- max(days_sp)
-if (!is.null(weights_file)) {
-  w_in <- fread(weights_file)
+
+# The weights table of 08. step1 can be rebuilt here from the infectious window
+# alone, so the table is optional for it; the step-2 weightings cannot, because
+# abundance and prevalence are not derivable from anything this script reads.
+if (file.exists(wfile)) {
+  w_in <- fread(wfile)
   if (!all(c("species", "day", "weight") %in% names(w_in)))
-    stop(weights_file, " needs the columns species, day, weight")
-  wt <- merge(wt[, .(species, day)], w_in, by = c("species", "day"), all.x = TRUE)  # file wins over epi
+    stop(wfile, " needs the columns species, day, weight")
+  wt <- merge(wt[, .(species, day)], w_in[, .(species, day, weight)],
+              by = c("species", "day"), all.x = TRUE)   # the file wins over epi
   # A species missing from the table is an error, not weight 0: with BirdLife /
   # eBird / HSM naming differences a silent 0 would delete a species from the
-  # epidemic without a word. A weight of 0 has to be written down deliberately.
+  # epidemic without a word. A weight of 0 has to be written down deliberately,
+  # which is what 08 does - it writes a row for every species, carrying the
+  # reason in `status`.
   if (anyNA(wt$weight))
-    stop("no weight in ", weights_file, " for: ",
+    stop("no weight in ", wfile, " for: ",
          paste(unique(wt[is.na(weight)]$species), collapse = ", "))
+  cat(sprintf("weights read from %s: %d of %d species carry weight on some day\n",
+              wfile, wt[, .(any = any(weight > 0)), by = species][, sum(any)],
+              uniqueN(wt$species)))
+} else if (wtag == "step1") {
+  cat("no weights table (08 not run): step 1 uses the infectious window alone\n")
+} else {
+  stop("weighting '", wtag, "' needs the weights table of 08: ", wfile,
+       "\n  Rscript spillover/scripts/08_species_weights.R ", yr,
+       if (!is.null(active_site)) paste0(" --site=", active_site) else "")
 }
 
 # ---- start cells and common grid -----------------------------------------------------
@@ -155,7 +191,7 @@ cat(sprintf("common grid: %d x %d cells\n", nrow(grid), ncol(grid)))
 d_r <- rast(grid)
 # drop start cells that fall outside the common grid before indexing: cellFromXY
 # returns NA for those, and assigning into NA positions is a silent no-op at best.
-# 07 and 09 both guard this already.
+# 07 and 10 both guard this already.
 start_cell <- cellFromXY(object = d_r, xy = as.matrix(cells[, .(lon, lat)]))
 if (anyNA(start_cell))
   warning(sum(is.na(start_cell)), " of ", length(start_cell),
@@ -181,6 +217,13 @@ on_grid <- function(r) {
 }
 
 # ---- combine per day ------------------------------------------------------------------
+# every file of this script carries the weighting tag, so step 1 and the two
+# step-2 weightings of the same run cannot overwrite each other
+com_file <- function(dd, what = "surface")
+  file.path(com_dir, sprintf("community_%s%s_%s_hsm%s_%02d_day%d.tif",
+                             if (what == "surface") "" else paste0(what, "_"),
+                             wtag, fit_id, hsm_set, hsm_month, dd))
+
 contrib <- list(); stats <- list(); com_list <- list(); env_list <- list()
 for (dd in seq_len(n_days_run)) {
   # Only the species that are still being propagated on day dd: with use_epi a
@@ -225,10 +268,14 @@ for (dd in seq_len(n_days_run)) {
   }
   com_r <- setValues(rast(grid), ifelse(com > 0, com, NA)); names(com_r) <- sprintf("day%d", dd)
   env_r <- setValues(rast(grid), ifelse(env > 0, env, NA)); names(env_r) <- sprintf("day%d", dd)
-  writeRaster(com_r, file.path(com_dir, sprintf("community_step1_%s_hsm%s_%02d_day%d.tif", fit_id, hsm_set, hsm_month, dd)),
-              overwrite = TRUE)
-  writeRaster(env_r, file.path(com_dir, sprintf("community_envelope_%s_hsm%s_%02d_day%d.tif", fit_id, hsm_set, hsm_month, dd)),
-              overwrite = TRUE)
+  # C_n itself, before the normalisation: the expected number of infectious birds
+  # per cell (step 2) in the units of the weights. Written for every weighting,
+  # so that the normalised surface above is always recoverable from it and a day
+  # on which nobody is infectious is a surface of zeros rather than nothing.
+  abs_r <- setValues(rast(grid), ifelse(tot > 0, tot, NA)); names(abs_r) <- sprintf("day%d", dd)
+  writeRaster(com_r, com_file(dd), overwrite = TRUE)
+  writeRaster(abs_r, com_file(dd, what = "abs"), overwrite = TRUE)
+  writeRaster(env_r, com_file(dd, what = "envelope"), overwrite = TRUE)
   com_list[[dd]] <- com_r; env_list[[dd]] <- env_r
 
   # contribution per species and distance band (accumulated above, now normalised)
@@ -267,12 +314,12 @@ for (dd in seq_len(n_days_run)) {
                             max_reach_km = if (length(ok)) max(d_v[ok]) else NA_real_)
 }
 stats <- rbindlist(stats)
-stats[, `:=`(run_hash = run_hash, n_species = length(species),
+stats[, `:=`(run_hash = run_hash, weighting = wtag, n_species = length(species),
              species_hash = hash_of(sort(species)))]
 contrib <- rbindlist(contrib)[!is.na(band)]
-fwrite(stats, file.path(com_dir, sprintf("community_step1_stats_%s_hsm%s_%02d.csv", fit_id, hsm_set, hsm_month)))
+fwrite(stats, file.path(com_dir, sprintf("community_%s_stats_%s_hsm%s_%02d.csv", wtag, fit_id, hsm_set, hsm_month)))
 fwrite(dcast(contrib, day + band ~ species, value.var = "p", fill = 0),
-       file.path(com_dir, sprintf("community_step1_contribution_%s_hsm%s_%02d.csv", fit_id, hsm_set, hsm_month)))
+       file.path(com_dir, sprintf("community_%s_contribution_%s_hsm%s_%02d.csv", wtag, fit_id, hsm_set, hsm_month)))
 print(stats)
 print(dcast(contrib[, .(p = sum(p)), by = .(day, species)], day ~ species, value.var = "p"))
 
@@ -331,7 +378,7 @@ maps_env <- lapply(seq_len(n_days_run), function(dd) {
 # smaller contributors are pooled into one "other species" band.
 # by MEAN daily share, not the sum over days: a species with a long infectious
 # window out-scores a short-windowed one on the sum by window length alone, which
-# picks the species that lasted rather than the species that mattered. 11 does the
+# picks the species that lasted rather than the species that mattered. 12 does the
 # same; the two figures disagreed about who the top species were.
 top_sp <- contrib[, .(p = sum(p)), by = .(day, species)][, .(p = mean(p)), by = species
                   ][order(-p)]$species
@@ -374,8 +421,8 @@ row_env <- (row_lab("Envelope\n(could it have got here?)") |
 
 p <- wrap_plots(list(row_com, row_env, p_contrib), ncol = 1, heights = c(1, 1, 0.8)) +
   plot_annotation(
-    title = sprintf("Community dispersal after a WNV outbreak at %s on %s - step 1 (%d species)",
-                    site_name, outbreak_label(), length(species)),
+    title = sprintf("Community dispersal after a WNV outbreak at %s on %s - %s (%d species)",
+                    site_name, outbreak_label(), weight_label(), length(species)),
     subtitle = sprintf(paste0("%s\n",
                               "Per species: daily-distance kernel (local movement) x habitat suitability (%s month %02d), the roost chosen among the cells it could reach that night.\n",
                               "Cyan = outbreak wetland (%s). Colour scale shared across days.\n",
@@ -384,6 +431,6 @@ p <- wrap_plots(list(row_com, row_env, p_contrib), ncol = 1, heights = c(1, 1, 0
                        weight_sentence(wrap = 170), hsm_set, hsm_month, wet_source_label(yr)),
     theme = theme(plot.title = element_text(face = "bold", size = 15),
                   plot.subtitle = element_text(size = 10, colour = "grey30")))
-png_file <- file.path(com_dir, sprintf("community_step1_%s_hsm%s_%02d.png", fit_id, hsm_set, hsm_month))
+png_file <- file.path(com_dir, sprintf("community_%s_%s_hsm%s_%02d.png", wtag, fit_id, hsm_set, hsm_month))
 ggsave(png_file, p, width = 20, height = 15, dpi = 150, bg = "white")
 cat("written:", png_file, "\n")

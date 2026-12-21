@@ -27,7 +27,7 @@ scripts. Each section gives the numbers measured on those 100 species, the
 options, and a recommendation. Nothing here is implemented — the scripts run on
 the current defaults until you decide.
 
-Related: `open_questions.md` 2.2 and 4.10, `kernel_answers_audit.md`.
+Related: `open_questions.md` 2.2, `answered_questions.md` 4.10, `kernel_answers_audit.md`.
 
 ---
 

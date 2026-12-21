@@ -8,7 +8,7 @@
 ###   roost, not net displacements (kernel developer, 2026-12-16: "they shouldn't be
 ###   used as it is"). Chaining them gives how far a bird could have REACHED by day
 ###   n, not where it is - a worst-case envelope. Do not label the output a
-###   location probability. See docs_spillover/kernel_answers_audit.md.
+###   location probability. See spillover/docs/kernels/audit.md.
 ###
 ###   Repeats the step of 05 for several days, per species:
 ###     W0 = start surface (the wet cells of the site, weighted by start_weight)
@@ -25,7 +25,7 @@
 ###   K is the 2-D kernel matrix of 00_kernel_functions.R (see 05 and README.md
 ###   "Decisions"). The grid grows each day and is trimmed to the cells above min_p.
 ###
-###   Assumptions of the chain (all listed in docs_spillover/open_questions.md):
+###   Assumptions of the chain (all listed in spillover/docs/open_questions.md):
 ###     - each day is an independent step, direction uniform
 ###     - the same kernel and the same month of habitat suitability every day
 ###     - mass beyond the kernel window is dropped each day; where the window is
@@ -45,9 +45,10 @@
 ###
 ###   Settings (species, site, kernel choice, n_days, suitability maps): 00_settings.R
 ###
-###   Input : spillover/results/layers/{region}/ramsar_wet*_{source}{year}[_cells.csv] (02)
-###           hsm/results/maps/{hsm_set}/{Genus_species}_{MM}.tif (HSM 11, 0-1000)
-###           spillover/data/raw/kernels/Studies/{Genus_species}/9_distance_fits/*.csv
+###   Input : spillover/results/layers/{region}/ramsar_wet*_{source}{year}[_cells.csv] (03)
+###           spillover/data/hsm_maps/{hsm_set}/{Genus_species}_{MM}.tif
+###             (0-1000; written by script 11 of the HSM pipeline, copied in here)
+###           spillover/data/kernels/Studies/{Genus_species}/9_distance_fits/*.csv
 ###           spillover/results/kernels/step_stats/{step_hash}/kernel_step_stats_{fit}.csv (04)
 ###           spillover/results/kernels/step_stats/{step_hash}/roost_displacement_{fit}.csv (04)
 ###   Output (run folder, spillover/results/kernels/{region}/{run_hash}/days/):
@@ -63,7 +64,7 @@
 ### HPC: No for one site (Doñana, 100 species, 5 days: about an hour; a few
 ###   species take a minute). Ask first for many sites at the full species count.
 ###
-### Run from the project folder (e4w), after 02 and 04:
+### Run from the project folder (e4w), after 03 and 04:
 ###   Rscript spillover/scripts/07_species_days.R 2020
 ###
 ###   To redraw the figure from an earlier run without recomputing the surfaces
@@ -187,15 +188,11 @@ start_pts <- vect(as.matrix(cells[, .(lon, lat)]), crs = "EPSG:4326")
 # Every origin therefore keeps exactly its own mass: the weighting decides where
 # that bird goes, never how much bird there is.
 #
-# It used to multiply by w and renormalise GLOBALLY. That is a killing chain:
-# mass starting in a poor neighbourhood is removed and handed to well-suited cells
-# anywhere on the map, every day, so the surface tilts toward good habitat at a
-# rising power. Measured on the run this replaced (Donana r6751da), the roost
-# surface regressed on log(suitability) gave slope +0.43 at day 2, +1.40 at day 5
-# and +1.93 at day 8 - i.e. by day 8 roughly kernel x suitability^2. A
-# reachability envelope must not concentrate like that, and the comment in
-# 00_settings.R rejected `suit_step = "both"` for a weaker version of exactly this
-# (slope 1.28 at day 5).
+# Do NOT go back to multiplying by w and renormalising GLOBALLY: that takes mass
+# from a poor neighbourhood and hands it to well-suited cells anywhere on the map,
+# every day. Measured that way (Donana r6751da), the roost surface regressed on
+# log(suitability) gave slope +0.43 at day 2 and +1.93 at day 8 - by day 8 roughly
+# kernel x suitability^2, which a reachability envelope must not do.
 one_day <- function(W, K, hsm, weight = TRUE) {
   h_r <- (nrow(K) - 1) / 2
   h_c <- (ncol(K) - 1) / 2
@@ -270,13 +267,11 @@ one_day <- function(W, K, hsm, weight = TRUE) {
 }
 
 # Distance (km) to the nearest start cell. The start cells never move, so this
-# surface depends only on the GRID - yet it was rebuilt from scratch for every
-# species, every day, twice (once for the reach and once for the roost). On a
-# lon/lat raster terra::distance costs 1.2 s at 1000 cells square, 13 s at 2000
-# and 44 s at 3000, super-linearly, so at the full species count over 14 days
-# that is hours of pure repetition. Cached on the grid's geometry: the day grid
-# grows, so a new one is computed when it does and reused for the second call of
-# the same day.
+# surface depends only on the GRID. On a lon/lat raster terra::distance costs
+# 1.2 s at 1000 cells square, 13 s at 2000 and 44 s at 3000, super-linearly, so
+# rebuilding it per species, per day, for both the reach and the roost is hours at
+# the full species count. Cached on the grid's geometry: the day grid grows, so a
+# new one is computed when it does and reused for the second call of the same day.
 .dist_cache <- new.env(parent = emptyenv())
 dist_to_start <- function(W) {
   key <- paste(c(as.vector(ext(W)), res(W), dim(W)[1:2]), collapse = "_")
@@ -327,10 +322,9 @@ if (redraw) {
 # excludes the outbreak site has no defined suitability on any start cell, so the
 # very first weighted day returns NULL and it is dropped. That happens for 25 of
 # the 99 species at Donana (all four Branta, all three Gavia, Tetrao urogallus,
-# Haliaeetus albicilla ...) - mostly correct ecology, but it used to cost two full
-# kernel matrices and a convolution each before being discovered, and the only
-# trace was a deferred warning() inside a lapply. Now it is checked up front and
-# WRITTEN DOWN, so a run that models 74 species cannot report itself as 99.
+# Haliaeetus albicilla ...) - mostly correct ecology. Checked up front and WRITTEN
+# DOWN, so a run that models 74 species cannot report itself as 99, and no kernel
+# matrix is built for a species that cannot fly from here.
 has_suit <- vapply(kern_tab$species, function(sp) {
   f <- file.path(hsm_dir, hsm_set, sprintf("%s_%02d.tif", gsub(" ", "_", sp), hsm_month))
   if (!file.exists(f)) return(FALSE)
@@ -380,10 +374,7 @@ res_list <- lapply(seq_len(nrow(kern_tab)), function(i) {
     K_move[ctr_r, ctr_c] <- K_move[ctr_r, ctr_c] - stay
     K_move <- pmax(K_move, 0) / (1 - stay)
   }
-  # How many days this species is propagated for. With use_epi it runs until its
-  # infectious window closes, so a species that clears the virus in 3 days is not
-  # flown for 8 and one that stays infectious for 8 is not cut off at 5.
-  nd <- days_sp[[sp]]
+  nd <- days_sp[[sp]]            # this species' own infectious window with use_epi
   R <- W0
   st_d <- vector("list", nd)
   for (dd in seq_len(nd)) {
@@ -458,7 +449,7 @@ stats[, `:=`(start_site = site_name, hsm = sprintf("%s_%02d", hsm_set, hsm_month
              tail_rule = tail_rule, run_hash = run_hash)]
 # per-species kernel identity: which family, how close the runner-up was, and how
 # much fitted mass the tail cut-off throws away (it is renormalised inward, so it
-# has to travel with the results - see decisions_due_full_kernel_set.md)
+# has to travel with the results - see spillover/docs/archive/decisions_due_full_kernel_set.md)
 # `kernel` is left out on purpose: the per-day statistics already carry it, and
 # merging a second column of the same name would give kernel.x / kernel.y
 kinfo <- kern_tab[, .(species, second_kernel, delta_looic_second)]
@@ -500,10 +491,9 @@ print(stats[, .(species, day, dist_q50_km, dist_q90_km, dist_q99_km,
 # ---- figure ---------------------------------------------------------------------------------------
 land  <- vect(eu_file)
 
-# The last day ANY species reached. The figure used n_days (a flat 5) throughout,
-# which with use_epi is simply not the run: species run 3-10 days, so the title
-# said "day 1 to 5" of an 8-day run, the x-axis stopped at 5 while lines ran to 8,
-# and every label subset at `day == n_days` missed any species not ending there.
+# The last day ANY species reached. Everything below has to use this and not
+# n_days: with use_epi species run for different numbers of days, so a title, an
+# axis or a label fixed at n_days describes a run that did not happen.
 day_max <- max(stats$day)
 
 # At the full species count a row of maps per species is neither readable nor
@@ -564,11 +554,8 @@ p_dist <- ggplot(mapping = aes(x = day, y = km_plot, linetype = q)) +
   geom_line(data = dl_long[mapped == TRUE], aes(colour = species), linewidth = 0.8) +
   geom_point(data = dl_long[mapped == TRUE], size = 2.6, colour = "white") +
   geom_point(data = dl_long[mapped == TRUE], aes(colour = species), size = 2) +
-  # One tag per share, not one per species: with six species mapped these were
-  # drawn 18 times on top of each other. The linetype legend above says the same
-  # thing once, so the tags only mark the three lines of the topmost species.
-  # on the species' OWN last day, not the run's: with use_epi species stop on
-  # different days, so a label fixed at n_days lands on nothing for most of them
+  # One tag per share, not one per species (six mapped species drew 18 on top of
+  # each other), placed on that species' OWN last day.
   geom_text(data = dl_long[species == map_sp[1]][day == max(day)],
             aes(label = q),
             hjust = -0.25, size = 3.2, show.legend = FALSE) +
@@ -590,9 +577,9 @@ val <- melt(stats, id.vars = c("species", "day"),
             variable.name = "src", value.name = "km")
 val[, src := factor(src, levels = c("dist_q90_km", "roost_q90_km", "obs_q90_km"),
                     labels = c("reach (reported)", "modelled roost", "observed roost move"))]
-# Only the mapped species are drawn in colour and labelled. Drawing all of them
-# in colour put 99 italic names on top of each other and gave every unmapped
-# species an NA colour; they stay as grey background lines, like in p_dist.
+# Only the mapped species are drawn in colour and labelled; the rest stay grey
+# background lines, as in p_dist. Colouring all 99 piled up the italic names and
+# left every unmapped species with an NA colour.
 val[, mapped := species %in% map_sp]
 p_val <- ggplot(mapping = aes(x = day, y = km, colour = species, linetype = src)) +
   geom_line(data = val[mapped == FALSE], aes(group = interaction(species, src)),

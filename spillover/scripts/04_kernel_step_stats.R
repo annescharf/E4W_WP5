@@ -33,18 +33,18 @@
 ###   distance from it to any daytime position of that cycle and `sl_median` the
 ###   median of those distances. Neither is a net displacement - "they shouldn't be
 ###   used as it is". Chaining them therefore gives how far a bird could have
-###   REACHED, not where it is; see docs_spillover/kernel_answers_audit.md.
+###   REACHED, not where it is; see spillover/docs/kernels/audit.md.
 ###
 ###   A day cycle runs from nautical dawn to nautical dawn. Pairs are only used
 ###   when the two cycles are exactly `k` days apart and belong to the same
 ###   individual, so gaps in a track do not become long steps.
 ###
-###   Note on the input files (spillover/data/raw/kernels, delivered 2026-12-17): plain CSV, one
+###   Note on the input files (spillover/data/kernels, delivered 2026-12-17): plain CSV, one
 ###   row per day cycle, distances in KM (as the fits) and coordinates in lon/lat.
 ###   The distance columns are `sl_max` and `sl_median`, the migratory flag is
 ###   `migration_nsd` (TRUE = the step was classified as migratory).
 ###
-###   Input : spillover/data/raw/kernels/Studies/{Genus_species}/7_migration/3_active_moves_cleaned.csv
+###   Input : spillover/data/kernels/Studies/{Genus_species}/7_migration/3_active_moves_cleaned.csv
 ###   Output: spillover/results/kernels/step_stats/{step_hash}/kernel_step_stats_{fit}.csv
 ###           spillover/results/kernels/step_stats/{step_hash}/roost_displacement_{fit}.csv
 ###
@@ -102,7 +102,6 @@ for (sp in species) {
   # one bird's night to another bird's, and counted the two as one animal.
   # Measured effect on the kernels is small (Pelecanus onocrotalus q90 37.3 ->
   # 38.7 km, the worst of them), but n_individuals was simply wrong.
-  # (Fixed 2026-12-20, external review.)
   ind_by  <- c("file", "individual_local_identifier")
   ind_by  <- intersect(ind_by, names(d))
   per_ind <- d[, .N, by = ind_by][order(-N)]
@@ -110,9 +109,8 @@ for (sp in species) {
   # ---- roost displacement over 1..n_days_max --------------------------------
   # n_days_max, not n_days: with use_epi a species is chained for as long as its
   # infectious window lasts (3-10 days across the table), and 07 compares every
-  # one of those days against this benchmark. Writing only n_days (5) lags left
-  # obs_q90_km and ratio_q90 empty from day 6 on, while the collaborator doc
-  # claimed the model is checked "over the same number of days".
+  # one of those days against this benchmark. Writing only n_days (5) lags leaves
+  # obs_q90_km and ratio_q90 empty from day 6 on.
   setorderv(d, c(ind_by, "day_cycle_1"))
   lag_rows <- rbindlist(lapply(seq_len(n_days_max), function(k) {
     e <- copy(d)[, `:=`(x2  = data.table::shift(x_1, -k),

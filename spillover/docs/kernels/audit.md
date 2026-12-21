@@ -1,5 +1,11 @@
 # Are the kernel decisions covered now?
 
+> *Folder and script names in this exchange predate the layout of 2026-12-21:
+> `scripts_spillover/` is `spillover/scripts/`, `docs_spillover/` is
+> `spillover/docs/`, and the chain referred to as `07`–`10` is today's 07
+> (per species, day by day) and 09 (the community surface). The text is left
+> as it was written.*
+
 Audit of `kernel_questions_answer_Nina.md` against the decisions the pipeline
 actually has to make. 2026-12-16.
 

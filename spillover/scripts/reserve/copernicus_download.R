@@ -1,6 +1,6 @@
 ### E4Warning
 ### Spillover
-### 02 - Download Copernicus (CLMS) wetness / wetland layers for the region
+### 03 - Download Copernicus (CLMS) wetness / wetland layers for the region
 ### Authors: Anne K Scharf
 ###
 ### PARKED (2026-12-20): not part of the spillover pipeline. The wet parts are
@@ -10,7 +10,7 @@
 ###
 ### Summary:
 ###   Never run against the live portal (it was down on 2026-12-15). To revive this
-###   route: create a CLMS service key, run 02 and 03, then 04 with
+###   route: create a CLMS service key, run 03 and 02, then 04 with
 ###   wet_source = "copernicus", and compare with the PROBA wet parts (06b).
 ###
 ###   Downloads through the CLMS API, clipped to the bounding box of the region of
@@ -37,8 +37,8 @@
 ###   marked "CHECK" below. The script writes a log file, so problems can be
 ###   reported without copying from the console.
 ###
-###   Output: spillover/data/raw/clms/{region}/{dataset}/   (unzipped CLMS files)
-###           spillover/data/raw/clms/{region}/02_download_log.txt
+###   Output: spillover/data/clms/{region}/{dataset}/   (unzipped CLMS files)
+###           spillover/data/clms/{region}/02_download_log.txt
 ###
 ### HPC: No for a small region (Doñana). For the whole of Europe the CLMS layers are
 ###   large (HRL WAW 10 m: tens of GB): download the pre-packaged files manually to
