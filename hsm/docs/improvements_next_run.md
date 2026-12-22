@@ -45,4 +45,4 @@ GBM, the `mod_ens_min` Boyce threshold).
   under one accepted name before 07b/09 in the next run; until then each copy is built
   on part of the data only, and a community sum over species (spillover) counts these
   birds twice. Found on 2026-12-16 while listing the species with maps
-  (`../data_spillover/hsm_species_list.csv`).
+  (`../../spillover/docs/hsm_species_list.csv`).

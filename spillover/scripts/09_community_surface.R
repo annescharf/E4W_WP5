@@ -21,14 +21,16 @@
 ###   Every output file carries the tag, so the two cannot overwrite each other.
 ###   13 compares them.
 ###
-###   TWO surfaces are written per day (open question 4.10, decided with the user
+###   TWO surfaces are written per day (answered question 4.10, decided with the user
 ###   on 2026-12-21: write the absolute one and derive the other):
 ###     community_abs  C_n itself, NOT normalised: with step 2 weights it is the
 ###            expected number of infectious birds per cell, in the units of the
 ###            weights (the eBird abundance index, so an index rather than a count).
 ###            It is additive - summable over a city polygon - comparable between
-###            days, sites and months, and 0 on a day when every species is still
-###            latent, which is the right answer rather than a division by zero.
+###            days, sites and months, and written in full - zeros included - so
+###            that a day on which every species is still latent is a surface of
+###            ZEROS, the right answer, rather than no-data or a division by zero.
+###            With the real epidemiology that is day 1 of every run.
 ###     community      C_n / sum(C_n), the normalised surface: WHERE the virus is,
 ###            given that it is somewhere. This is what 10, 11 and 12 read, and it
 ###            is what step 1 means.
@@ -41,7 +43,11 @@
 ###   Also written per day:
 ###     - envelope: the highest single-species probability per cell, i.e. could ANY
 ###       species have carried it there. Not a probability distribution (does not
-###       sum to 1) and it ignores how many birds there are.
+###       sum to 1); it ignores how many birds there are AND the epidemiological
+###       weight, so it answers "could a bird of any species have got here", not
+###       "could an infectious one". On day 1 the community surface is therefore
+###       empty - everybody is still latent - while the envelope is not. Both are
+###       correct, and the figures say which is which.
 ###     - the share each species contributes per distance band from the wetland
 ###       ("which species carries the virus how far")
 ###
@@ -277,8 +283,15 @@ for (dd in seq_len(n_days_run)) {
   # C_n itself, before the normalisation: the expected number of infectious birds
   # per cell (step 2) in the units of the weights. Written for every weighting,
   # so that the normalised surface above is always recoverable from it and a day
-  # on which nobody is infectious is a surface of zeros rather than nothing.
-  abs_r <- setValues(rast(grid), ifelse(tot > 0, tot, NA)); names(abs_r) <- sprintf("day%d", dd)
+  # on which nobody is infectious is a surface of ZEROS rather than nothing.
+  #
+  # The zeros are the point, and `ifelse(tot > 0, tot, NA)` destroyed them: with
+  # the real epidemiology f(s,1) = 0 for EVERY species (the shortest latent period
+  # is 1.57 days), so day 1 is identically 0 at every site and the whole raster
+  # came out as no-data. Summed over a city polygon that is NA, not the true zero
+  # the absolute surface exists to give. `abs` is written in full; only the
+  # normalised and envelope surfaces, which are "where", keep the NA background.
+  abs_r <- setValues(rast(grid), tot); names(abs_r) <- sprintf("day%d", dd)
   writeRaster(com_r, com_file(dd), overwrite = TRUE)
   writeRaster(abs_r, com_file(dd, what = "abs"), overwrite = TRUE)
   writeRaster(env_r, com_file(dd, what = "envelope"), overwrite = TRUE)

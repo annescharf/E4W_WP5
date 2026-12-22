@@ -17,14 +17,17 @@
 ###      `tail_rule` in 00_settings.R (currently the quantile).
 ###
 ###   2. stay_share - the share of consecutive day cycles on which the bird kept
-###      its roost, i.e. moved it less than `stay_km`. The fitted kernels are
+###      its roost, i.e. moved it less than `stay_km`. That threshold is ONE
+###      GLOBAL VALUE (0.5 km, half a grid cell) for all species, not a per-species
+###      one, and it is a distance test only - no clustering, no site identity, so
+###      a bird alternating between two roosts counts as keeping neither. The fitted kernels are
 ###      EXCURSION distances from the night roost (see below), so they always move
 ###      the bird; in reality a mallard's roost moves a median of 40 m in a day.
 ###      Without this, the chain has no "stayed put" mass and spreads too fast.
 ###      07 mixes the kernel with a point mass of this size at the origin.
 ###
-###   3. roost displacement quantiles after 1..n_days - the observed benchmark the
-###      modelled chain is checked against. The kernel developer could not supply
+###   3. roost displacement quantiles after 1..n_days_max - the observed benchmark
+###      the modelled chain is checked against. The kernel developer could not supply
 ###      it (question 18), but suggested deriving it from the roost coordinates,
 ###      which is what this does.
 ###
@@ -34,6 +37,14 @@
 ###   median of those distances. Neither is a net displacement - "they shouldn't be
 ###   used as it is". Chaining them therefore gives how far a bird could have
 ###   REACHED, not where it is; see spillover/docs/kernels/audit.md.
+###
+###   NOCTURNAL SPECIES ARE NOT INVERTED (open question 3.14, raised 2026-12-22).
+###   The night position is taken as the roost for EVERY species, because that is
+###   how the delivered table is built; the kernel developer's answer adds "(for
+###   diurnal species)" and it was never followed up. For a nocturnal bird the
+###   anchor would be the centre of its active range rather than its roost, and
+###   check_6 would not catch it (model and benchmark share the anchor). Five
+###   species of the July Donana run are affected; see spillover/docs/roosts.md.
 ###
 ###   A day cycle runs from nautical dawn to nautical dawn. Pairs are only used
 ###   when the two cycles are exactly `k` days apart and belong to the same
@@ -58,7 +69,8 @@ suppressPackageStartupMessages({
   library(terra)
 })
 
-# species, kernel_dir, sl_var, nsd_filter, fit_id, n_days, stay_km, step_dir: 00_settings.R
+# species, kernel_dir, sl_var, nsd_filter, fit_id, n_days_max, stay_km, tail_quant,
+# step_dir: 00_settings.R
 source(file.path("spillover", "scripts", "00_settings.R"))
 
 dir.create(step_dir, recursive = TRUE, showWarnings = FALSE)

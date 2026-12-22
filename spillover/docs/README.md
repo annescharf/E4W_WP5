@@ -6,6 +6,7 @@ If you are about to write something down, this table says where it goes.
 | File | Its one job | Write here when… |
 |:--|:--|:--|
 | [`how_it_works.md`](how_it_works.md) | the method: what the model computes and why | the model itself changes |
+| [`roosts.md`](roosts.md) | what a "roost" is: the definition inherited from the kernel developer, how "stayed" is decided, and the nocturnal-species gap | the roost definition or `stay_km` changes |
 | [`validation.md`](validation.md) | what was measured: test runs, comparisons, checks | you have a number from a run |
 | [`limitations.md`](limitations.md) | what the model does not do, decided and accepted | you accept a shortcoming rather than fix it |
 | [`open_questions.md`](open_questions.md) | what is undecided, and what the code assumes meanwhile | you hit a choice nobody has made |

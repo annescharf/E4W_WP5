@@ -54,7 +54,9 @@
 ###        blocks falling in each ~1 km cell)
 ###   Values are stored like 05a: INT2U, 0–10000 = 0–100 % of the cell.
 ###
-###   Input : spillover/data/clms/{region}/hrl_waw_2018/**.tif   (from 03)
+###   Input : spillover/data/clms/{region}/hrl_waw_2018/**.tif
+###           (from reserve/copernicus_download.R - NOT from 03, which is now the
+###            live 03_ramsar_wetlands.R and does something else entirely)
 ###           spillover/data/clms/{region}/clc_2018/**.tif
 ###           hsm/data/env/landcover_annual_classes/wetland_{any year}.tif (grid only;
 ###           grid_template() in 00_settings.R is the supported way to get the grid)
@@ -80,7 +82,8 @@ ref_year <- 2018L                  # reference year of both CLMS products
 out_dir  <- wet_dir
 log_file <- file.path(out_dir, "wetness_shares_log.txt")
 
-# inputs: folder (from 03) and file-name filters (CHECK: names of the CLMS files;
+# inputs: folder (from reserve/copernicus_download.R) and file-name filters
+# (CHECK: names of the CLMS files;
 # quality / confidence layers are excluded)
 sources <- list(
   waw = list(dir = "hrl_waw_2018", keep = "WAW", drop = "QL|_DQ|CONF|WWPI|QA",
@@ -165,7 +168,7 @@ for (src_name in names(sources)) {
 
   r <- read_source(s = s)
   if (is.null(r)) {
-    logm("  no input files in ", file.path(clms_dir, s$dir), " — run 03 first; skipped")
+    logm("  no input files in ", file.path(clms_dir, s$dir), " — run reserve/copernicus_download.R first; skipped")
     next
   }
   logm("  input: ", nrow(r), " x ", ncol(r), " cells, res ", paste(signif(res(r), 4), collapse = " x "),

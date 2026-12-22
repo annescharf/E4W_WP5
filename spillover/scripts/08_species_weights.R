@@ -210,8 +210,12 @@ terms_file <- file.path(com_dir, sprintf("community_weight_terms_%s_hsm%s_%02d.c
 # the epidemiology is per species and day, but P, I and the window are not: they
 # belong in the per-species table too, so one file says what a species is worth
 epi_sp <- if (use_epi) {
+  # a species the WNV table does not cover is given p_exceed 0 / intensity 1 by
+  # epi_weights() so that W comes out 0 under epi_missing = "zero"; in the TERMS
+  # table those would read as measured values, so they are put back to NA
   inf[, .(p_exceed = p_exceed[1], intensity = intensity[1], n_days_epi = max(day),
-          epi_total = sum(epi_weight)), by = species]
+          epi_total = sum(epi_weight)), by = species
+    ][!species %in% epi$species, `:=`(p_exceed = NA_real_, intensity = NA_real_)][]
 } else {
   data.table(species = species, p_exceed = 1, intensity = 1,
              n_days_epi = n_days, epi_total = n_days)

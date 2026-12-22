@@ -174,14 +174,17 @@ f_s(n) = max(0, min(n, L_s + D_s) − max(n − 1, L_s))
 one row per species by `01_epi_parameters.R`:
 
 - **P_s**, the probability that a bird of that species reaches infectious
-  viraemia at all (0.23–0.65 over the species of the Doñana run);
+  viraemia at all (0.23–0.65 over the 150 kernel species the table covers;
+  0.26–0.65 over the 99 of the Doñana run);
 - **I_s**, how infectious it is on average while it does — the viraemia above the
-  6 log₁₀ PFU/mL threshold, divided by the days it stays above it (0.62–1.39).
-  P × I is what used to be called **host competence**: it is now part of every
-  weighting rather than a weighting of its own;
+  6 log₁₀ PFU/mL threshold, divided by the days it stays above it (0.62–1.39
+  over the same 150 species, 0.74–1.39 over the Doñana run).
+  *P* and *I* together do the work **host competence** used to do, and are part
+  of every weighting rather than a weighting of its own; *P* in particular is
+  what the provider named as the substitute for `AUC_above_PFU6`;
 - **f_s(n)**, the fraction of day *n* that falls inside the infectious window
   [L_s, L_s + D_s], L the latent period (1.72–2.43 days) and D the infectious
-  duration (1.47–2.24 days). The window is not rounded to whole days, so the
+  duration (1.47–2.24 days), both over those 150 species. The window is not rounded to whole days, so the
   first and last day of it count as part days.
 
 There is **no incubation/transmission split** any more: the source gives one
@@ -206,9 +209,14 @@ dispersal is recomputed for the second and the comparison is clean:
 | `ap` | abundance × prevalence × `W_s(n)` | where are the **infectious birds** |
 
 There was a third, `apc`, which multiplied in `AUC_above_PFU6` as host
-competence. It was **removed on 2026-12-22**: the estimated parameters give
-competence as P × I above the same threshold, so `apc` would have counted it
-twice. `community_weights = "apc"` now stops with an error.
+competence. It was **removed on 2026-12-22**, because the estimated parameters
+replace that column: the provider's own clarification at the foot of
+`details_table.txt` says *P* "substitutes AUC above 6 PFU/ml … now is a
+continuum and you will be able to play with more species". Keeping `apc` would
+have counted competence twice. The "continuum" is the point of it: the old
+column was > 0 for 11 of the 99 July species, so `apc` was a community of one
+bird, while *P* is > 0 for all 99. `community_weights = "apc"` now stops with
+an error.
 
 Abundance enters as **one number per species** — the weekly eBird index over the
 wetland's wet start cells — not as a per-cell start weight; the per-cell

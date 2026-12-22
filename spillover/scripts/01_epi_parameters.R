@@ -50,8 +50,9 @@
 ###   of the 191 kernel species do not match on the name alone. `synonyms` below
 ###   lists the ones that are the same bird under a changed genus; they are
 ###   applied, written into the `epi_species` column and printed. The rest are
-###   species the delivered table does not cover (mostly Neotropical and
-###   Australasian birds) and they are written with NA parameters: 00_settings.R
+###   species the delivered table does not cover - non-European birds, mostly
+###   Neotropical and Nearctic, with some African and Asian hornbills and
+###   vultures - and they are written with NA parameters: 00_settings.R
 ###   decides what happens to them (`epi_missing`), this script only reports.
 ###   Of the 99 species of the July 2025 Donana run, exactly one needed a
 ###   synonym (Ixobrychus minutus = Botaurus minutus) and none is left uncovered.
@@ -137,6 +138,17 @@ if (anyDuplicated(src$species))
 # The two identities the txt states, checked rather than trusted: a delivery in
 # which the "end" column is not L + D, or the intensity not AUC/D, would silently
 # place every infectious window wrongly.
+# NA first, and a non-zero duration before dividing by it: without these a single
+# missing value makes both differences NA and the `if` below dies with "missing
+# value where TRUE/FALSE needed" - an unreadable failure in the one script whose
+# job is to check the delivery.
+if (anyNA(src[, ..need]))
+  stop(epi_source_file, " has missing values in: ",
+       paste(names(which(colSums(is.na(src[, ..need])) > 0)), collapse = ", "))
+if (any(src$infectious_duration_mean_cond <= 0))
+  stop("infectious_duration_mean_cond is <= 0 for ",
+       sum(src$infectious_duration_mean_cond <= 0),
+       " species - the intensity I = AUC excess / D is undefined for them")
 d_end <- max(abs(src$infectious_end_mean_cond -
                    (src$latent_period_mean_cond + src$infectious_duration_mean_cond)))
 d_int <- max(abs(src$mean_excess_viremia -
@@ -155,8 +167,13 @@ cat(sprintf("%d species in %s (threshold %s log10 PFU/mL)\n",
 if (!dir.exists(kernel_studies)) stop("no kernel folder: ", kernel_studies)
 sp_tag <- list.dirs(path = kernel_studies, full.names = FALSE, recursive = FALSE)
 if (!length(sp_tag)) stop("no species folders in ", kernel_studies)
+# BOTH fit files, as kernel_species() in 00_settings.R requires: testing only the
+# parameters file would make this column, and the count printed below, looser than
+# the rule the pipeline actually selects on
 has_fit <- file.exists(file.path(kernel_studies, sp_tag, "9_distance_fits",
-                                 "9_distance_fits_parameters.csv"))
+                                 "9_distance_fits_parameters.csv")) &
+           file.exists(file.path(kernel_studies, sp_tag, "9_distance_fits",
+                                 "9_distance_fits_loo_comparison.csv"))
 cat(sprintf("%d species in %s, %d of them with fitted parameters\n",
             length(sp_tag), kernel_studies, sum(has_fit)))
 

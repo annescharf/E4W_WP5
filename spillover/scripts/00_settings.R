@@ -10,8 +10,8 @@
 ###
 ###   Sections: SITES; OUTBREAK DATE; built patches (check_1, check_3); Ramsar and wet parts
 ###   (03); dispersal kernels and community (04-09); weekly abundance; how the
-###   community is weighted (08, 09, 13); the epidemiology (01, 07-13); urban
-###   areas (02, 10); run identity (04-13); paths; helpers.
+###   community is weighted, which includes the epidemiology of 01 (08, 09, 13);
+###   urban areas (02, 10); paths; run identity (04-13); helpers.
 ###
 ###   WHEN the outbreak happens is the field `date` of the site (default
 ###   2025-07-15). The suitability set and month, the weekly abundance layer and
@@ -340,6 +340,9 @@ species      <- kernel_species()
 # THE YEAR OF THE OUTBREAK IS IGNORED here (user, 2026-12-20): only day and month
 # decide the week, so any outbreak year can use the one epoch that is on disk
 # (2023). 15 July -> the week beginning 12 July.
+# NB the `competence` below is the name of the delivered eBird folder
+# ("Competence Species"), and has nothing to do with host competence, which since
+# 2026-12-22 is the P x I of the estimated WNV infection parameters (01).
 abundance_dir   <- file.path("spillover", "data", "abundance")
 abundance_epoch <- 2023L   # only the folder names; the week match ignores the year
 abundance_sets  <- c(competence = file.path("Competence Species", "Weekly",
@@ -406,11 +409,14 @@ abundance_file_any <- function(sp, week = NULL) {
 #
 # There used to be a third, "apc", which multiplied in `AUC_above_PFU6` from
 # All_Species_Merged.xlsx as host competence. It is GONE (user, 2026-12-22): the
-# estimated WNV infection parameters that arrived that day give the competence
-# of a host as P(s) x I(s), I being the AUC above the SAME 6 log10 PFU/mL
-# threshold divided by the infectious duration, so `apc` would have multiplied
-# competence in twice. The instruction that came with the real data is followed
-# as written and the earlier assumption is not mixed into it. See the decision
+# estimated WNV infection parameters that arrived that day REPLACE that column:
+# the provider's own "clarification" at the foot of details_table.txt says P
+# "substitutes AUC above 6 PFU/ml ... now is a continuum and you will be able to
+# play with more species". P and I together do the work competence did, so `apc`
+# would have multiplied it in twice. The continuum is the point: the old column
+# was > 0 for 11 of the 99 July species, and P is > 0 for all 99. The
+# instruction that came with the real data is followed as written and the
+# earlier assumption is not mixed into it. See the decision
 # log, 2026-12-22, and answered question 4.4/4.5.
 community_weights <- "step1"
 .cli_w <- grep("^--weights=", commandArgs(trailingOnly = TRUE), value = TRUE)
@@ -648,6 +654,16 @@ tail_quant <- 0.999     # only used by "quantile_obs"; 04 writes this column
 # species, measured by 04), which stops the chain spreading about twice as fast
 # as the tracking data does. See spillover/docs/kernels/audit.md.
 use_roost_fidelity <- TRUE
+# ONE GLOBAL VALUE for all 191 species, chosen for the raster (half a cell of
+# 1/120 deg ~ 0.927 km). Swept on 2026-12-22 against the observed roost
+# displacement at lags >= 2 (out of sample): the chain is insensitive between
+# 0.25 and 1 km and 0.5 is where the modelled q90 matches the observed one best
+# (median ratio 0.979; 1.305 at 0.1 km, 0.578 at 2 km), so the convenient value
+# is also the calibrated one. It is a distance test only: no
+# clustering, no roost identity, so a bird alternating between two roosts 2 km
+# apart scores stay_share 0 although it only ever uses two. A threshold scaled to
+# each species' own movement would be defensible and has not been tried.
+# See spillover/docs/roosts.md.
 stay_km <- 0.5          # a roost move below this counts as "stayed" (~half a cell)
 
 # Which step habitat suitability weights, ONCE per day. The two-level chain of 07

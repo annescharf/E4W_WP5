@@ -12,8 +12,10 @@
 ###
 ###   Repeats the step of 05 for several days, per species:
 ###     W0 = start surface (the wet cells of the site, weighted by start_weight)
-###     roost_n = normalise( (roost_(n-1) * K_roost) x suitability )   n = 1..n_days
+###     roost_n = normalise( (roost_(n-1) * K_roost) x suitability )   n = 1..nd
 ###     reach_n = normalise(  roost_n      * K_move                 )
+###   nd is the species' OWN number of days (epi_days(): the ceiling of L+D, so 4
+###   or 5 with the delivered parameters), or n_days when use_epi is FALSE.
 ###   K_roost is the kernel mixed with the measured "kept its roost" mass, K_move
 ###   the plain excursion kernel. The chain runs on the roost; the reported
 ###   surface is the reach. Chaining the excursion kernel directly would make the
@@ -43,7 +45,8 @@
 ###   50 / 90 / 99 % of the probability lies, and the area of the smallest set of
 ###   cells holding 50 / 90 / 99 % of it.
 ###
-###   Settings (species, site, kernel choice, n_days, suitability maps): 00_settings.R
+###   Settings (species, site, kernel choice, the epidemiology and n_days,
+###   suitability maps): 00_settings.R
 ###
 ###   Input : spillover/results/layers/{region}/ramsar_wet*_{source}{year}[_cells.csv] (03)
 ###           spillover/data/hsm_maps/{hsm_set}/{Genus_species}_{MM}.tif
@@ -157,7 +160,11 @@ if (use_epi) {
             if (epi_missing == "zero") "flown for one day and contribute nothing: "
             else paste0("flown for ", n_days, " days at full weight: "),
             paste(miss, collapse = ", "))
-  cut     <- names(days_sp)[days_sp >= n_days_max]
+  # the species whose window the cap actually CUT, not those that merely need
+  # exactly n_days_max days: epi_days() has already applied pmin(), so testing
+  # days_sp >= n_days_max would cry truncation whenever the two coincide
+  cut     <- intersect(species,
+                       epi$species[ceiling(epi$infectious_to_day) > n_days_max])
   if (length(cut))
     warning("infectious window truncated at n_days_max = ", n_days_max, " days for: ",
             paste(cut, collapse = ", "))

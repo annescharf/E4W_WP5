@@ -2,6 +2,13 @@
 
 For Nina. 2026-12-16.
 
+> **Delivered 2026-12-17, and this request is closed.** What arrived is
+> `9_distance_fits_parameters.csv` and `9_distance_fits_loo_comparison.csv` per
+> species for 191 species (`spillover/data/kernels/`), not the whole-set summary
+> and diagnostics tables asked for below. Nothing in the chain needs them, so
+> they were not chased. Left here as the record of what was asked.
+
+
 **The short version: please do not send the Stan fit objects.** For the two test
 species `kernels_test` is 31 GB, and 32 GB of that is `9_distance_fits/*.rds`,
 which our pipeline never opens. For a few hundred species that would be several

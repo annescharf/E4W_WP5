@@ -28,6 +28,7 @@ E4W/
 ├── spillover/
 │   ├── README.md       what the spillover model is          git
 │   ├── scripts/        the pipeline, and its own README.md  git
+│   │   └── reserve/    retired and parked scripts, kept as record
 │   ├── docs/           decisions, open questions, proposals   git
 │   ├── data/           one level, one folder per source;    Globus
 │   │                   README.md lists them all with sizes

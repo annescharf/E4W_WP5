@@ -103,7 +103,11 @@ con <- rbindlist(lapply(have, function(w) {
 # window rather than a species that matters
 share <- con[, .(share = mean(p)), by = .(weighting, species)]
 share[, share := share / sum(share), by = weighting]
-top <- share[weighting == have[length(have)]][order(-share)]$species[1:min(12, uniqueN(share$species))]
+# head(), not [1:12]: uniqueN(share$species) counts species over ALL weightings
+# while the subscript indexes ONE of them, so a weighting with fewer species (ap
+# keeps only those with an abundance and a prevalence) produced NA species, which
+# then became blank factor levels and a blank row in the panel
+top <- head(share[weighting == have[length(have)]][order(-share)]$species, 12)
 share_pl <- share[species %in% top]
 share_pl[, w_f := factor(weighting, levels = have, labels = weight_label_v)]
 share_pl[, species := factor(species, levels = rev(top))]
@@ -134,6 +138,11 @@ p_share <- ggplot(share_pl, aes(x = 100 * share, y = species, fill = w_f)) +
 # Ties go to the later day, which is the more interesting one.
 dd  <- st[!is.na(dist_q90_km), .(n = max(n_infectious_day)), by = day][
           order(-n, -day)]$day[1]
+# without this the next line builds "..._dayNA.tif" and the script dies with a
+# missing-file error instead of saying what is actually wrong
+if (is.na(dd))
+  stop("no day of this run has community statistics - every species is latent on ",
+       "every day. Check the epidemiology table (01) and 09's stats file.")
 rs  <- lapply(have, function(w) rast(day_file(w, dd)))
 names(rs) <- have
 win <- ext(trim(rs[[1]]))

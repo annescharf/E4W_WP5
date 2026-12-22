@@ -337,7 +337,8 @@ weight_sentence <- function(epi = use_epi, wrap = NULL, w = community_weights) {
   if (is.null(wrap)) s else paste(strwrap(x = s, width = wrap), collapse = "\n")
 }
 
-# The weighting in three words, for titles and file-name tags.
+# The weighting in words, for figure titles and console messages. File names use
+# weight_tag() instead, so the name of a file and the name on its face cannot drift.
 weight_label <- function(w = community_weights)
   switch(w,
          step1 = "step 1: epidemiology only, no abundance",

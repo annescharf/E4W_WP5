@@ -76,12 +76,15 @@ script table, the settings, the run folders and the decisions behind them are in
 - **The epidemiology is real but uncalibrated** (since 2026-12-22).
   `01_epi_parameters.R` derives, per species, the probability *P* of reaching
   infectious viraemia, the latent period *L*, the infectious duration *D* and the
-  mean infectious intensity *I*, from the estimated viraemia curves in
-  `data/estimated_WNV_infection_parameters/`. Each species contributes
+  mean infectious intensity *I*, from the imputed viraemia curves at 6 log₁₀
+  PFU/mL in `data/estimated_WNV_infection_parameters/` — for 150 of the 191
+  kernel species and all 99 of the July Doñana run. Each species contributes
   *W = P·I·f* on each day, *f* being the fraction of the day inside *L … L+D*.
-  The curves are imputed and **uncalibrated**, so it is the ordering of species
-  that is usable, not the absolute level; every figure says so. The last
-  simulated input in the chain is gone.
+  The curves are **uncalibrated**, so it is the ordering of species that is
+  usable, not the absolute level; every figure says so. Host competence is the
+  `P·I` inside that weight: the old `AUC_above_PFU6` column and the `apc`
+  weighting it fed are gone (answered questions 4.4 and 4.5). The last simulated
+  input in the chain is gone with them.
 - **The surfaces are a reachability envelope, not a location.** The fitted
   kernels are excursion distances from the night roost, so a day surface says
   how far the virus *could* have been carried, not where the birds are
@@ -91,13 +94,6 @@ script table, the settings, the run folders and the decisions behind them are in
   the weighted community is far more concentrated than the unweighted one.
   Whether the eBird index is comparable *between* species is unanswered
   (`docs/open_questions.md` 4.2), so step 2 is a comparison, not a result.
-- **The epidemiology is real but uncalibrated** (since 2026-12-22). Latent
-  period, infectious duration, the probability of reaching infectious viraemia
-  and the infectious intensity come from imputed viraemia curves at 6 log₁₀
-  PFU/mL, for 150 of the 191 kernel species and all 99 of the July Doñana run.
-  The ordering of species is the usable part, the absolute level is not. Host
-  competence is `P·I` inside that weight; the old `AUC_above_PFU6` column and the
-  `apc` weighting it fed are gone (answered questions 4.4 and 4.5).
 - **Only species with a kernel from real tracking data are modelled** — there are
   no surrogate kernels, so a species without tracking data drops out.
 - **No mosquitoes and no migration.** A bird surface is not a risk map, and

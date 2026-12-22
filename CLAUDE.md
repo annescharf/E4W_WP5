@@ -1,5 +1,5 @@
 #Aim
-- intersect habitat suitability and dispersal kernels and estimate where the birds could be after day 1, 2, 3, etc. So for wetland X we choose 1000 random starting points for species Y and make the kernels for day one, these are weighted by habitat suitability. Than from where species Y would most probably be after day 1, choose random 1000 starting points, apply the kernels, weight them by habitat suitability obtaining the places where it would end up in day 2. Do this for all species present at wetland X, for the appropriate amount of days. Idea is to be able to enter any coordinates and number of days and obtain the results. To obtain the community of birds of a specific place, we probably also have to include date somehow.
+- intersect habitat suitability and dispersal kernels and estimate where the birds could be after day 1, 2, 3, etc. So for wetland X we choose 1000 random starting points for species Y and make the kernels for day one, these are weighted by habitat suitability. Than from where species Y would most probably be after day 1, choose random 1000 starting points, apply the kernels, weight them by habitat suitability obtaining the places where it would end up in day 2. Do this for all species present at wetland X, for the appropriate amount of days. Idea is to be able to enter any coordinates and number of days and obtain the results. To obtain the community of birds of a specific place, we probably also have to include date somehow. *(Implemented as grid CONVOLUTION, not random starting points — same quantity without the sampling noise, decided 2026-12-15; `06_validate_convolution.R` measures the gap. "The appropriate amount of days" is now each species' own infectious window, 4 or 5 days, from the epidemiology of 01.)*
 - in a second step we would take into account abundances. This way we can compare both approaches. *(Both steps exist since 2026-12-21: same run, different weights, `--weights=step1|ap`; 13 compares them. A third, `apc`, was removed on 2026-12-22 — host competence is now part of both.)*
 - for the deliverable we can than show examples for the selected hotspots or something like this
 - scripts should be written in the spillover/scripts folder
@@ -30,7 +30,9 @@ short form:
 - a default spillover run reads NOTHING from hsm/: the suitability maps and Europe.gpkg live in spillover/data/hsm_maps/ and spillover/data/europe/, and the 1 km grid comes from spillover/data/grid_template_1km.tif (grid_template()), so only spillover/ has to go to Globus (2026-12-21). The Esri land-cover classes stay in hsm/data/env/ and are read only by the comparison options (wet_source/urban_source = "esri", check_1)
 - spillover/local/kernels_test contains just data for two species, this is how it will look for all species and scripts can be based on this
 - spillover/data/kernels contains the kernel data for all species (191): same Studies/{Genus_species}/7_migration and 9_distance_fits folders as spillover/local/kernels_test, but as CSV (3_active_moves_cleaned.csv, 9_distance_fits_parameters.csv, 9_distance_fits_loo_comparison.csv) instead of the stan .rds files
-- spillover/data/abundance, contains weekly abundances for many species
+- spillover/data/abundance, contains weekly abundances for many species. All_Species_Merged.xlsx in it holds the WNV prevalence per species; its AUC_above_PFU6 competence column is NOT read any more (see the next line)
+- spillover/data/estimated_WNV_infection_parameters contains the estimated WNV infection parameters for 1597 bird species (WNV_uncalibrated_T6_dispersal_parameters.xlsx: probability of exceeding the 6 log10 PFU/mL viraemia threshold P, latent period L, infectious duration D, AUC excess, and mean infectious intensity I) plus details_table.txt, which explains the columns and prescribes the daily epidemiological weight W(s,d) = P(s) x I(s) x f(s,d). That txt is the instruction script 01 follows, and host competence is the P x I in it. The curves are imputed and UNCALIBRATED: the ordering of species is usable, the absolute level is not (delivered 2026-12-22)
+- the full list of input folders, with sizes, origins and which script reads each, is spillover/data/README.md
 
 #Details for the spillover/local/kernels_test folder
 Folder structure:
@@ -48,7 +50,7 @@ Applies to every project beneath it; a project's own CLAUDE.md wins where they d
 
 
 # Does and donts
-Never commit or push to any git repositroy. Only do this if I tell you so explicitly
+Never commit or push to any git repository. Only do this if I tell you so explicitly
 
 
 ## How code should be written

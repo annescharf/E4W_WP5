@@ -118,6 +118,48 @@ unsafe direction.
 
 ---
 
+> **Note on every day-1 community number in this section and below (added
+> 2026-12-22):** under the estimated epidemiology the day-1 community surface is
+> empty for every weighting, because the shortest latent period is 1.57 days.
+> The day-1 community figures here come from runs whose species were infectious
+> from day 1, and cannot be reproduced.
+
+## 5b. How much `stay_km` matters (2026-12-22)
+
+`stay_km` decides what counts as "the bird kept its roost" and therefore how much
+point mass sits at the origin of `K_roost`, so it controls how fast the chain
+spreads. It was set to 500 m for the raster (half a 1/120° cell) without a
+recorded justification. Because the observed roost displacement does **not**
+depend on it, it can be chosen by measurement instead: recompute `stay_share` at
+each threshold, re-chain as §5 does, and score against the observed q90 at
+lags ≥ 2. 99 July species, 470 species-lags, 10 000 draws, verdict set held
+fixed at the current definition.
+
+| `stay_km` | mean `stay_share` | median model/observed q90 | within 2× | median \|log₂ ratio\| |
+|--:|--:|--:|--:|--:|
+| 0.10 km | 0.35 | 1.305 | 62 % | 0.779 |
+| 0.25 km | 0.47 | 1.155 | 64 % | 0.728 |
+| **0.50 km** | **0.56** | **0.979** | **63 %** | **0.699** |
+| 1.00 km | 0.65 | 0.806 | 61 % | 0.737 |
+| 2.00 km | 0.74 | 0.578 | 53 % | 0.939 |
+
+**The chain is insensitive between 0.25 and 1 km** (typical error flat at
+0.70–0.74, within the noise) and degrades outside it — 30 % too wide at 100 m,
+42 % too narrow at 2 km. A finer sweep over 0.35–0.70 km puts the perfectly
+calibrated value near **0.47 km** and the minimum typical error at 0.50 km, so
+the value already in use is the right one. It is a measured default now, not an
+assumed one.
+
+Two caveats. The criterion uses the same roost positions as the model, so an
+error in the roost *definition* (`roosts.md` §5, nocturnal species) would not
+show up here. And the sweep varies one global number; a per-species threshold
+scaled to each species' own movement is a different rule and has not been tried.
+
+Reproduce it with `Rscript spillover/scripts/check_7_stay_km_sensitivity.R`
+(`--stay=` to sweep other thresholds, `--draws=` for more draws); it writes
+`stay_km_sensitivity_{fit}.csv/.png` next to 04's statistics. Method also in
+`roosts.md` §2.
+
 ## 6. The full-size run on simulated kernels (100 species)
 
 The point was never to learn about birds — every kernel in that set was invented
@@ -231,7 +273,10 @@ two. **This says something about the code, not about birds** — every kernel in
 that run was invented. The same table on the real kernels is the one that
 matters, and it is the first thing to look at when they arrive.
 
-One finding does carry over: **ten species had a modelled q90 of exactly zero**,
+One finding does carry over: **ten species had a modelled q90 of exactly zero**
+(`open_questions.md` 3.12 says eight; the run that produced the number has been
+deleted, so the discrepancy cannot be resolved and both figures should be read
+as "eight to ten of the 99" until the check is re-run),
 because their roost-fidelity share (0.72–0.94) keeps 90 % of the mass inside the
 start cells. q90 cannot resolve anything below one cell, so the validation metric
 is blind for high-fidelity species, and a finer quantile will be needed if the
@@ -268,11 +313,6 @@ prevalence, which made `apc` a community of one) is history — see
 
 ---
 
-> **Note on every day-1 number below (added 2026-12-22):** under the estimated
-> epidemiology the day-1 community surface is empty for every weighting, because
-> the shortest latent period is 1.57 days. Day-1 community figures in the
-> superseded sections come from runs whose species were infectious from day 1.
-
 ## 8. Superseded — Doñana, two species, June, 5 days (2026-12-15)
 
 > **Do not quote.** Produced before the two-level roost/reach chain (2026-12-16)
@@ -281,7 +321,9 @@ prevalence, which made `apc` a community of one) is history — see
 > current numbers are always in the run folder's
 > `days/conv_days_stats_*.csv` and `community/community_*_stats_*.csv`.
 
-Mallard and black stork, each counting equally (step 1):
+Mallard and black stork, each counting equally — which is what `step1` meant in
+December 2026; since 2026-12-22 it carries the epidemiological weight *P·I·f*,
+so species no longer count equally under it:
 
 | Day | 50 % of the probability within | 90 % within | Area holding 90 % |
 |:--|:--|:--|:--|

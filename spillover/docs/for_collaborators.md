@@ -193,6 +193,11 @@ which is what one would expect of something that had been compounding. The
 earlier, higher figures were partly an artefact of probability being
 redistributed across the map rather than flown there.
 
+(Measured in December 2026 on an eight-day run, under the epidemiology of the
+time. With the estimated parameters no species is propagated past day 5, so
+these are figures from a run that cannot now be repeated — the direction is the
+point, not the day-8 number.)
+
 ## Why not simulate
 
 - **Simulation is noisy at any affordable number of birds.** Measured against the
@@ -317,9 +322,9 @@ the fraction of the day inside *L … L+D*, so the window is never rounded to
 whole days. They are load-bearing — they set how long each species is propagated
 and how it is weighted. The curves are **imputed and uncalibrated**, so the
 relative ordering of species is the usable part and the absolute level is not.
-Over the 191 species with a kernel, *L* is at least 1.7 days and *L+D* at most
-4.2 (over the full delivery of 1597 species, 1.57 and 4.42), so no species is
-infectious on day 1 and none after day 5.
+Over the 150 of the 191 kernel species the table covers, *L* is at least 1.72
+days and *L+D* at most 4.23 (over the full delivery of 1597 species, 1.57 and
+4.42), so no species is infectious on day 1 and none after day 5.
 
 **Spread is validated against the birds themselves.** The modelled roost movement
 is compared, every run, against the roost-to-roost displacement measured directly
@@ -330,8 +335,11 @@ in the output.
 The comparison is genuinely out of sample beyond the first day: the roost-fidelity
 figure is measured from one-day movements, so days 2 onwards are a prediction the
 model has not been fitted to. Across all species and lags, the modelled 90th
-percentile is 0.93 times the observed one — close, and if anything slightly
-conservative — with about half of all species-days within a factor of two. The
+percentile is 0.94 times the observed one — close, and if anything slightly
+conservative — with about two thirds of all species-days within a factor of two
+(485 out-of-sample species-lags, re-measured 2026-12-22 over lags 1–6; the
+earlier 0.93 and "about half" were measured over lags 1–14, before the
+estimated epidemiology shortened every run to at most 5 days). The
 species that look too narrow are mostly birds whose observed roost movement is a
 few hundred metres, which a 1 km grid cannot resolve either way. The ratio is
 reported on every run, and a dedicated check — run when the kernels change rather

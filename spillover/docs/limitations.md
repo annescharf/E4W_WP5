@@ -110,4 +110,6 @@ have **decided to live with**; something still to be decided is an entry in
 - **Compute is hours, not minutes.** 100 species × 5 days at one site took 57
   minutes; Europe-wide across sites and months is firmly an HPC job, and no HPC
   script is written without asking first (6.5).
-- **Storage** is ~4000 rasters and 10–20 GB per outbreak site.
+- **Storage** is about 1100 rasters and 3 GB per run folder (measured on the
+  74-species, 10-day Doñana runs `rc3b151` and `r565fb5`), and a site collects
+  several run folders. At 99 species × 5 days a folder will be smaller.

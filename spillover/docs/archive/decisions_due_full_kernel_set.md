@@ -1,6 +1,10 @@
 # Three decisions due now that the full kernel set is here
 
-> **DECIDED 2026-12-19 (user): all three as recommended below, and implemented.**
+> **ARCHIVED.** The three decisions were taken on 2026-12-19 and implemented; the
+folder and script names below predate the layout of 2026-12-21 (`data_spillover/`,
+"05 (was 07b)"). Left here as it was written, as the record.
+
+**DECIDED 2026-12-19 (user): all three as recommended below, and implemented.**
 > 1. `tail_rule` stays `quantile_obs` at 99.9 %, and the truncated mass is now a
 >    reported column (`mass_truncated`) in the statistics of 05 (was 07b) and 09.
 > 2. `kernel_pick` stays `"best"` (lowest LOOIC); `read_fits()` additionally

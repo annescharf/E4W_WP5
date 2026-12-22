@@ -91,7 +91,7 @@ source(file.path("spillover", "scripts", "00_settings.R"))
 
 ghsl_release <- "R2023A"      # JRC release
 # ghsl_epoch comes from 00_settings.R and must NOT be defined again here: a local
-# copy would shadow it, so 03 would download one epoch and 10 look for another.
+# copy would shadow it, so 02 would download one epoch and 10 look for another.
 pop_res      <- "30ss"        # "30ss" (~1 km, ~300 MB) or "3ss" (~100 m, several GB)
 timeout_s    <- 3600          # the global files are large
 

@@ -156,7 +156,7 @@ if (all(file.exists(sf))) {
     seasonal_ge_thr       = sum(in_ram & sv >= thr, na.rm = TRUE),
     permanent_ge_thr      = sum(in_ram & pv >= thr, na.rm = TRUE),
     seasonal_only_layer   = sum(in_ram & sv >= thr & pv < thr, na.rm = TRUE),
-    start_cells_02_rule   = sum(in_wet, na.rm = TRUE),
+    start_cells_03_rule   = sum(in_wet, na.rm = TRUE),
     start_cells_seas_only = sum(in_wet & sv >= thr & pv < thr, na.rm = TRUE))
   print(seas)
   cat("\n  seasonal_only_layer   = each layer thresholded on its own (what the layer adds)\n",

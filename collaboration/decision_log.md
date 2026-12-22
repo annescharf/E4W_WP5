@@ -6,6 +6,10 @@ the spillover component; an `hsm/` decision belongs here too — say which
 pipeline it is in the heading. Nothing here is deleted: a reversal is a new
 entry plus one line added to the old one.
 
+Entries sit by the date the decision was **made**. One written down later than
+that carries "recorded late" in its heading and sits where the decision belongs,
+not where it was typed.
+
 Format: **date — who** · what was decided · why · what it changed.
 "Who" is the person who decided; `assistant default` means the code does this
 because nobody said otherwise, and it is open to being overruled.
@@ -14,6 +18,95 @@ How to use this file, and the rest of the shared record:
 [`working_together.md`](working_together.md).
 
 ---
+
+## 2026-12-22 — Anne Scharf (asked) · `stay_km` stays at 500 m, now because it was measured
+
+Asked why `stay_km` is 500 m and what another value would do. Two answers.
+
+**Why it was 500 m: nobody wrote it down.** It was in the code before today, it
+has no entry in this log, and the only justification anywhere was the inline
+comment "~half a cell" — i.e. it was chosen for the raster (1/120° ≈ 0.927 km),
+not for the birds. That is an unrecorded default of exactly the kind this log
+exists to prevent.
+
+**What another value does: measured, and 500 m wins.** The observed
+roost-to-roost displacement does not depend on `stay_km`, so the threshold can
+be scored objectively — recompute `stay_share` at each candidate, re-chain as
+`check_6` does, and compare the modelled q90 against the observed one at
+lags ≥ 2, which is out of sample because `stay_share` is calibrated on lag 1.
+Over the 99 July species and 470 species-lags, with the verdict set held fixed:
+
+| `stay_km` | median model/observed q90 | within 2× | median \|log₂ ratio\| |
+|--:|--:|--:|--:|
+| 0.10 km | 1.305 | 62 % | 0.779 |
+| 0.25 km | 1.155 | 64 % | 0.728 |
+| **0.50 km** | **0.979** | **63 %** | **0.699** |
+| 1.00 km | 0.806 | 61 % | 0.737 |
+| 2.00 km | 0.578 | 53 % | 0.939 |
+
+The chain is **insensitive between 0.25 and 1 km** and degrades outside it (30 %
+too wide at 100 m, 42 % too narrow at 2 km). A finer sweep puts the perfectly
+calibrated value at about 0.47 km, and 0.50 km minimises the typical error over
+0.35–0.70 km. **Decision: leave it at 0.5 km** — the raster-convenient value is
+also the calibrated one, and moving it to 0.47 would be false precision inside a
+flat optimum.
+
+Recorded in `validation.md` §5b, `roosts.md` §2 and the comment on `stay_km` in
+`00_settings.R`, which no longer claims the value was never varied. Caveats on
+the record: the criterion rests on the same roost positions as the model, so it
+cannot detect an error in the roost definition (open question 3.14); and it
+varies one global number, not the rule — a per-species threshold scaled to each
+species' own movement is untried.
+
+The sweep is in the repository as `spillover/scripts/check_7_stay_km_sensitivity.R`
+(added the same day, on request), so the numbers are reproducible rather than
+quoted. Unlike `check_6` it does **not** assert: it is a sweep, not a pass/fail,
+and it always includes the value in use so the table says where we stand.
+
+## 2026-12-22 — Anne Scharf (asked) · What a roost is, written down — and nocturnal species are an open gap
+
+Asked how roosts are defined, how "the same roost" is told from a new one,
+whether the criterion is species-specific, and whether nocturnal species were
+inverted. Answering it needed no code change; it needed the definition written
+down, because it was spread across a delivered CSV, one setting and two scripts.
+New document `spillover/docs/roosts.md`, registered in `docs/README.md`.
+
+What it records, all of it pre-existing behaviour rather than new decisions:
+
+- **A roost is the median NIGHT position of a day cycle**, nautical dawn to
+  nautical dawn. We do not compute it: it arrives as `x_1, y_1`, one row per day
+  cycle, in the kernel developer's `3_active_moves_cleaned.csv`. We never see a
+  raw fix. A roost here is a daily summary statistic, not a place.
+- **"Stayed" is one distance threshold and nothing else**: consecutive cycles
+  whose roosts are < `stay_km` = 500 m apart. No clustering, no site identity, no
+  revisitation — a bird alternating between two roosts 2 km apart scores
+  `stay_share` 0 although it only ever uses two.
+- **The threshold is global, the result is per species.** 500 m is half a grid
+  cell (1/120° ≈ 0.927 km), chosen for the raster and never varied; `stay_share`
+  is measured per species and runs 0.15–0.98 over the July Doñana 99, median
+  0.56. A threshold scaled to each species' own movement would be defensible and
+  has not been tried.
+
+**The gap, raised as open question 3.14 (🔴):** nothing in `spillover/` treats a
+nocturnal species differently — there is no diurnality flag anywhere. The kernel
+developer's answer says the excursion is measured "from the median night
+position to day locations *(for diurnal species)*", and **that parenthesis was
+never followed up**; it is not in `kernels/questions.md`, so it was never asked.
+If one rule was applied to all 191 species, then for a nocturnal bird the anchor
+is the centre of its active night range rather than its roost, and `sl_max` is an
+offset between two places rather than an excursion radius. The validation would
+not catch it, because `check_6` builds model and benchmark on the same anchor.
+
+Measured, so the size of it is on the record: five species of the July Doñana
+run are nocturnal or crepuscular (*Asio flammeus*, *Bubo bubo*, *Gallinago
+gallinago*, *Ixobrychus minutus*, *Nycticorax nycticorax*). They move less and
+stay put more than the other 94 (median `stay_share` 0.74 against 0.55, median
+excursion 0.61 km against 2.80 km) — consistent with the swap, but equally with
+the genuine ecology of owls, bitterns and snipe, and with n = 5 the comparison
+cannot settle it. They hold 3.6 % of the `step1` weight and 2.4 % of `ap`, and
+only the night heron carries any `ap` weight, so no Doñana number turns on it
+today. It should be asked of the kernel developer before the deliverable claims
+the kernels are species-appropriate.
 
 ## 2026-12-22 — Anne Scharf · The real WNV infection parameters replace the simulated epidemiology, and competence with it
 
@@ -36,8 +129,10 @@ mix"). What changed:
   infectious intensity (AUC excess ÷ infectious duration), *f* the fraction of
   day *d* inside the window *L … L+D*. `epi_weights()` in `00_settings.R`
   computes it and returns *f*, *P* and *I* beside it; 07, 08 and 09 pick it up
-  unchanged because the function was already the single place the epidemiology
-  entered. `infectious_from_day` is now *L* and `infectious_to_day` *L+D*; the
+  so the epidemiology still enters the chain through one function. 07 and 09
+  needed only their wording changed; 08 lost its competence branch, its
+  `status_apc` / `a_apc` machinery and renamed the weight column `infectious` to
+  `epi_weight`, and `check_5`, which read that column, had to follow. `infectious_from_day` is now *L* and `infectious_to_day` *L+D*; the
   placeholder's `incubation_days + transmission_days` split has no counterpart
   in the data and is gone.
 - **P·I applies to every weighting, `step1` included** (user, asked
@@ -48,28 +143,65 @@ mix"). What changed:
   `All_Species_Merged.xlsx` in as host competence; the new *I* is the AUC above
   the *same* 6 log₁₀ PFU/mL threshold divided by the infectious duration, so
   `apc` would have counted competence twice. `community_weights = "apc"` now
-  stops with that message, 08 writes two tables and 13 compares two. This
-  answers open questions **4.5** (yes, the new table replaces
+  stops with that message, 08 writes two tables and 13 compares two.
+  `All_Species_Merged.xlsx` is still read by 08, for prevalence (`global_ratio`)
+  alone.
+
+  *(Confirmed by the data provider later the same day: a "clarification" added
+  to the foot of `details_table.txt` says that P "substitutes AUC above 6
+  PFU/ml.....this was one of your questions.....now is a continuum and you will
+  be able to play with more species." So the removal rests on the provider's own
+  statement, not only on our reading that I is the AUC above the same threshold.
+  Measured: the old column is > 0 for 11 of the 99 July species, P for all 99.
+  No code changed — the formula W = P x I x f is the same one the txt
+  prescribed before the clarification.)*
+
+  This answers open questions **4.5** (yes, the new table replaces
   `AUC_above_PFU6`) and **4.4** (the column is not used any more); both moved
   to `answered_questions.md`.
 - **`n_days_max` is 6 instead of 14.** The longest window in the delivery is
   4.42 days, and the txt says there is no need to model more than 5 days of
   dispersion. The cap stays one day above the data so it is a guard rail, not a
-  silent truncation. Because *L* ≥ 1.57 d, **no species is infectious on day 1**
-  and the day-1 community surface is empty for every weighting.
+  silent truncation (**assistant default**: the txt allows 5 or 6, and 6 was
+  chosen so the cap never binds on the delivered data). Because *L* ≥ 1.57 d,
+  **no species is infectious on day 1** and the day-1 community surface is empty
+  for every weighting.
+- **The latent period is a weight, not a delay.** 07 propagates every species
+  from day 1; the days inside *L* simply carry W = 0. A bird that becomes
+  infectious on day 3 is therefore infectious wherever three days of dispersal
+  have taken it, not back at the wetland. This was already how the code worked,
+  but with *L* ≥ 1.57 d it is now the most load-bearing assumption of the
+  epidemiology — it is what makes the day-3 surface wide rather than a one-day
+  kernel — so it is written down here rather than only in a code comment.
+  A species whose window is longer than `n_days_max` is truncated and 07 says
+  so; one with a degenerate window (end ≤ start) is flown for one day at
+  weight 0.
 - **Names.** The delivery follows a newer checklist than the kernel folders, so
   142 of the 191 kernel species match outright. `01_epi_parameters.R` carries a
   list of **8 genus changes of the same bird** (*Larus ridibundus* →
   *Chroicocephalus ridibundus*, *Ixobrychus minutus* → *Botaurus minutus*,
   *Anthropoides virgo* → *Grus virgo*, *Grus vipio* → *Antigone vipio*,
   *Accipiter gularis* → *Tachyspiza gularis*, and the three other *Larus*),
-  taking it to 150. The remaining 41 are mostly Neotropical and Australasian
-  birds the table does not cover; **none of them is in the 99-species July 2025
+  taking it to 150. The remaining 41 are non-European birds the table does not
+  cover — mostly Neotropical and Nearctic, with a handful of African and Asian
+  hornbills and vultures (only two are Australasian); **none of them is in the 99-species July 2025
   Doñana run**, so the epidemiology filters nobody there (bears on 4.11).
+  **Assistant default:** the synonym list is the assistant's own. Every entry is
+  a genus change with an unchanged epithet, which is what makes it safe to apply
+  automatically; anything else is reported as uncovered and never guessed. It
+  decides whether 8 of the 191 species get an epidemiology at all, and one of
+  them — *Ixobrychus minutus* — is in the live Doñana run, so it is worth a
+  second pair of eyes.
 - **Verified** against the worked example of `details_table.txt`: for
   *Acanthis flammea* the script reproduces f = 0.000, 0.188, 1.000, 0.867,
   0.000 and W = 0.000, 0.095, 0.504, 0.437, 0.000, total 1.036, to three
-  decimals. 01, 07 (two species), 08 and 09 were run end to end on Doñana.
+  decimals. 01, 04 and 08 have been run and their outputs are on disk
+  (`results/epidemiology/`, `results/kernels/step_stats/rfc291e/`, and the two
+  weights tables under `r00b900/community/`). 07, 09, 10, 11, 12 and 13 were
+  exercised on a two-species Doñana run to prove the chain end to end, and that
+  run folder was then DELETED so a 2-species result could not be mistaken for a
+  99-species one — so **no full run of this epidemiology exists yet**: 05
+  onwards still has to be run before there is a figure to quote.
 - **The run hash changed** (`epi_digest` is a digest of the table's contents,
   and `epi_missing` was added to `run_settings`): Doñana July 2025 is now
   `r00b900`. Every day surface has to be recomputed — which is the point of
@@ -89,8 +221,6 @@ if a run on species the table does not cover is planned.
 species is usable and the absolute level is not. Every figure says so, and
 question 4.6 (single numbers or distributions) is unchanged — the delivery gives
 conditional means, not spreads.
-
----
 
 ## 2026-12-22 — Anne Scharf (asked), the fixes an assistant default · Every script and document audited against the code
 
@@ -303,6 +433,11 @@ filters nothing because 01 simulates a row per species with a kernel. Recorded a
 `open_questions.md` 4.11 and as a comment on `kernel_species()` in
 `00_settings.R`, which is where the species set is built.
 
+*(Superseded 2026-12-22: the epidemiology is no longer simulated. It covers 150
+of the 191 kernel species and all 99 of the July run, so it still filters
+nobody at Doñana, and `apc` is gone — the split is 99 for `step1`, 29 for `ap`.
+See the entry at the top of this file.)*
+
 ## 2026-12-21 — Anne Scharf · Open questions and answered ones live in two files
 
 `open_questions.md` had grown to 49 rows of which 11 were settled, so the list
@@ -422,6 +557,11 @@ and `--weights=step1|ap|apc` picks which. Four sub-decisions:
   those 11 also has an abundance layer and a prevalence — so `apc` is a community
   of one bird. It is produced to show the problem (question 4.4), not
   to be used.
+
+  *(Reversed 2026-12-22: `apc` was removed altogether. Host competence is the
+  `P·I` of the estimated WNV infection parameters, inside the daily weight of
+  every weighting, so a separate competence factor would double-count it. See
+  the entry at the top of this file.)*
 
 Measured, four test species: the abundance-weighted community is far more
 concentrated — 90 % within 1.2 km of the wetland on day 4 against 7.6 km —

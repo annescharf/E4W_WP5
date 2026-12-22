@@ -76,7 +76,8 @@
 ### Run from the project folder (e4w), after 09 (and 10 for fig 4):
 ###   Rscript spillover/scripts/12_result_figures.R 2020
 ###   Rscript spillover/scripts/12_result_figures.R 2020 --days=2,3,4 --site=Donana
-###   (--days= must name days the run actually has: 4 or 5 of them since 2026-12-22)
+###   (--days= must name days the run actually has: 1-5 since 2026-12-22. Day 1 is
+###    always empty and day 2 nearly so - every species is still latent then)
 ###   --named=N how many species to name in figure 3; --weights= which community
 
 suppressPackageStartupMessages({
@@ -676,7 +677,10 @@ p4 <- if (!file.exists(urb_file)) {
   # Quoting it as "the nearest town is N km away" contradicted the panel below,
   # which ranks urban AND suburban patches and so lists one at 0 km. The closest
   # the community gets is a statement about the run and is reported as such.
-  near <- min(com_arr[live & is.finite(dist_nearest_urban_km)]$dist_nearest_urban_km)
+  # suppressWarnings: an empty vector is the real answer "the community never
+  # reaches an urban centre", and the is.finite() test below handles the Inf
+  near <- suppressWarnings(
+    min(com_arr[live & is.finite(dist_nearest_urban_km)]$dist_nearest_urban_km))
   wrap_plots(Filter(Negate(is.null), list(p_arr, p_pat)), ncol = 1,
              heights = c(1, max(0.35, min(1, 0.1 * n_pat)))) +
     anno("When does the virus reach a town?",

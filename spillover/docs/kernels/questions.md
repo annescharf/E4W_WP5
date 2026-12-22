@@ -143,6 +143,12 @@ that, and before scaling to hundreds of species.
 
 ## What we assume meanwhile
 
+> **Snapshot of 2026-12-15; do not read as current.** Several of these have been
+> decided since and some are no longer what the code does (the tail cut-off, for
+> one, is now the empirical 99.9 % of observed steps, not the 99 %). The live
+> list is `spillover/docs/open_questions.md`, with the settled ones in
+> `answered_questions.md`. Left as written, as the record.
+
 So the code runs, it currently assumes: `sl_` is a daily step; maximum daily
 distance (`sl_`) rather than median; the kernel with the lowest LOOIC;
 posterior medians; cut-off at the 99 % distance; no stationary days; one kernel

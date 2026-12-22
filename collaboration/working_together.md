@@ -104,7 +104,7 @@ you, not background reading:
 
 ## 5. What the other side needs to be able to run anything
 
-A fresh clone plus these folders from Globus (sizes as of 2026-12-21):
+A fresh clone plus these folders from Globus (sizes as of 2026-12-22):
 
 | Folder | Size | Needed for |
 |---|---|---|
@@ -117,9 +117,9 @@ A fresh clone plus these folders from Globus (sizes as of 2026-12-21):
 | `spillover/data/ghsl/` | 1.0 GB | 02, 10 — urban layers; or run 02, which downloads them |
 | `spillover/data/grid_template_1km.tif` | 97 kB | 02 — the ~1 km grid; rebuilt from a suitability map if deleted |
 | `spillover/data/europe/Europe.gpkg` | 1.3 MB | every map, and the land filter in 03 |
-| `spillover/results/` | 3.3 GB | only to look at a finished run; everything in it can be rebuilt |
+| `spillover/results/` | 6.4 GB | only to look at a finished run; everything in it can be rebuilt |
 
-Sizes measured 2026-12-21; `spillover/data/README.md` says the same per folder,
+Sizes measured 2026-12-22; `spillover/data/README.md` says the same per folder,
 with what each one is and where it came from. The abundance folder dominates the transfer and the
 chain reads one week of it per run: `abundance_week()` names the exact file, so
 ask for `{Genus_species}/weekly_index_{date}.tif` rather than the whole tree if

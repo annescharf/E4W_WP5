@@ -5,6 +5,13 @@ output:
 ---
 # Which kernel files we need, per species
 
+> **Delivered 2026-12-17, and this request is closed.** What arrived is
+> `9_distance_fits_parameters.csv` and `9_distance_fits_loo_comparison.csv` per
+> species for 191 species (`spillover/data/kernels/`), not the whole-set summary
+> and diagnostics tables asked for below. Nothing in the chain needs them, so
+> they were not chased. Left here as the record of what was asked.
+
+
 For Nina. 2026-12-16.
 
 What we need is **one small table per species plus four tables for the whole

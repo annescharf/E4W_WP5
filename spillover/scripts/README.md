@@ -172,12 +172,13 @@ The numbering says so: `check_N_*` instead of a step number.
 
 | Script | What it is for | Output (`spillover/results/…`) |
 |---|---|---|
-| `check_1_built_patches.R YEAR` | built-up patches with ≥ 1 km² built area, from the Esri shares of HSM 05a. The urban side of the model uses GHS-SMOD (02/09) instead, so this is a description of the landscape | `layers/{region}/built_*` |
+| `check_1_built_patches.R YEAR` | built-up patches with ≥ 1 km² built area, from the Esri shares of HSM 05a. The urban side of the model uses GHS-SMOD (02/10) instead, so this is a description of the landscape | `layers/{region}/built_*` |
 | `check_2_plot_layers.R YEAR` | one map per layer of 03 and check 1 | `layers/{region}/plots/` |
 | `check_3_patch_summary.R YEAR` | number and size of patches per layer | `layers/{region}/patch*_{year}.csv` |
 | `check_4_compare_wet_sources.R YEAR` | compares the wet-part definitions (Esri year, Esri persistence, PROBA) that 03 has written — the evidence behind `wet_source`. Needs 03 run once per source | `layers/{region}/compare_wet_sources*` |
 | `check_5_kernel_cases.R` | the kernel chain, days 1–5, for four contrasting species: small vs large daily step, rarely vs often changes roost. Single point start, blank grid, so the two numbers that drive the spread (kernel window and `stay_share`) can be seen separately. Three steps, each adding one layer: **step 1** the kernel alone, **step 2** + a habitat field applied once a day as in 07, **step 3** + the epidemiology (own day count per species, days drawn at weight × probability, so latent days are blank; the panel titles give the infectious fraction of the day and the weight *W = P·I·f* separately). Steps 2–3 end each row with a panel of the habitat field. Each step is drawn **twice**, six figures in all: once **per case** (`check_kernel_cases*.png`), every row on its own window and colour scale — the only way to see a species whose surface is orders of magnitude smaller than its neighbour's, and carrying the 90 %, 95 % and 99 % circles, whose spacing is the weight of the tail; and once with **all cases on one scale** (`check_kernel_cases_same_scale_{fit}.png`, `..._habitat_same_scale_{fit}.png`, `..._epi_same_scale_{fit}.png`), where one window (the 90 % distance of the widest case on its last day, so the figure is zoomed into the 90 % rather than out to the 99 %), one **cell size** and one colour scale hold for every row. The chain itself cannot run on a common grid — a 1209 km kernel window is not computable at 0.8 km — so the finished surfaces are re-gridded for drawing: a row computed more finely is summed into the common cells, a row computed more coarsely is drawn in blocks of its own cell size, and nothing is interpolated. The second kind is comparable pixel for pixel, at the price of the compact cases being a few cells wide and the widest being visibly blocky; `--sharedzoom=`, `--sharedcells=` and `--shareddecades=` move its window, its grid and its colour range. The field is synthetic and identical for all four species — not a habitat model, and no relation to any species; the real maps enter at 05 and 07. The epidemiology is the estimated, uncalibrated table of 01, so each species runs for its own 4–5 day window. Also **asserts** the kernel machinery against independent references: `conv_fft` vs a direct convolution, a delta kernel, the kernel's total mass vs the analytic truncated CDF, and the kernel matrix vs a Monte Carlo draw. It exits non-zero if any of them disagrees. The CSV carries the radial quantiles of every case and day, `q95_km` among them. Needs 04 and 01 | `kernels/step_stats/{step_hash}/check_kernel_cases*.png`, `check_kernel_cases_{fit}.csv` |
 | `check_6_roost_chain.R` | checks the **chained** roost kernel against the tracking data: Monte-Carlo-chains `K_roost = (1-stay)·K + stay·δ` for lags 1…`n_days_max` and compares its q90 against the roost displacement 04 measured at the same lag. Lag 1 is calibration (`stay_share` is fitted on it); lags ≥ 2 are out of sample. Exits non-zero if the out-of-sample median ratio leaves [0.5, 2.0]. Species whose observed q90 is under one grid cell are flagged `below_grid` and left out of the verdict. Needs 04 | `kernels/step_stats/{step_hash}/roost_chain_check_*` |
+| `check_7_stay_km_sensitivity.R` | asks whether `stay_km` is the right value. The observed roost displacement does not depend on it, so it can be chosen by measurement: for each candidate threshold it recomputes `stay_share` from the raw lag-1 displacements, re-chains as check_6 does, and scores the modelled q90 against the observed one at lags >= 2. Does **not** assert - it is a sweep, not a pass/fail. The value in use is always included in the sweep. `--stay=` a comma-separated list of km, `--draws=`. Needs 04 | `kernels/step_stats/{step_hash}/stay_km_sensitivity_*` |
 
 Checks 1–3 run with `run_site.sh … --layers`; checks 4, 5 and 6 are run by hand.
 
@@ -255,12 +256,13 @@ where it came from.
 
 | Input | Folder | Read by |
 |---|---|---|
-| dispersal kernel fits (191 species) | `data/kernels/Studies/{Genus_species}/` | 04, `read_fits()` |
-| weekly eBird abundance, prevalence and competence | `data/abundance/` | 08 |
+| dispersal kernel fits (191 species) | `data/kernels/Studies/{Genus_species}/` | 01 (the folder names are the species list), 04, `read_fits()` |
+| estimated WNV infection parameters (1597 species) + `details_table.txt` | `data/estimated_WNV_infection_parameters/` | 01 |
+| weekly eBird abundance and WNV prevalence (`All_Species_Merged.xlsx`; its `AUC_above_PFU6` competence column is **no longer read**) | `data/abundance/` | 08 |
 | Ramsar polygons (RSIS) | `data/ramsar/features_published/` | 03; downloaded by 02 |
 | PROBA/CGLS water (Zenodo 11164943) | `data/ERProbaLLC2019Water/` | 03; downloaded by 02 |
 | GHS-SMOD / GHS-POP, as downloaded | `data/ghsl/` | 02 downloads them, 10 uses the result |
-| habitat suitability maps, `{set}/{Genus_species}_{MM}.tif` | `data/hsm_maps/` | 03 (grid), 05, 07 |
+| habitat suitability maps, `{set}/{Genus_species}_{MM}.tif` | `data/hsm_maps/` | 01 (the `has_hsm_*` columns), 03 (grid), 05, 07 |
 | the ~1 km grid, geometry only | `data/grid_template_1km.tif` | 02; written from a suitability map by `grid_template()` on first use |
 | Esri land-cover classes (HSM 05a output) | `hsm/data/env/landcover_annual_classes/` — **not** part of the spillover data set | only the comparison paths: `wet_source = "esri"` (03), `urban_source = "esri"` (10), `check_1`, and the parked Copernicus script |
 | land polygons | `data/europe/Europe.gpkg` | 03 and every map |
@@ -362,7 +364,8 @@ missing from the table as an error, and the message says what the dropped ones
 were worth in step 1. At Doñana in July: 74 of the 99 species have a weekly eBird layer, the index is
 > 0 at the wet cells for 42 of them, 46 have a prevalence, and **29 have both**,
 so `ap` is a community of 29. The 70 that drop
-out of `ap` are 71 % of the step-1 community, so the two approaches differ in who
+out of `ap` are 71 % of the species in the step-1 community and about 74 % of
+its weight summed over the days, so the two approaches differ in who
 is in them as much as in how they are weighted (questions 4.1, 6.1). The
 epidemiology filters nobody at Doñana: all 99 species of the July run have WNV
 infection parameters (one, *Ixobrychus minutus*, through the synonym
@@ -482,6 +485,9 @@ of `run_hash`, so changing them produces a new run folder.
   Do NOT compare run folders across this change to measure it: `r6751da` predates
   the normalisation *and* several settings additions, so the difference between
   the folders is not attributable to any one of them.
+  Both A/B figures were measured on an eight-day run under the epidemiology of
+  the time; with the estimated parameters nothing is propagated past day 5, so
+  the day-8 columns cannot be reproduced — the direction is what they show.
   07 reports `share_unreachable` and `mean_reachable_suit` per day so the
   normalisation can be audited; `mean_suit_of_surface` (formerly
   `mean_suit_where_defined`) is the surface's own mean suitability.
@@ -491,11 +497,13 @@ of `run_hash`, so changing them produces a new run folder.
   needs a roost-to-roost kernel, which is modelled as
   `K_roost = (1-stay)·K_excursion + stay·δ(0)` with `stay_share` from 04. It is
   not independently fitted. `check_6_roost_chain.R` tests it against the observed
-  roost displacement at every lag: out of sample (lags ≥ 2) the median
-  model/observed q90 ratio is 0.93, with 51 % of species-lags within a factor of
-  2. The ~23 species that look persistently too narrow are high-fidelity birds
-  whose observed q90 is 0.05–0.46 km, i.e. below one grid cell — they cannot be
-  resolved on this grid rather than being mis-modelled. Refitting a true
+  roost displacement at every lag: out of sample (lags ≥ 2, 485 species-lags)
+  the median model/observed q90 ratio is 0.94, with 64 % of species-lags within
+  a factor of 2. The 5 species flagged `below_grid` are high-fidelity birds
+  whose observed q90 is 0.05–0.49 km, i.e. below one grid cell — they cannot be
+  resolved on this grid rather than being mis-modelled, and they are kept out of
+  the verdict. (Re-measured 2026-12-22 over lags 1–6; the earlier 0.93 / 51 %
+  were over lags 1–14, before `n_days_max` dropped to 6.) Refitting a true
   roost-to-roost kernel is the better answer and belongs in the kernel delivery;
   until then the check is the guard.
 
