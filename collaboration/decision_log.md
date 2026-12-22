@@ -15,6 +15,28 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-22 — assistant default · A figure takes its window from the last day that HAS a surface
+
+`run_site.sh Donana` failed at step `09_ap` (run `20261222_003526`), after every
+raster and CSV had been written, in the figure block: `win <-
+ext(trim(com_list[[n_days_run]]))`, and `trim()` errors on an all-NA raster
+("only cells with NA found"). Day 10 is all NA under `ap` because the only two
+species still being propagated that day — *Circus cyaneus* and *Falco
+columbarius* — are winter visitors with an eBird abundance of 0 at Doñana in
+July, so every weight is 0. That is the right answer, and 09 already warns about
+it; what was wrong is that the map insisted on drawing that day.
+
+09 and 10 now pick the window from the **last day with any non-NA cell**, falling
+back to the full grid, which is what 12 already did (`live_days`). Nothing about
+the model changed — the surfaces of the failed run are valid — and no step
+before 09 has to be re-run: `run_site.sh Donana 2020 --from 09 --weights=ap`.
+13 was left alone: it chooses the day with the most infectious species, which
+cannot be an empty one.
+
+Whether the chain should instead stop at the last day somebody is infectious is a
+real question, not a bug; it is now **open question 3.13** and the trailing empty
+days stay, written as zero surfaces with `total_weight = 0`.
+
 ## 2026-12-21 — Anne Scharf (asked), format an assistant default · `run_site.sh` times every step
 
 Asked for: a table of how long each script took, as a guide to how long the next

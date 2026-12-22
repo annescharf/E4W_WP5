@@ -305,7 +305,15 @@ land  <- vect(eu_file)
 # the window to be readable as an outline
 urb_poly <- as.polygons(classify(um, cbind(c(1, 2, 3), c(1, 1, NA)), others = NA),
                         dissolve = TRUE)
-win <- ext(trim(rast(com_file(n_days_run))))
+# Map window: the last day that HAS a surface, not simply the last day - under a
+# step-2 weighting the final days can be all NA (every weight 0), and trim()
+# errors on an all-NA raster. Same fix as 09_community_surface.R (2026-12-22).
+com_r <- lapply(seq_len(n_days_run), function(dd) rast(com_file(dd)))
+live_days <- which(vapply(com_r,
+                          function(r) any(!is.na(values(r, mat = FALSE))), TRUE))
+win <- if (length(live_days)) ext(trim(com_r[[max(live_days)]])) else ext(com_r[[n_days_run]])
+if (!length(live_days))
+  warning("no day has a surface: the maps use the full community extent as window")
 start_pts <- vect(as.matrix(cells[, .(lon, lat)]), crs = "EPSG:4326")
 
 allv <- unlist(lapply(seq_len(n_days_run), function(dd) {

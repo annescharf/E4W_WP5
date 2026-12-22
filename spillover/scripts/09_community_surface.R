@@ -326,7 +326,19 @@ print(dcast(contrib[, .(p = sum(p)), by = .(day, species)], day ~ species, value
 # ---- figure ---------------------------------------------------------------------------------
 land <- vect(eu_file)
 start_pts <- vect(as.matrix(cells[, .(lon, lat)]), crs = "EPSG:4326")
-win <- ext(trim(com_list[[n_days_run]]))
+# Map window: the extent of the last day that HAS a surface, not simply the last
+# day. Under a step-2 weighting the final days can be empty - at Donana in July
+# the only species still propagating on day 10 (Circus cyaneus, Falco
+# columbarius) are winter visitors with abundance 0, so every weight is 0 and
+# the day-10 raster is all NA. trim() errors on an all-NA raster ("only cells
+# with NA found"), which is how this script died on 2026-12-22 for --weights=ap
+# after writing every output. 12_result_figures.R already picks its window this
+# way (live_days); 09 and 10 now do the same.
+live_days <- which(vapply(com_list,
+                          function(r) any(!is.na(values(r, mat = FALSE))), TRUE))
+win <- if (length(live_days)) ext(trim(com_list[[max(live_days)]])) else ext(grid)
+if (!length(live_days))
+  warning("no day has a surface: the maps use the full common grid as window")
 allv <- unlist(lapply(com_list, function(r) { v <- values(r, mat = FALSE); v[!is.na(v)] }))
 lims <- prob_lims(allv)        # fixed floor, see 00_kernel_functions.R
 
