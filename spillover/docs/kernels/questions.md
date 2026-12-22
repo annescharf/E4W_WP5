@@ -6,9 +6,12 @@
 > (per species, day by day) and 09 (the community surface). The text is left
 > as it was written.*
 
-Revised 2026-12-15. **Answered by Nina:** `kernel_questions_answer_Nina.md`.
+Revised 2026-12-15. **Answered by Nina:** [`answers_Nina.md`](answers_Nina.md)
+(written as `kernel_questions_answer_Nina.md`; the files were renamed with the
+folder on 2026-12-21).
 What those answers settle, and what is still open, is audited in
-`kernel_answers_audit.md` — read that one first.
+[`audit.md`](audit.md) (written as `kernel_answers_audit.md`) — read that one
+first.
 
 Context: the dispersal kernels feed the E4W spillover step. A WNV outbreak is
 detected at a wetland; we ask how far the bird community of that wetland could

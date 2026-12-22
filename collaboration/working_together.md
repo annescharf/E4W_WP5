@@ -111,6 +111,7 @@ A fresh clone plus these folders from Globus (sizes as of 2026-12-21):
 | `spillover/data/kernels/` | 1.1 GB | 04 onwards — nothing runs without it |
 | `spillover/data/hsm_maps/2025/` | 34 GB | 03, 05, 07 — the suitability maps, one folder per run year |
 | `spillover/data/abundance/` | 277 GB | 08 — the weekly eBird layers for 667 species. Only the week of the outbreak is read, so a subset transfer is worth arranging |
+| `spillover/data/estimated_WNV_infection_parameters/` | 170 kB | 01 — the whole epidemiology; without it 07 onwards has no infectious windows and no weights |
 | `spillover/data/ramsar/` | 244 MB | 03 — the wetland polygons |
 | `spillover/data/ERProbaLLC2019Water/` | 954 MB | 03 — the wet start cells |
 | `spillover/data/ghsl/` | 1.0 GB | 02, 10 — urban layers; or run 02, which downloads them |

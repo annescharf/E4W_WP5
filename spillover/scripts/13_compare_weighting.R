@@ -7,7 +7,7 @@
 ### Summary:
 ###   CLAUDE.md asks for the two approaches to be COMPARED, not only computed.
 ###   This script reads what 09 has written for each weighting of the same run
-###   (step1, ap, apc - whichever are there) and puts them side by side:
+###   (step1, ap - whichever are there) and puts them side by side:
 ###     1. how far the community reaches per day (50 % / 90 % distance), one line
 ###        per weighting: does weighting by abundance move the virus further or
 ###        hold it closer to the wetland?
@@ -50,7 +50,7 @@ yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
-weightings <- c("step1", "ap", "apc")
+weightings <- c("step1", "ap")
 
 stats_file <- function(w) file.path(com_dir, sprintf("community_%s_stats_%s_hsm%s_%02d.csv",
                                                      w, fit_id, hsm_set, hsm_month))
@@ -223,7 +223,9 @@ p <- wrap_plots(rows, ncol = 1, heights = c(1, if (!is.null(p_urb)) 0.8, 1.1)) +
                       "each surface normalised to sum 1.\n",
                       "Abundance is the weekly eBird index at the wetland (", abundance_stat,
                       " over the wet start cells), prevalence ", prevalence_source,
-                      ", competence ", competence_var, " (0 for most species - open question 4.4).\n",
+                      ". Both weightings already carry the epidemiology P x I x f ",
+                      "(01, uncalibrated curves at 6 log10 PFU/mL), which is also where host ",
+                      "competence now sits.\n",
                       "Whether the eBird index is comparable BETWEEN species is open question 4.2: ",
                       "if it is not, the step-2 ranking of species is not either."),
     theme = theme(plot.title = element_text(face = "bold", size = 15),

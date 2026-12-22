@@ -6,7 +6,8 @@
 > (per species, day by day) and 09 (the community surface). The text is left
 > as it was written.*
 
-Audit of `kernel_questions_answer_Nina.md` against the decisions the pipeline
+Audit of [`answers_Nina.md`](answers_Nina.md) (written as
+`kernel_questions_answer_Nina.md`, renamed 2026-12-21) against the decisions the pipeline
 actually has to make. 2026-12-16.
 
 **Short answer: no — but the gap has changed shape.** Nina settled most of the

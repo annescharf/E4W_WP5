@@ -23,7 +23,7 @@
 ###               --layers on by itself: asking to start there and then not
 ###               running it would be a silent no-op.
 ###     --weights=LIST which community weightings to run, comma separated
-###               (default step1,ap; step1,ap,apc for all three). 09 and
+###               (default step1,ap - the two the comparison needs). 09 and
 ###               everything after it is run once per weighting, and 13
 ###               compares them at the end. The per-species surfaces of 07 are
 ###               shared, so a second weighting costs nothing before 09.
@@ -43,21 +43,23 @@
 ###     spillover/scripts/run_site.sh Donana 2020 --date=2025-08-01
 ###     # combined: other date, from the community onwards
 ###     spillover/scripts/run_site.sh Donana 2020 --from 09 --date=2025-08-01
-###     # all three weightings, model already run: rebuild the community onwards
-###     spillover/scripts/run_site.sh Donana 2020 --from 08 --weights=step1,ap,apc
+###     # model already run: rebuild the community onwards for one weighting
+###     spillover/scripts/run_site.sh Donana 2020 --from 08 --weights=ap
 ###     # show this help
 ###     spillover/scripts/run_site.sh
 ###   Sites are the entries of `sites` in 00_settings.R: now only Donana; SITE2,
 ###   SITE3 and SITE4 are placeholders until their Ramsar ids are filled in.
 ###
 ###   Not included, because none of them is per-site - run them by hand:
-###     01        the simulated epidemiology table; once for all sites, and again
-###               only when the outbreak MONTH changes (it sets has_hsm_month)
+###     01        the epidemiology table, from the estimated WNV infection
+###               parameters; once for all sites, and again only when the
+###               outbreak MONTH changes (it sets has_hsm_month)
 ###     02        the PROBA and GHSL downloads; once for all sites, before 03
 ###     check_4   the wet-source comparison; needs 03 run once per --wet= source
 ###     check_5   kernel cases and assertions; per kernel set, not per site
 ###     check_6   the roost-chain check; per kernel set, not per site
-###     reserve/  the parked Copernicus scripts
+###     reserve/  the parked Copernicus scripts and the retired simulated
+###               epidemiology table of before 2026-12-22
 ###
 ###   04 is also region-independent (it reads spillover/data/kernels and writes to a
 ###   step_hash folder, not a site folder), but it is cheap and is left in the

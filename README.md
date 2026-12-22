@@ -32,7 +32,10 @@ E4W/
 │   ├── data/           one level, one folder per source;    Globus
 │   │                   README.md lists them all with sizes
 │   │   ├── kernels/            fitted dispersal kernels, 191 species
-│   │   ├── abundance/          weekly eBird index, prevalence, competence
+│   │   ├── abundance/          weekly eBird index and prevalence (its
+│   │   │                        AUC_above_PFU6 competence is no longer read)
+│   │   ├── estimated_WNV_infection_parameters/   the viraemia-curve estimates
+│   │   │                        read by 01 - the whole epidemiology (170 kB)
 │   │   ├── hsm_maps/{set}/     suitability maps, copied from hsm/results/maps/
 │   │   ├── ghsl/               urban layers, downloaded by 02
 │   │   ├── ERProbaLLC2019Water/   wet share, defines the start cells
@@ -40,10 +43,11 @@ E4W/
 │   │   ├── europe/Europe.gpkg  land polygons, copied from hsm/data/
 │   │   └── grid_template_1km.tif  the ~1 km grid, geometry only (97 kB)
 │   ├── results/        kernels/, layers/, urban/,           Globus
-│   │                   wetness_shares/, simulated/
+│   │                   epidemiology/, wetness_shares/,
+│   │                   simulated/ (retired)
 │   └── local/          logs/, kernels_test/                 local
-└── overleaf/
-    ├── E4Warning_Horizon_Europe_Project_Deliverable_5_6/    git
+└── overleaf/           NOT in git (.gitignore)             local
+    ├── E4Warning_Horizon_Europe_Project_Deliverable_5_6/    local
     └── local/          tracked-changes PDF, main.tex backup local
 ```
 

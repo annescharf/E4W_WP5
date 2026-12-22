@@ -1,7 +1,7 @@
 ---
 title: "Spillover model — what was measured"
 author: "Anne K Scharf"
-date: "2026-12-21"
+date: "2026-12-22"
 output:
   html_document:
     df_print: paged
@@ -241,22 +241,37 @@ real kernels have fidelity in that range (open question 3.12).
 
 ## 7. What abundance changes (2026-12-21, four test species)
 
+> **Measured under the simulated epidemiology**, before the estimated WNV
+> parameters replaced it on 2026-12-22. The run hash changed with them, so every
+> day surface behind these distances was recomputed and the numbers have not been
+> re-measured. The **direction** is what this section is for; do not quote the
+> distances.
+
 The abundance-weighted community is **far more concentrated** than the step-1
 one: 90 % of it within **1.2 km** of the wetland on day 4, against **7.6 km**
-with every species equal, because the far-ranging species that dominate the
-step-1 envelope (here *Grus grus*) have little abundance at the site while
-*Fulica atra* and *Anas platyrhynchos* do. Both halves belong in the deliverable:
-step 1 is where the virus *could* go, step 2 where the birds that carry it
-actually are.
+under `step1`, because the far-ranging species that dominate the step-1 envelope
+(here *Grus grus*) have little abundance at the site while *Fulica atra* and
+*Anas platyrhynchos* do. Both halves belong in the deliverable: step 1 is where
+the virus *could* go, step 2 where the birds that carry it actually are. (`step1`
+is not "every species equal": it carries the epidemiological weight P × I × f —
+only abundance and prevalence are left out.)
 
 **Coverage, of the 99 species of the full July Doñana run:** 74 have a weekly
 eBird layer, the index is > 0 at the wet start cells for 42, and 46 have a
-`global_ratio` prevalence — **29 have both**, so `ap` weights 29 species. The
-`AUC_above_PFU6` competence is > 0 for **11**, and only **one** of those also has
-an abundance and a prevalence, so `apc` is a community of a single species
-(questions 4.2 and 4.4).
+`global_ratio` prevalence — **29 have both**, so `ap` weights 29 species
+(question 4.2). Epidemiology no longer narrows the set at all: the estimated
+parameters cover 150 of the 191 kernel species and **all 99** of this run.
+Competence is inside the weight of both weightings since 2026-12-22, so the old
+`AUC_above_PFU6` count (> 0 for 11 of the 99, one of them with abundance and
+prevalence, which made `apc` a community of one) is history — see
+`answered_questions.md` 4.4.
 
 ---
+
+> **Note on every day-1 number below (added 2026-12-22):** under the estimated
+> epidemiology the day-1 community surface is empty for every weighting, because
+> the shortest latent period is 1.57 days. Day-1 community figures in the
+> superseded sections come from runs whose species were infectious from day 1.
 
 ## 8. Superseded — Doñana, two species, June, 5 days (2026-12-15)
 
@@ -291,5 +306,12 @@ only the black stork (96 % of the 10–50 km band).
 | `{run}/community/community_{tag}_*.png` | community surface and envelope per day, and which species carries the virus how far |
 | `{run}/community/community_compare_*.png` | the weightings against each other |
 | `{run}/urban/urban_arrival_*.png` | urban probability per day, per species, and the built-up patches holding the most |
+| `{run}/figures/fig1_where`…`fig4_towns_*.png` | the four presentation figures of 12 — where, how fast, who carries it, which towns |
 
 `{run}` is `spillover/results/kernels/{site}/{run_hash}/`.
+
+Outside the run folders, `check_5_kernel_cases.R` writes six figures and a CSV
+per kernel set into `spillover/results/kernels/step_stats/{step_hash}/`: the
+kernel chain for four contrasting species, with and without habitat and
+epidemiology, each drawn once per case and once with all four cases on one
+window, one cell size and one colour scale. It is a check, not a pipeline step.

@@ -1,17 +1,22 @@
 ### E4Warning
 ### Spillover
-### 03 - Download Copernicus (CLMS) wetness / wetland layers for the region
+### Download Copernicus (CLMS) wetness / wetland layers for the region
 ### Authors: Anne K Scharf
 ###
-### PARKED (2026-12-20): not part of the spillover pipeline. The wet parts are
+### PARKED (2026-12-20): not part of the spillover pipeline, and no longer a
+### numbered step - the step numbers it was written with (it was "03", and the
+### script below "02") belong to live scripts since the renumbering of
+### 2026-12-21 and have been removed here to avoid the collision. The wet parts are
 ### built from PROBA/CGLS instead (wet_source "proba", see README.md), which
 ### needs no CLMS portal. Kept here in case the HRL Water & Wetness layers are
 ### wanted later; run it from the project folder as before.
 ###
 ### Summary:
 ###   Never run against the live portal (it was down on 2026-12-15). To revive this
-###   route: create a CLMS service key, run 03 and 02, then 04 with
-###   wet_source = "copernicus", and compare with the PROBA wet parts (06b).
+###   route: create a CLMS service key, run this script and then
+###   reserve/copernicus_wetness_1km.R, set wet_source = "copernicus" and run 03
+###   (03_ramsar_wetlands.R is what reads the wet source), and compare the result
+###   with the PROBA wet parts using check_4_compare_wet_sources.R.
 ###
 ###   Downloads through the CLMS API, clipped to the bounding box of the region of
 ###   00_settings.R:
@@ -38,14 +43,14 @@
 ###   reported without copying from the console.
 ###
 ###   Output: spillover/data/clms/{region}/{dataset}/   (unzipped CLMS files)
-###           spillover/data/clms/{region}/02_download_log.txt
+###           spillover/data/clms/{region}/clms_download_log.txt
 ###
 ### HPC: No for a small region (Doñana). For the whole of Europe the CLMS layers are
 ###   large (HRL WAW 10 m: tens of GB): download the pre-packaged files manually to
 ###   the HPC.
 ###
 ### Run from the project folder (e4w):
-###   Rscript spillover/scripts/copernicus_download.R
+###   Rscript spillover/scripts/reserve/copernicus_download.R
 
 library(httr2)
 library(jsonlite)
@@ -75,7 +80,7 @@ clms_crs      <- "EPSG:3035"     # native CRS of both products; reprojected late
 poll_every_s  <- 60
 poll_max_h    <- 12
 
-log_file <- file.path(clms_dir, "02_download_log.txt")
+log_file <- file.path(clms_dir, "clms_download_log.txt")
 
 #-------------------------------------------------------------------------------
 # Logging (console and file)

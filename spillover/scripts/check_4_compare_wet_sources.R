@@ -62,7 +62,6 @@ yr <- if (length(args_cl) >= 1) as.integer(args_cl[1]) else 2020L
 
 # out_dir, plot_dir, wet_min_share_pct, proba_raw_dir, eu_file: 00_settings.R
 source(file.path("spillover", "scripts", "00_settings.R"))
-source(file.path("spillover", "scripts", "00_kernel_functions.R"))   # species_palette()
 
 dir.create(path = plot_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -230,8 +229,11 @@ p <- wrap_plots(panels, ncol = 2) +
                               "%sBlue outline = Ramsar sites."),
                        wet_min_share_pct,
                        if (!is.null(seas)) sprintf(
-                         "PROBA inside Ramsar cells: %d seasonal, %d permanent, %d seasonal-only (the marsh signal Esri lacks). ",
-                         seas$seasonal_ge_thr, seas$permanent_ge_thr, seas$seasonal_only) else ""),
+                         "PROBA inside Ramsar cells: %d seasonal, %d permanent, %d seasonal-only START CELLS (the marsh signal Esri lacks). ",
+                         seas$seasonal_ge_thr, seas$permanent_ge_thr,
+                         # the start-cell count, not the per-layer one: the claim
+                         # here is about where the model starts (see above)
+                         seas$start_cells_seas_only) else ""),
     theme = theme(plot.title = element_text(face = "bold", size = 14),
                   plot.subtitle = element_text(size = 9, colour = "grey30")))
 png_file <- file.path(plot_dir, "compare_wet_sources.png")

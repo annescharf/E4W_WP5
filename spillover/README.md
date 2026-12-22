@@ -10,10 +10,11 @@ date and any number of days (see `CLAUDE.md`):
   applied to the wet cells of the wetland by grid convolution, and the bird
   chooses its next roost among the cells it can reach, weighted by **habitat
   suitability** for that month (the `hsm/` pipeline's maps);
-- each species is carried for **its own** incubation and infectious window, so a
-  species contributes only on the days it can actually transmit;
+- each species is carried for **its own** latent and infectious window, so a
+  species contributes only on the days it can actually transmit, and by how much
+  it can transmit on each of them;
 - the species are summed into a **community surface** per day, in two ways that
-  are meant to be compared: every species counting equally (the potential reach)
+  are meant to be compared: the epidemiology alone (the potential reach)
   and weighted by **abundance × prevalence** at the wetland (where the infectious
   birds are);
 - the result is read as a map, as distance reached per day, and as the share of
@@ -27,14 +28,15 @@ date and any number of days (see `CLAUDE.md`):
 | `spillover/docs/` | the reasoning: what is decided, what is open, the kernel correspondence, the proposals, and the write-up for partners |
 | `spillover/data/` | every input the chain reads — one level, one folder per source, and the folder that goes to Globus. [`data/README.md`](data/README.md) lists each with its size and origin |
 | `spillover/data/kernels/Studies/{Genus_species}/` | fitted daily-distance kernels and the raw daily steps, 191 species (delivered 2026-12-17) |
-| `spillover/data/abundance/` | weekly eBird abundance index per species, plus prevalence and competence (`All_Species_Merged.xlsx`) |
+| `spillover/data/abundance/` | weekly eBird abundance index per species, plus prevalence (`All_Species_Merged.xlsx`; its `AUC_above_PFU6` competence column is no longer read) |
+| `spillover/data/estimated_WNV_infection_parameters/` | the delivered viraemia-curve estimates (1597 species) and `details_table.txt`, the whole epidemiology of the chain — read by 01 |
 | `spillover/data/ramsar/` | Ramsar polygons (Ramsar Sites Information Service) |
 | `spillover/data/ERProbaLLC2019Water/` | Copernicus/PROBA 100 m land cover 2019, aggregated to 1 km — defines the wet start cells |
 | `spillover/data/ghsl/` | GHS-SMOD (degree of urbanisation) and GHS-POP, as downloaded by 02 |
 | `spillover/data/hsm_maps/{set}/` | habitat suitability maps, `{Genus_species}_{MM}.tif`, copied from `hsm/results/maps/` |
 | `spillover/data/grid_template_1km.tif` | the ~1 km grid as geometry only, written from a suitability map by `grid_template()`; 97 kB, so a script that needs the grid alone needs nothing else |
 | `spillover/data/europe/Europe.gpkg` | land polygons, copied from `hsm/data/` |
-| `spillover/results/` | everything the scripts write: `layers/`, `urban/`, `simulated/` and one folder per model run under `kernels/{region}/{run_hash}/` |
+| `spillover/results/` | everything the scripts write: `layers/`, `urban/`, `epidemiology/` (the table of 01), `wetness_shares/` (only if the parked Copernicus route is revived), `kernels/step_stats/{step_hash}/` (per species, region-independent) and one folder per model run under `kernels/{region}/{run_hash}/`, each with a `figures/` subfolder from 12 (`simulated/` holds the retired placeholder epidemiology and is read by nothing) |
 | `spillover/local/` | only on your own machine: logs, `kernels_test/` (two species, the shape of the delivery) |
 
 The maps and `Europe.gpkg` are copies of HSM products, and the duplication is
@@ -50,8 +52,8 @@ read them for a grid and takes it from `grid_template()` instead.
 All scripts are run from the top folder (`E4W/`), e.g.
 `Rscript spillover/scripts/07_species_days.R 2020 --site=Donana`. Every script
 takes `--site=NAME` (which wetland), `--date=YYYY-MM-DD` (when the outbreak is,
-which sets the season) and `--weights=step1|ap|apc` (how the community is
-weighted); the plain `YEAR` argument is the **land-cover** year, not the
+which sets the season) and `--weights=step1|ap` (how the community is weighted;
+a third, `apc`, was removed on 2026-12-22); the plain `YEAR` argument is the **land-cover** year, not the
 outbreak date. `spillover/scripts/run_site.sh Donana 2020` runs the whole chain
 for one site and writes one log per step.
 
@@ -59,7 +61,7 @@ Order: 01, 02 → 03 → 04 → 05, 06 → 07 → 08 → 09 → 10 → 11 → 12
 
 | | |
 |---|---|
-| 01–03 | the inputs: the (still simulated) epidemiology table, the downloads, and the wetland's wet starting cells |
+| 01–03 | the inputs: the WNV infection parameters per species, the downloads, and the wetland's wet starting cells |
 | 04–06 | per species from the tracking data: step statistics, the day-1 surface, and the proof that convolution beats random starting points |
 | 07 | the model proper: each species, day by day |
 | 08–09 | what each species is worth in the community, and the community surface per day |
@@ -71,9 +73,15 @@ script table, the settings, the run folders and the decisions behind them are in
 [`scripts/README.md`](scripts/README.md).
 
 ## Current state and points to keep in mind
-- **The epidemiology is simulated.** `01_simulate_epi_table.R` writes placeholder
-  incubation times and infectious periods. Nothing that depends on them is
-  reportable until the real table arrives; every figure says so.
+- **The epidemiology is real but uncalibrated** (since 2026-12-22).
+  `01_epi_parameters.R` derives, per species, the probability *P* of reaching
+  infectious viraemia, the latent period *L*, the infectious duration *D* and the
+  mean infectious intensity *I*, from the estimated viraemia curves in
+  `data/estimated_WNV_infection_parameters/`. Each species contributes
+  *W = P·I·f* on each day, *f* being the fraction of the day inside *L … L+D*.
+  The curves are imputed and **uncalibrated**, so it is the ordering of species
+  that is usable, not the absolute level; every figure says so. The last
+  simulated input in the chain is gone.
 - **The surfaces are a reachability envelope, not a location.** The fitted
   kernels are excursion distances from the night roost, so a day surface says
   how far the virus *could* have been carried, not where the birds are
@@ -83,9 +91,13 @@ script table, the settings, the run folders and the decisions behind them are in
   the weighted community is far more concentrated than the unweighted one.
   Whether the eBird index is comparable *between* species is unanswered
   (`docs/open_questions.md` 4.2), so step 2 is a comparison, not a result.
-- **Competence is unusable as delivered.** `AUC_above_PFU6` is > 0 for 11 of the
-  99 species and only one of those also has an abundance and a prevalence, so the
-  `apc` weighting is a community of a single species (question 4.4).
+- **The epidemiology is real but uncalibrated** (since 2026-12-22). Latent
+  period, infectious duration, the probability of reaching infectious viraemia
+  and the infectious intensity come from imputed viraemia curves at 6 log₁₀
+  PFU/mL, for 150 of the 191 kernel species and all 99 of the July Doñana run.
+  The ordering of species is the usable part, the absolute level is not. Host
+  competence is `P·I` inside that weight; the old `AUC_above_PFU6` column and the
+  `apc` weighting it fed are gone (answered questions 4.4 and 4.5).
 - **Only species with a kernel from real tracking data are modelled** — there are
   no surrogate kernels, so a species without tracking data drops out.
 - **No mosquitoes and no migration.** A bird surface is not a risk map, and
@@ -93,9 +105,12 @@ script table, the settings, the run folders and the decisions behind them are in
 - **Doñana is the development site**, and the only one configured; the other
   three report sites are not chosen yet (commented-out placeholders in `sites` in
   `00_settings.R`).
-- **The current run folder holds a four-species test, not the full community.**
-  The hashes changed on 2026-12-21 (paths left the hash), so everything from 04
-  on was re-run — but 07 at the full 99 species has not been redone since. It
+- **No run folder exists for the current settings.** The newest one on disk
+  (`kernels/Donana/rc3b151`) is a 74-species, 10-day run of the *simulated*
+  epidemiology. The epidemiology overhaul of 2026-12-22 moved both hashes —
+  `step_hash` is now `rfc291e` and `run_hash` `r00b900` — so 04 onwards has to be
+  re-run before anything is quoted. 07 at the full 99 species is the expensive
+  part: it
   took 57 minutes for 100 species at one site, so it is a long local run rather
   than an impossible one; Europe-wide across sites and months is HPC work
   (`docs/validation.md` §6, open question 6.5).

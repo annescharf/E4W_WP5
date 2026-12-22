@@ -105,21 +105,21 @@ still possible but is not what the report needs, and belongs on the HPC.
 | Script | What it does | Output (`spillover/results/…`) |
 |---|---|---|
 | `00_settings.R` | the site table, the outbreak date and every shared setting; helpers `list_ramsar()`, `site_extent()`, `abundance_week()`, `day_date()`, `read_epi()`, `epi_days()`, `epi_weights()` | – |
-| `00_kernel_functions.R` | shared kernel functions (sourced by 05–13 and the checks): reading the fits, circular kernel window, site selection, palette | – |
-| `01_simulate_epi_table.R` | WNV parameters per species (incubation, transmission, infectious period, infectious day window) — **simulated placeholders** until the real table arrives. Read by 07, 08, 09 and 10 through `read_epi()`, so it decides how long each species runs and when it counts | `simulated/epidemiology/` |
+| `00_kernel_functions.R` | shared kernel functions (sourced by 05–13 and checks 4–6): reading the fits, circular kernel window, site selection, palette | – |
+| `01_epi_parameters.R` | WNV infection parameters per species, from the **estimated viraemia curves** in `data/estimated_WNV_infection_parameters/`: probability of reaching infectious viraemia *P*, latent period *L*, infectious duration *D*, AUC above the 6 log₁₀ PFU/mL threshold and the mean infectious intensity *I*. Read by 07, 08, 09 and 10 through `read_epi()`, so it decides how long each species runs and what it contributes on each day | `epidemiology/` |
 | `03_ramsar_wetlands.R YEAR` | Ramsar sites on the ~1 km grid of the suitability maps (`hsm_grid()`), and their wet parts = **starting cells** (`wet_source`: `proba` by default, `esri`, `copernicus`; `--wet=` overrides) | `layers/{region}/ramsar_*` |
 | `02_download_layers.R` | download what the chain does not produce itself: the Ramsar site polygons and the PROBA surface-water layers 03 needs, and GHS-SMOD/GHS-POP for 10, the latter put on the ~1 km grid. No account needed; `--skip=ramsar,proba,ghsl` does part of it, and files already there are left alone. Region-independent: once for all sites, and **before 03** | `data/ramsar/`, `data/ERProbaLLC2019Water/*.tif`, `urban/ghsl_*` |
 | `04_kernel_step_stats.R` | per-species step statistics from the raw tracking data: tail cut-off, roost fidelity, and the observed roost-displacement benchmark | `kernels/step_stats/{step_hash}/` |
 | `05_kernel_day1_surface.R YEAR` | day-1 ROOST surface per species from the wet cells of one Ramsar site (grid convolution), weighted by monthly habitat suitability. Reports distances twice: `*_excursion` (the fitted kernel) and `*_effective` (the kernel mixed with roost fidelity, i.e. what the map actually shows — 63 of 99 species have an effective median of 0 km) | `kernels/{region}/{run_hash}/conv_day1_*` |
 | `06_validate_convolution.R YEAR` | figure for partners: 100 / 1000 random starting points vs. convolution, with error (TVD) over 20 runs for 100–100,000 points; a few species only (`cmp_n`), spanning the range of kernel widths | `kernels/{region}/{run_hash}/compare_points_convolution_*` |
-| `07_species_days.R YEAR` | the reachability envelope per species, day by day, by repeated convolution (kernel → × suitability → renormalise). Each species runs for **its own** incubation + infectious window (`use_epi`), not a flat number of days | `kernels/{region}/{run_hash}/days/conv_*` |
-| `08_species_weights.R YEAR` | how much each species weighs in the community: weekly eBird **abundance** at the wetland × **prevalence** × **competence** × infectious window. Writes one weights table per weighting (`step1`, `ap`, `apc`) plus a per-species terms table and a figure | `kernels/{region}/{run_hash}/community/community_weights_*`, `community_weight_terms_*` |
-| `09_community_surface.R YEAR` | community surface per day = sum of the per-species day surfaces **weighted by how infectious each species is that day** (0 while it incubates) and, with `--weights=ap|apc`, by abundance and prevalence. Writes the **absolute** surface `C_n` (expected infectious birds per cell) and the normalised one, plus envelope and per-species share by distance band | `kernels/{region}/{run_hash}/community/community_{weighting}_*` |
+| `07_species_days.R YEAR` | the reachability envelope per species, day by day, by repeated convolution (kernel → × suitability → renormalise). Each species runs for **its own** latent + infectious window (`use_epi`), 4 or 5 days under the estimated parameters, not a flat number of days | `kernels/{region}/{run_hash}/days/conv_*` |
+| `08_species_weights.R YEAR` | how much each species weighs in the community: weekly eBird **abundance** at the wetland × **prevalence** × the daily epidemiological contribution *W = P·I·f* (01). Writes one weights table per weighting (`step1`, `ap`) plus a per-species terms table and a figure | `kernels/{region}/{run_hash}/community/community_weights_*`, `community_weight_terms_*` |
+| `09_community_surface.R YEAR` | community surface per day = sum of the per-species day surfaces **weighted by each species' daily epidemiological contribution** *P·I·f* (0 while it is still latent) and, with `--weights=ap`, by abundance and prevalence. Writes the **absolute** surface `C_n` (expected infectious birds per cell) and the normalised one, plus envelope and per-species share by distance band | `kernels/{region}/{run_hash}/community/community_{weighting}_*` |
 | `10_urban_arrival.R YEAR` | how much of the community is in urban / suburban / rural areas each day (GHS-SMOD classes 30 / 21–23 / 12–13), when it passes a stated level, which built-up areas first, population exposure | `kernels/{region}/{run_hash}/urban/`, mask in `urban/{region}/` |
 | `11_run_summary.R YEAR` | the whole run in three panels (reach per day, the check against the tracking data, probability in built-up area), read from the result tables of 07 and 10 rather than the rasters | `kernels/{region}/{run_hash}/days/run_summary_*` |
 | `12_result_figures.R YEAR` | the four presentation figures of a finished run, each standalone and captioned for a report or a slide: **fig 1** where the virus could be (map, with the 50 % / 90 % containment outlines, towns and a scale bar; `--days=` picks the days), **fig 2** how fast it moves out and how many species are infectious each day, **fig 3** which species carries it how far, **fig 4** when it reaches a town and which towns. Reads only result tables and the community rasters; a figure whose input is missing is skipped | `kernels/{region}/{run_hash}/figures/fig{1-4}_*` |
 | `13_compare_weighting.R YEAR` | the comparison CLAUDE.md asks for: step 1 against the abundance-weighted community of the **same** run — reach per day, species mix, the maps and where they differ, urban share. Reads only what 09 and 10 wrote | `kernels/{region}/{run_hash}/community/community_compare_*` |
-| `run_site.sh SITE [YEAR]` | runs the whole chain for one site (`--layers`, `--from NN`, `--date=`) and times every step | `spillover/local/logs/` (not under `results/`): one log per step, `{site}_timings_{run_id}.tsv` for the run and `timings.tsv` with the rows of all runs |
+| `run_site.sh SITE [YEAR]` | runs the whole chain for one site (`--layers`, `--from NN`, `--date=`, `--weights=LIST`, default `step1,ap`) and times every step | `spillover/local/logs/` (not under `results/`): one log per step, `{site}_timings_{run_id}.tsv` for the run and `timings.tsv` with the rows of all runs |
 
 **Order: 01, 02 → 03 → 04 → 05, 06 → 07 → 08 → 09 → 10 → 11 → 12 → 13.**
 
@@ -176,15 +176,20 @@ The numbering says so: `check_N_*` instead of a step number.
 | `check_2_plot_layers.R YEAR` | one map per layer of 03 and check 1 | `layers/{region}/plots/` |
 | `check_3_patch_summary.R YEAR` | number and size of patches per layer | `layers/{region}/patch*_{year}.csv` |
 | `check_4_compare_wet_sources.R YEAR` | compares the wet-part definitions (Esri year, Esri persistence, PROBA) that 03 has written — the evidence behind `wet_source`. Needs 03 run once per source | `layers/{region}/compare_wet_sources*` |
-| `check_5_kernel_cases.R` | the kernel chain, days 1–5, for four contrasting species: small vs large daily step, rarely vs often changes roost. Single point start, blank grid, so the two numbers that drive the spread (kernel window and `stay_share`) can be seen separately. Three figures, each adding one layer: **step 1** the kernel alone, **step 2** + a habitat field applied once a day as in 07, **step 3** + the epidemiology (own day count per species, days drawn at weight × probability, so incubating days are blank). Steps 2–3 end each row with a panel of the habitat field. The field is synthetic and identical for all four species — not a habitat model, and no relation to any species; the real maps enter at 05 and 07. The epidemiology is the simulated table of 01. Also **asserts** the kernel machinery against independent references: `conv_fft` vs a direct convolution, a delta kernel, the kernel's total mass vs the analytic truncated CDF, and the kernel matrix vs a Monte Carlo draw. It exits non-zero if any of them disagrees. Needs 04 | `kernels/step_stats/{step_hash}/check_kernel_cases*` |
+| `check_5_kernel_cases.R` | the kernel chain, days 1–5, for four contrasting species: small vs large daily step, rarely vs often changes roost. Single point start, blank grid, so the two numbers that drive the spread (kernel window and `stay_share`) can be seen separately. Three steps, each adding one layer: **step 1** the kernel alone, **step 2** + a habitat field applied once a day as in 07, **step 3** + the epidemiology (own day count per species, days drawn at weight × probability, so latent days are blank; the panel titles give the infectious fraction of the day and the weight *W = P·I·f* separately). Steps 2–3 end each row with a panel of the habitat field. Each step is drawn **twice**, six figures in all: once **per case** (`check_kernel_cases*.png`), every row on its own window and colour scale — the only way to see a species whose surface is orders of magnitude smaller than its neighbour's, and carrying the 90 %, 95 % and 99 % circles, whose spacing is the weight of the tail; and once with **all cases on one scale** (`check_kernel_cases_same_scale_{fit}.png`, `..._habitat_same_scale_{fit}.png`, `..._epi_same_scale_{fit}.png`), where one window (the 90 % distance of the widest case on its last day, so the figure is zoomed into the 90 % rather than out to the 99 %), one **cell size** and one colour scale hold for every row. The chain itself cannot run on a common grid — a 1209 km kernel window is not computable at 0.8 km — so the finished surfaces are re-gridded for drawing: a row computed more finely is summed into the common cells, a row computed more coarsely is drawn in blocks of its own cell size, and nothing is interpolated. The second kind is comparable pixel for pixel, at the price of the compact cases being a few cells wide and the widest being visibly blocky; `--sharedzoom=`, `--sharedcells=` and `--shareddecades=` move its window, its grid and its colour range. The field is synthetic and identical for all four species — not a habitat model, and no relation to any species; the real maps enter at 05 and 07. The epidemiology is the estimated, uncalibrated table of 01, so each species runs for its own 4–5 day window. Also **asserts** the kernel machinery against independent references: `conv_fft` vs a direct convolution, a delta kernel, the kernel's total mass vs the analytic truncated CDF, and the kernel matrix vs a Monte Carlo draw. It exits non-zero if any of them disagrees. The CSV carries the radial quantiles of every case and day, `q95_km` among them. Needs 04 and 01 | `kernels/step_stats/{step_hash}/check_kernel_cases*.png`, `check_kernel_cases_{fit}.csv` |
 | `check_6_roost_chain.R` | checks the **chained** roost kernel against the tracking data: Monte-Carlo-chains `K_roost = (1-stay)·K + stay·δ` for lags 1…`n_days_max` and compares its q90 against the roost displacement 04 measured at the same lag. Lag 1 is calibration (`stay_share` is fitted on it); lags ≥ 2 are out of sample. Exits non-zero if the out-of-sample median ratio leaves [0.5, 2.0]. Species whose observed q90 is under one grid cell are flagged `below_grid` and left out of the verdict. Needs 04 | `kernels/step_stats/{step_hash}/roost_chain_check_*` |
 
 Checks 1–3 run with `run_site.sh … --layers`; checks 4, 5 and 6 are run by hand.
 
-`spillover/scripts/reserve/` holds the two Copernicus CLMS scripts (`copernicus_download.R`, `copernicus_wetness_1km.R`).
-They are out of the pipeline since 2026-12-20 — PROBA answers the same question
-without the portal — and kept in case the HRL Water & Wetness layers are wanted
-later.
+`spillover/scripts/reserve/` holds three retired scripts, kept because the record
+is never deleted and read by nothing: the two Copernicus CLMS scripts
+(`copernicus_download.R`, `copernicus_wetness_1km.R`), out of the pipeline since
+2026-12-20 because PROBA answers the same question without the portal, and
+`01_simulate_epi_table.R`, the simulated epidemiology of before 2026-12-22. None
+of the three carries a step number any more: the numbers they were written with
+belong to live scripts since the renumbering of 2026-12-21. The simulator writes
+into `results/simulated/epidemiology/` and no longer at `epi_file`, which is the
+real table — running it used to overwrite the estimates and stop the pipeline.
 
 ## Where a run's output goes
 
@@ -193,9 +198,12 @@ Since 2026-12-19 every model run writes into its own folder:
 ```
 spillover/results/kernels/step_stats/{step_hash}/     04  (per species, region-independent)
 spillover/results/kernels/{region}/{run_hash}/        05, 06
-                                   .../days/       07
+                                   .../days/       07, 11
                                    .../community/  08, 09, 13
                                    .../urban/      10   (02's layers stay in spillover/results/urban/)
+                                   .../figures/    12
+spillover/results/epidemiology/                       01  (one table for every site)
+spillover/results/wetness_shares/{region}/            reserve/copernicus_wetness_1km.R
 ```
 
 `run_hash` is six characters of a hash over every setting that changes the
@@ -217,11 +225,13 @@ whenever a folder was renamed while a genuinely different delivery at the same
 path changed nothing. The paths are still written into `run_settings.csv`
 (`path_kernels`, `path_hsm_maps`, `path_landcover`, `path_europe`,
 `path_abundance`), they are simply not part of the identity.
-For the default Doñana settings `step_hash` is now **rbc7616** and `run_hash`
-**rc3b151**. Folders from before are orphaned — still on disk, still valid for
+For the default Doñana settings `step_hash` is now **rfc291e** and `run_hash`
+**r00b900** (both moved on 2026-12-22 with the epidemiology: the table is hashed
+by content, `epi_missing` is new, and `n_days_max` 14 → 6 is part of the step
+hash). No folder for `r00b900` exists yet. Folders from before are orphaned — still on disk, still valid for
 the settings that made them, but nothing in the current pipeline reads them.
-**Doñana has to be re-run** (04 is cheap; 07 onwards at the full species count
-is HPC work).
+**Doñana has to be re-run**, 04 included (04 is cheap, about 30 seconds; 07
+onwards at the full species count is the long part).
 
 `run_settings.csv` is rewritten by every step that writes into the folder, the
 last writer winning, because the later steps know how many species actually
@@ -288,8 +298,10 @@ files carry the short tag `fit_id` (`nsd_TRUE_sl_max`) instead.
 
 By default `species` is every species that has both a fit and a habitat
 suitability map for `hsm_month` (99 of the 191 for July 2025); set it by hand for
-a test run. The only simulated input left is the epidemiological table
-(`01_simulate_epi_table.R`), which 07, 08, 09 and 10 read through `read_epi()` / `epi_days()`.
+a test run. The epidemiology comes from `01_epi_parameters.R`, which 07, 08, 09
+and 10 read through `read_epi()` / `epi_days()`. **Nothing in the chain is
+simulated any more** (2026-12-22): the WNV infection parameters were the last
+placeholder.
 
 ## Abundance: the second approach (added 2026-12-21)
 
@@ -301,12 +313,18 @@ command line, picks which:
 
 | tag | weight of species *s* on day *n* | what it answers |
 |---|---|---|
-| `step1` | infectious window only | where could the community have carried it — the **potential reach** |
-| `ap` | abundance × prevalence × infectious window | where are the **infectious birds** |
-| `apc` | abundance × prevalence × competence × infectious window | the same, with host competence |
+| `step1` | *W<sub>s</sub>(n) = P<sub>s</sub>·I<sub>s</sub>·f<sub>s</sub>(n)*, the epidemiology alone | where could the community have carried it — the **potential reach** |
+| `ap` | abundance × prevalence × *W<sub>s</sub>(n)* | where are the **infectious birds** |
 
-`08_species_weights.R` writes the three weights tables and a terms table with
-every species' abundance, prevalence, competence and the reason it carries no
+There used to be a third, `apc`, which multiplied in `AUC_above_PFU6` as host
+competence. It was **removed on 2026-12-22**: the estimated WNV infection
+parameters give competence as *P·I*, *I* being the AUC above the same
+6 log₁₀ PFU/mL threshold divided by the infectious duration, so `apc` would
+have counted competence twice. Asking for it now stops the run with that
+message.
+
+`08_species_weights.R` writes the two weights tables and a terms table with
+every species' abundance, prevalence, *P*, *I* and the reason it carries no
 weight; `13_compare_weighting.R` puts the weightings side by side.
 
 **What each term is, and what is uncertain about it**
@@ -324,30 +342,41 @@ weight; `13_compare_weighting.R` puts the weightings side by side.
 - **Prevalence `v_s`** — `global_ratio` from `All_Species_Merged.xlsx`
   (`prevalence_source = "region"` takes the entry of `prevalence_region` in
   `regions_ratios` instead). Present for 46 of the 99 July species.
-- **Competence `c_s`** — `AUC_above_PFU6` from the same table. This is why `ap`
-  and `apc` are separate: at Doñana in July the column is > 0 for 11 of the 99
-  species and only **one** of those also has an abundance and a prevalence, so
-  `apc` is a community of one bird; it is 0 for the house sparrow, a known
-  competent host (open question 4.4). Run `apc` to show the
-  problem, not to believe it.
+- **The epidemiology `W_s(n) = P_s · I_s · f_s(n)`** — from
+  `01_epi_parameters.R`. *P* is the share of imputed viraemia curves that exceed
+  6 log₁₀ PFU/mL, *I* the mean viraemia above that threshold while the bird is
+  infectious (AUC excess ÷ infectious duration), and *f* the fraction of day *n*
+  that falls inside the window *L … L+D* — so a window that opens mid-day
+  contributes a part day and nothing is rounded to whole days. Over the 150
+  covered kernel species *P* runs 0.23–0.65, *L* 1.72–2.43 d, *D* 1.47–2.24 d
+  and *I* 0.62–1.39. Because *L* is never below 1.7 d and *L+D* never above
+  4.3 d, **no species is infectious on day 1 and none after day 5**. The curves
+  are imputed and **uncalibrated**: the relative ordering of species is the
+  usable part, not the absolute level. This replaces `AUC_above_PFU6`, which is
+  no longer read (answered questions 4.4 and 4.5).
 
 **A species that cannot be weighted carries weight 0 and is named.** 08 writes
 a row for every species of the run with a `status` saying why (`no_abundance_layer`,
-`no_prevalence`, `abundance_zero`, `competence_zero`), 09 still treats a species
+`no_prevalence`, `abundance_zero`), 09 still treats a species
 missing from the table as an error, and the message says what the dropped ones
 were worth in step 1. At Doñana in July: 74 of the 99 species have a weekly eBird layer, the index is
 > 0 at the wet cells for 42 of them, 46 have a prevalence, and **29 have both**,
-so `ap` is a community of 29 and `apc` one of **one** species. The 70 that drop
+so `ap` is a community of 29. The 70 that drop
 out of `ap` are 71 % of the step-1 community, so the two approaches differ in who
-is in them as much as in how they are weighted (questions 4.1, 4.4, 6.1).
+is in them as much as in how they are weighted (questions 4.1, 6.1). The
+epidemiology filters nobody at Doñana: all 99 species of the July run have WNV
+infection parameters (one, *Ixobrychus minutus*, through the synonym
+*Botaurus minutus*); `epi_missing` in `00_settings.R` says what a species
+without them is worth, and the default is 0.
 
 **Two surfaces per day, not one** (question 4.10, now in `answered_questions.md`, decided with the user
 2026-12-21): 09 writes `community_abs_{tag}_…` — `C_n` itself, the expected
 number of infectious birds per cell in the units of the weights, which is
 additive, summable over a city and comparable between days and sites — and
 `community_{tag}_…`, the same thing normalised to sum to 1, which is what 10, 11
-and 12 read and what step 1 means. On a day when every species is still
-incubating the absolute surface is zeros, which is the right answer.
+and 12 read and what step 1 means. On a day when every species is still latent —
+day 1, always, the shortest latent period being 1.57 days — the absolute surface
+is zeros, which is the right answer.
 
 **The weighting is not part of `run_hash`.** The per-species surfaces do not
 depend on it, so all weightings share a run folder and every file of 09–12

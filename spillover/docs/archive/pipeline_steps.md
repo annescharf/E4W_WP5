@@ -7,6 +7,15 @@ output:
     df_print: paged
 ---
 
+> **ARCHIVED.** Split up on 2026-12-21 into `../how_it_works.md`,
+> `../validation.md` and `../limitations.md`; the stub `../pipeline_steps.md`
+> says where each part went. Beyond that split, its epidemiology is superseded
+> (2026-12-22): `01_simulate_epi_table.R` is retired to
+> `spillover/scripts/reserve/`, `epi_file` is now
+> `spillover/results/epidemiology/…` written by `01_epi_parameters.R`, and
+> `--weights=step1|ap|apc` is now `step1|ap`. Left here as it was written.
+
+
 # Spillover pipeline: the steps
 
 How far could the bird community of a wetland have carried West Nile virus after

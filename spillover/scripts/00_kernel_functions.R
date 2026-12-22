@@ -310,8 +310,9 @@ select_site <- function(cells, id = NULL, pattern = NULL) {
 # How the species are weighted in the community sum, in one sentence, for figure
 # captions. There is one of these because there was not: 09, 10 and 11 all printed
 # "each species counts equally" on figures of a run that weighted them by the
-# simulated infectiousness windows (use_epi has been TRUE by default since
-# 2026-12-20), while 11 printed the truth. Three figures of one run disagreeing
+# infectiousness windows (use_epi has been TRUE by default since 2026-12-20, and
+# the windows have been the estimated WNV parameters of 01 since 2026-12-22),
+# while 11 printed the truth. Three figures of one run disagreeing
 # about what they show is worse than any of them being hard to read, so the
 # sentence now comes from one place and follows the setting.
 # `wrap` is the line width in characters: a subtitle long enough to say this
@@ -319,18 +320,19 @@ select_site <- function(cells, id = NULL, pattern = NULL) {
 # says how wide its panel is rather than silently losing the end of the sentence.
 weight_sentence <- function(epi = use_epi, wrap = NULL, w = community_weights) {
   s <- if (epi)
-    paste0("Species are weighted by their incubation / infectious windows from the ",
-           "SIMULATED epidemiology table (01) - placeholder values, not data. ")
+    paste0("Each species carries its daily epidemiological contribution ",
+           "P x I x f from the estimated WNV infection parameters (01): the ",
+           "probability of reaching infectious viraemia, the mean viraemia above ",
+           "the 6 log10 PFU/mL threshold, and the fraction of the day it is ",
+           "infectious. The curves are imputed and uncalibrated. ")
   else
     paste0("Every species counts equally (no infectiousness weighting). ")
   s <- paste0(s, switch(w,
-    step1 = paste0("Abundance, prevalence and vector competence are NOT in the weights: ",
+    step1 = paste0("Abundance and prevalence are NOT in the weights: ",
                    "this is the potential reach of the community, not how many infectious birds there are."),
     ap    = paste0("On top of that each species is weighted by its weekly eBird abundance index at the ",
-                   "outbreak wetland and by its WNV prevalence (08). Host competence is NOT included."),
-    apc   = paste0("On top of that each species is weighted by its weekly eBird abundance index at the ",
-                   "outbreak wetland, its WNV prevalence and its host competence (08). Competence is ",
-                   "AUC_above_PFU6, which is 0 for most species - see open question 4.4."),
+                   "outbreak wetland and by its WNV prevalence (08). Host competence is not a separate ",
+                   "term: it is the P x I above."),
     w))
   if (is.null(wrap)) s else paste(strwrap(x = s, width = wrap), collapse = "\n")
 }
@@ -338,9 +340,8 @@ weight_sentence <- function(epi = use_epi, wrap = NULL, w = community_weights) {
 # The weighting in three words, for titles and file-name tags.
 weight_label <- function(w = community_weights)
   switch(w,
-         step1 = "step 1: every species equal",
+         step1 = "step 1: epidemiology only, no abundance",
          ap    = "step 2: abundance x prevalence",
-         apc   = "step 2: abundance x prevalence x competence",
          w)
 
 # A colour per species (or per legend entry) for ANY number of them: a fixed

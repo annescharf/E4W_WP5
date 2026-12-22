@@ -180,11 +180,13 @@ p_urb <- if (!file.exists(urb_file)) {
 } else {
   arr <- fread(urb_file)
   sp_arr  <- arr[who != "community"]
-  # A day on which every species is still incubating has NO weighted community,
-  # so the community share is 0 by construction - not because the birds are out
-  # of town. Drawing a 0 % point there reads as an arrival on the first day the
-  # line lifts, when at Donana both species already had 1.3 % and 1.9 % of their
-  # surface in built-up cells on day 1. Those days are dropped here, as in 12.
+  # A day on which every species is still latent has NO weighted community, so
+  # the community share is 0 by construction - not because the birds are out of
+  # town. Day 1 is always such a day (the shortest latent period is 1.57 days).
+  # Drawing a 0 % point there reads as an arrival on the first day the line
+  # lifts, when the species surfaces already sit on built-up cells then - on the
+  # two-species test run of December 2026 they held 1.3 % and 1.9 % of their
+  # surface there on day 1. Those days are dropped here, as in 12.
   com_stats_file <- file.path(com_dir, sprintf("community_%s_stats_%s_hsm%s_%02d.csv",
                                                weight_tag(), fit_id, hsm_set, hsm_month))
   live_days <- if (file.exists(com_stats_file))
@@ -207,7 +209,7 @@ p_urb <- if (!file.exists(urb_file)) {
          subtitle = paste0("Grey = one line per species, orange = the weighted community surface.\n",
                            weight_sentence(wrap = 170), "\n",
                            if (length(dead))
-                             sprintf("The community line starts on day %d: on day(s) %s every species is still incubating, so there is no weighted community (the birds are already there, they just cannot transmit).\n",
+                             sprintf("The community line starts on day %d: on day(s) %s every species is still latent, so there is no weighted community (the birds are already there, they just cannot transmit yet).\n",
                                      min(com_arr$day), paste(dead, collapse = ", "))
                            else "",
                            "This is probability mass, not birds and not an outbreak."),

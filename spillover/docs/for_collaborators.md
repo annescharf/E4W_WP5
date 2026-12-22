@@ -2,7 +2,7 @@
 title: "Where could the birds have carried it? — how the wetland-to-city dispersal
   analysis works"
 author: "Anne K Scharf"
-date: "2026-12-21"
+date: "2026-12-22"
 output:
   html_document:
     df_print: paged
@@ -46,9 +46,10 @@ urban and suburban areas.
 - **Build the daily kernel.** Turn the fitted distance distribution into
   probability mass per grid cell, isotropic, truncated at the measured limit, and
   mix in the measured "kept its roost" mass.
-- **Decide how long each species runs.** From its incubation time plus infectious
-  period: currently 3 to 10 days depending on the species, rather than one length
-  for all.
+- **Decide how long each species runs.** From its latent period plus its
+  infectious duration: 4 or 5 days depending on the species, rather than one
+  length for all. Nobody is infectious on day 1 — the shortest latent period in
+  the estimated parameters is 1.6 days.
 
 **Spreading the virus, day by day**
 
@@ -67,11 +68,14 @@ urban and suburban areas.
 
 **Combining species**
 
-- **Weight each species by whether it can transmit that day** — 0 while
-  incubating, on during its infectious window — and, in the weighted version, by
-  **how many of that species are at the wetland and how many of them carry the
-  virus**: abundance × prevalence (× competence). Both versions are produced from
-  the same run, so they can be compared directly.
+- **Weight each species by how much it can transmit that day** — zero while it
+  is still latent, then the part of the day that falls inside its infectious
+  window, multiplied by how likely that species is to become infectious at all
+  and by how infectious it then is (its *competence*). In the weighted version,
+  multiply in **how many of that species are at the wetland and how many of them
+  carry the virus**: abundance × prevalence. Both versions carry the
+  epidemiology; only the second carries abundance, and both are produced from the
+  same run, so they can be compared directly.
 - **Sum into a community surface** (where the virus most likely is) and an
   **envelope** (could *any* species have carried it here).
 - **Attribute the spread**: each species' share of the probability per distance
@@ -92,8 +96,10 @@ urban and suburban areas.
 - The result is a **reachability** surface — where the virus could have got to,
   not where it is — because the tracking measures daily excursions from a roost,
   not net displacement.
-- The **epidemiological values are simulated placeholders**. They now set run
-  length and weights, so results that depend on them are not yet reportable.
+- The **epidemiological values are real estimates but uncalibrated**: imputed
+  viraemia curves at a 6 log₁₀ PFU/mL threshold (since 2026-12-22). They set run
+  length and weights, so the ordering of species is usable and the absolute
+  level is not.
 
 ---
 
@@ -124,9 +130,10 @@ wetland is a single 2019 snapshot and no longer follows the outbreak year.
 urban centres and the urban clusters around them, with gridded population counts
 so exposure can be expressed in people rather than in area.
 
-**Epidemiology, for the weighted version.** Per species: abundance at the site,
-infection prevalence, probability of transmitting, incubation time and duration of
-the infectious period.
+**Epidemiology, for both versions.** Per species, from the estimated WNV
+infection parameters: the probability of reaching infectious viraemia, how
+infectious the bird then is, the latent period and the infectious duration. The
+weighted version adds abundance at the site and infection prevalence.
 
 ---
 
@@ -236,33 +243,36 @@ band, which is what identifies the species that matter: typically a handful of
 wide-ranging species carry everything beyond a few tens of kilometres, while
 abundant short-ranging species dominate close to the wetland.
 
-Species are weighted by **whether they can actually transmit on day *n***. Each
-species has its own incubation time and infectious period, so each is propagated
-for its own number of days — currently 3 to 10, where before every species was run
-for a flat 5 — and its weight is 0 while it is still incubating, rises on the day
-the infectious window opens, and falls away when it closes. A bird keeps flying
-while incubating, so the surface propagates from day 1 and only the weight is
-switched on later: infectiousness then starts wherever the bird has got to by
-then, not back at the wetland.
+Species are weighted by **how much they can actually transmit on day *n***. Each
+species has its own latent period and infectious duration, so each is propagated
+for its own number of days — 4 for most, 5 for a few, where before every species
+was run for a flat 5 — and its weight is 0 while it is still latent, rises on the
+day the infectious window opens, and falls away when it closes. On top of that
+fraction of a day comes how likely that species is to become infectious at all
+and how infectious it then is. A bird keeps flying while it is latent, so the
+surface propagates from day 1 and only the weight is switched on later:
+infectiousness then starts wherever the bird has got to by then, not back at the
+wetland. Nobody is infectious on day 1.
 
-**The analysis is run twice, and the two answers differ.** In the first version
-every species counts equally, which answers *could the community have carried it
-here* — the potential reach. In the second each species is also weighted by its
+**The analysis is run twice, and the two answers differ.** The first version
+weights each species only by its epidemiology, which answers *could the community
+have carried it here* — the potential reach. The second also weights it by its
 abundance at the wetland and the prevalence of infection in it, which answers
 *where the infectious birds actually are*. At Doñana in July the weighted
 community is far more concentrated: in a four-species test, 90 % of it lay within
-1.2 km of the wetland on day 4, against 7.6 km with every species counting
-equally, because the far-ranging species that dominate the first version are
-scarce there. Both belong in the result; neither is the answer on its own.
+1.2 km of the wetland on day 4, against 7.6 km in the first version, because the
+far-ranging species that dominate it are scarce there. (Those distances were
+measured in December 2026, before the estimated epidemiology replaced the
+placeholder one; the contrast is the point, not the numbers.) Both belong in the
+result; neither is the answer on its own.
 
 Two things keep the weighted version provisional. Of the 99 species in the July
 run, **29 have both an abundance and a prevalence**, so the rest carry weight
 zero and are named rather than guessed at. And whether the abundance index is
 comparable *between* species is unanswered (4.2) — the species ranking of the
-weighted version rests on it. Host competence is a third factor in the formula,
-but the only figure available is positive for 11 of the 99 species and for just
-one that also has an abundance and a prevalence, so it is reported separately
-rather than folded in.
+weighted version rests on it. Host competence is no longer a third, separate
+factor: since 2026-12-22 it comes from the estimated infection parameters as
+*P·I* and sits inside the weight of **both** versions.
 
 ---
 
@@ -273,8 +283,9 @@ urban and in suburban cells, which built-up areas are reached and how far they
 are from the wetland, and how many people live in the areas reached.
 
 **There is no arrival date.** The probability of the virus being in a town rises
-continuously from day 1 — at our test site some of it is on built-up cells
-immediately, because there is a town a kilometre from the wetland. Any statement
+continuously from the first day anybody is infectious — at our test site some of
+it is on built-up cells immediately, because there is a town a kilometre from the
+wetland. Any statement
 of the form "it reaches the city on day *n*" is really "the probability of it
 being in the city passes *x* % on day *n*", and the level has to be stated. The
 analysis reports several levels rather than picking one.
@@ -297,11 +308,18 @@ abundance index, so it is an index of infectious birds per cell rather than a
 number of birds. Turning it into birds needs the comparability question (4.2)
 answered first.
 
-**The epidemiological numbers are placeholders.** Incubation times and infectious
-periods are currently simulated values of the right order of magnitude, not
-literature or measured values. They are now load-bearing — they set how long each
-species is propagated and how it is weighted — so no number that depends on them
-should be reported until they are replaced.
+**The epidemiological numbers are estimates, and uncalibrated.** Since
+2026-12-22 the chain reads the estimated WNV infection parameters for 1597
+species: the probability *P* of exceeding 6 log₁₀ PFU/mL, the latent period *L*,
+the infectious duration *D* and the mean infectious intensity *I* (AUC above the
+threshold ÷ *D*). Each species contributes *W = P·I·f* on each day, where *f* is
+the fraction of the day inside *L … L+D*, so the window is never rounded to
+whole days. They are load-bearing — they set how long each species is propagated
+and how it is weighted. The curves are **imputed and uncalibrated**, so the
+relative ordering of species is the usable part and the absolute level is not.
+Over the 191 species with a kernel, *L* is at least 1.7 days and *L+D* at most
+4.2 (over the full delivery of 1597 species, 1.57 and 4.42), so no species is
+infectious on day 1 and none after day 5.
 
 **Spread is validated against the birds themselves.** The modelled roost movement
 is compared, every run, against the roost-to-roost displacement measured directly
@@ -372,5 +390,7 @@ mosquitoes, no human exposure layer); it shows **how far the virus could have
 been carried, not where the birds are**; only species with real tracking data are
 in it; migration is deliberately excluded; there is one movement distribution per
 species for the whole year and directions are uniform; the tracked populations
-are often not the local ones; and the epidemiological parameters are still
-placeholders.
+are often not the local ones; and the epidemiological parameters, though real
+estimates since 2026-12-22, come from imputed and **uncalibrated** viraemia
+curves, so species can be ranked against one another but the absolute level
+cannot be read off.

@@ -41,8 +41,8 @@
 ###   roost_chain_check_{fit_id}.png  - the same as a figure
 ###
 ### Run from the project folder (e4w), after 04:
-###   Rscript spillover/scripts/check_6_roost_chain.R 2020
-###   Rscript spillover/scripts/check_6_roost_chain.R 2020 --draws=50000
+###   Rscript spillover/scripts/check_6_roost_chain.R
+###   Rscript spillover/scripts/check_6_roost_chain.R --draws=50000
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -156,7 +156,7 @@ p <- ggplot(pl, aes(x = factor(lag_days), y = ratio_q90)) +
   geom_hline(yintercept = c(tol_lo, tol_hi), linetype = "dashed", colour = "grey60") +
   geom_boxplot(outlier.size = 0.6, fill = "grey92") +
   scale_y_log10() +
-  labs(x = "days since infection (lag)",
+  labs(x = "lag (days between the two roosts)",
        y = "modelled / observed q90   (1 = agreement)",
        title = "Does the chained roost kernel match the tracking data?",
        subtitle = paste0(

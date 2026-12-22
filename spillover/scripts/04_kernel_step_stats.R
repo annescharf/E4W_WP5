@@ -108,9 +108,11 @@ for (sp in species) {
 
   # ---- roost displacement over 1..n_days_max --------------------------------
   # n_days_max, not n_days: with use_epi a species is chained for as long as its
-  # infectious window lasts (3-10 days across the table), and 07 compares every
-  # one of those days against this benchmark. Writing only n_days (5) lags leaves
-  # obs_q90_km and ratio_q90 empty from day 6 on.
+  # infectious window lasts (4 or 5 days per species under the estimated
+  # parameters of 01, cap n_days_max = 6), and 07 compares every one of those days
+  # against this benchmark. Writing only n_days lags would leave obs_q90_km and
+  # ratio_q90 empty for whatever runs longer than that - which is why the lags
+  # follow the cap and not the default day count.
   setorderv(d, c(ind_by, "day_cycle_1"))
   lag_rows <- rbindlist(lapply(seq_len(n_days_max), function(k) {
     e <- copy(d)[, `:=`(x2  = data.table::shift(x_1, -k),

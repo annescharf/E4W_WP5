@@ -1,3 +1,9 @@
+> **ARCHIVED — decided on 2026-12-20** and implemented in `10_urban_arrival.R`:
+> GHS-SMOD (EU/UN DEGURBA) is the authority, urban = 30, suburban = 21–23,
+> rural = 12–13. The closing wording is answered question 5.4 in
+> `../answered_questions.md`; the live description is `../how_it_works.md` §6.
+> Left here as it was written.
+
 # When does the virus reach the first urban area?
 
 Proposal, 2026-12-15. What to count as urban and suburban, and how to compute

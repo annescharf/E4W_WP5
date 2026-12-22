@@ -1,6 +1,6 @@
 #Aim
 - intersect habitat suitability and dispersal kernels and estimate where the birds could be after day 1, 2, 3, etc. So for wetland X we choose 1000 random starting points for species Y and make the kernels for day one, these are weighted by habitat suitability. Than from where species Y would most probably be after day 1, choose random 1000 starting points, apply the kernels, weight them by habitat suitability obtaining the places where it would end up in day 2. Do this for all species present at wetland X, for the appropriate amount of days. Idea is to be able to enter any coordinates and number of days and obtain the results. To obtain the community of birds of a specific place, we probably also have to include date somehow.
-- in a second step we would take into account abundances. This way we can compare both approaches. *(Both steps exist since 2026-12-21: same run, different weights, `--weights=step1|ap|apc`; 13 compares them.)*
+- in a second step we would take into account abundances. This way we can compare both approaches. *(Both steps exist since 2026-12-21: same run, different weights, `--weights=step1|ap`; 13 compares them. A third, `apc`, was removed on 2026-12-22 — host competence is now part of both.)*
 - for the deliverable we can than show examples for the selected hotspots or something like this
 - scripts should be written in the spillover/scripts folder
 - the folder structure is described in README.md; all scripts run from the top folder (E4W/)

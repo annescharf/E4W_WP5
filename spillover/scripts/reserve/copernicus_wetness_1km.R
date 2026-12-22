@@ -1,23 +1,28 @@
 ### E4Warning
 ### Spillover
-### 02 - 1 km shares of wetness / wetland classes from the CLMS layers downloaded by 03
+### 1 km shares of wetness / wetland classes from the CLMS layers downloaded by
+### reserve/copernicus_download.R
 ### Authors: Anne K Scharf
 ###
-### PARKED (2026-12-20): not part of the spillover pipeline. The wet parts are
+### PARKED (2026-12-20): not part of the spillover pipeline, and no longer a
+### numbered step - the numbers it was written with ("02" here, "03" for the
+### download) belong to live scripts since the renumbering of 2026-12-21. The
+### wet parts are
 ### built from PROBA/CGLS instead (wet_source "proba", see README.md), which
 ### needs no CLMS portal. Kept here in case the HRL Water & Wetness layers are
 ### wanted later; run it from the project folder as before.
 ###
 ### Summary:
-###   Never run on real CLMS data (the portal was down on 2026-12-15, see 03);
-###   tested on synthetic data only. To revive: run 03, then this, then 04 with
-###   wet_source = "copernicus" in 00_settings.R.
+###   Never run on real CLMS data (the portal was down on 2026-12-15, see
+###   reserve/copernicus_download.R); tested on synthetic data only. To revive:
+###   run that download script, then this one, then set wet_source = "copernicus"
+###   in 00_settings.R and run 03_ramsar_wetlands.R, which is what reads it.
 ###
 ###   Turns the Copernicus layers in spillover/data/clms/{region}/ into share
 ###   rasters (fraction of each ~1 km cell covered by a class) on exactly the grid of
 ###   the Esri share layers of HSM 05a (1/120°, EPSG:4326), cropped to the region of
-###   00_settings.R. 04 uses `wet_copernicus_layer` (default waw_wet_water) to find
-###   the wet parts of the Ramsar sites.
+###   00_settings.R. 03_ramsar_wetlands.R uses `wet_copernicus_layer` (default
+###   waw_wet_water) to find the wet parts of the Ramsar sites.
 ###
 ###   Sources and classes (codes: CHECK against the downloaded files; the script logs
 ###   the value table of every input so the codes can be verified):
@@ -54,13 +59,13 @@
 ###           hsm/data/env/landcover_annual_classes/wetland_{any year}.tif (grid only;
 ###           grid_template() in 00_settings.R is the supported way to get the grid)
 ###   Output: spillover/results/wetness_shares/{region}/{layer}_2018.tif
-###           spillover/results/wetness_shares/{region}/03_log.txt
+###           spillover/results/wetness_shares/{region}/wetness_shares_log.txt
 ###
 ### HPC: No for a small region (Doñana: minutes). For the whole of Europe the 10 m
 ###   WAW layer (~10^11 cells) needs the HPC.
 ###
 ### Run from the project folder (e4w):
-###   Rscript spillover/scripts/copernicus_wetness_1km.R
+###   Rscript spillover/scripts/reserve/copernicus_wetness_1km.R
 
 library(terra)
 
@@ -73,7 +78,7 @@ source(file.path("spillover", "scripts", "00_settings.R"))
 ref_year <- 2018L                  # reference year of both CLMS products
 
 out_dir  <- wet_dir
-log_file <- file.path(out_dir, "03_log.txt")
+log_file <- file.path(out_dir, "wetness_shares_log.txt")
 
 # inputs: folder (from 03) and file-name filters (CHECK: names of the CLMS files;
 # quality / confidence layers are excluded)

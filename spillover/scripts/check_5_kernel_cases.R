@@ -23,8 +23,9 @@
 ###       reach_n = roost_n     * K_move       K_move  = K
 ###   - but from a SINGLE POINT, on a blank grid, with NO habitat suitability.
 ###   What is drawn is therefore the kernel surface itself: the probability of
-###   where one bird starting at one place could be on day 1..5, given only its
-###   kernel and its roost fidelity.
+###   where one bird starting at one place could be on day 1..`--days` (5 by
+###   default; step 3 instead runs each species for its own infectious window),
+###   given only its kernel and its roost fidelity.
 ###
 ###   Four species, picked from the 04 table (or named with --species=):
 ###     1. SMALL step   - smallest kernel window radius
@@ -37,16 +38,36 @@
 ###   run species have a single tracked individual).
 ###
 ###   WHAT IT IS NOT. The grid cell is NOT 1 km here. A wide-ranging species has
-###   a kernel window of several hundred km (median 370, max 1209 under
-###   quantile_obs), and five days of that on the pipeline's 1/120 degree grid is
+###   a kernel window of several hundred km (median 362, max 1209 over the 99
+###   species of the July run, under quantile_obs), and five days of that on the
+###   pipeline's 1/120 degree grid is
 ###   an array of ~10^8 cells. The cell size is therefore set per species, so
 ###   that the kernel window always spans `cells_per_radius` cells; the panel
 ###   captions and the CSV state the cell size used. For a short-ranging species
-###   this lands near 1 km anyway (the mallard: window 56 km -> ~0.9 km cells),
+###   this lands near 1 km anyway (the mallard: window 74 km -> ~1.2 km cells),
 ###   so its panels are close to what 07 computes; for a wide-ranging one the
 ###   picture is the right shape at a coarser resolution. Set `--grid=0.9` to
 ###   force one cell size for all four, if the comparison matters more than the
 ###   wide species being computable.
+###
+###   TWO VERSIONS OF EVERY FIGURE. Each of the three steps is drawn twice:
+###     - per case (`check_kernel_cases*.png`): every row on its own window and its
+###       own colour scale, both set by that row's surface. The only way to SEE a
+###       species whose surface is three orders of magnitude smaller than its
+###       neighbour's - but the rows cannot be compared with one another. These
+###       carry the 90 %, 95 % and 99 % circles, so the weight of the tail is
+###       visible: a compact species has the three almost on top of each other.
+###     - all cases on one scale (`check_kernel_cases*_same_scale.png`): one window
+###       for every row - the 90 % distance of the widest case on its last day, so
+###       the figure is zoomed into the 90 % rather than out to the 99 % - one CELL
+###       SIZE, and one colour scale. The chain itself cannot run on a common grid
+###       (a 1209 km kernel window on a 0.8 km grid is not computable), so the
+###       finished surfaces are re-gridded for drawing: a row computed more finely
+###       is summed into the common cells, a row computed more coarsely is drawn in
+###       blocks of its own cell size. Nothing is interpolated, and a pixel means
+###       the same thing in every row. Comparable by construction; the price is that
+###       the compact cases are a few cells wide and the widest is visibly blocky.
+###       Only the 90 % circle is drawn, the others being outside the window.
 ###
 ###   Because the start is a point and there is no suitability, the distances
 ###   below are NOT comparable with the q50/q90 of 07 (which measures from the
@@ -78,25 +99,33 @@
 ###   STEP 3 - the same four cases, with the epidemiology on top of step 2. Two
 ###   things change, both from the table of 01 through epi_days() / epi_weights()
 ###   of 00_settings.R:
-###     - each species runs for ITS OWN number of days, incubation plus infectious
-###       period, instead of a flat n_days. Of these four: 5, 5, 6 and 8 days.
-###     - each day carries the fraction of it the bird spends infectious: 0 while
-###       incubating, a fraction on the two boundary days, 1 in the middle.
-###   The bird FLIES THROUGHOUT - incubation is handled by the weight and never by
-###   holding the bird back, because an incubating bird is travelling and becomes
-###   infectious wherever it has got to by then, not back at the wetland.
+###     - each species runs for ITS OWN number of days, the latent period plus the
+###       infectious duration, instead of a flat n_days. With the delivered
+###       parameters that is 4 days for 84 of the 99 run species and 5 for the
+###       other 15; of these four cases, 4, 4, 4 and 5.
+###     - each day carries its epidemiological weight
+###       W(s,d) = P(s) x I(s) x f(s,d): f the fraction of the day inside the
+###       infectious window (0 while the bird is still latent, a part day at each
+###       end, 1 in the middle), P the probability of reaching infectious viraemia
+###       at all and I how infectious the bird is while it does. P x I is what used
+###       to be called host competence; it is constant over the days, so a day can
+###       be fully infectious (f = 1) and still carry a weight well below 1.
+###   The bird FLIES THROUGHOUT - the latent period is handled by the weight and
+###   never by holding the bird back, because a latent bird is travelling and
+###   becomes infectious wherever it has got to by then, not back at the wetland.
 ###
 ###   The weight does not change the SHAPE of a day's surface (for one species,
 ###   multiplying by a scalar and renormalising changes nothing); it changes how
 ###   much that day counts when species are summed into a community at 09. The
-###   figure therefore draws WEIGHT x probability on one scale per row, so that an
-###   incubating day comes out blank - the bird is there, it just cannot pass the
-###   virus on. The 90 % circle is still drawn on those days to show where it is.
+###   figure therefore draws WEIGHT x probability on one scale per row, so that a
+###   latent day comes out blank - the bird is there, it just cannot pass the virus
+###   on. The 90 % circle is still drawn on those days to show where it is. The
+###   panel titles give f and W separately, because only f says "latent".
 ###
-###   THE EPIDEMIOLOGY IS SIMULATED. 01 writes placeholder incubation times and
-###   infectious periods, not literature values, and they are now load-bearing:
-###   they set both the run length and the weights. Nothing that depends on them
-###   is reportable until they are replaced.
+###   THE EPIDEMIOLOGY IS UNCALIBRATED. 01 reads the estimated WNV infection
+###   parameters (imputed viraemia curves, threshold 6 log10 PFU/mL) and they are
+###   load-bearing: they set both the run length and the weights. The ordering of
+###   species is the usable part; the absolute level is not.
 ###
 ###   Input : spillover/results/kernels/step_stats/{step_hash}/
 ###             kernel_step_stats_{fit_id}.csv    (04: window radius, stay_share)
@@ -106,8 +135,13 @@
 ###             check_kernel_cases_{fit_id}.png          (step 1: kernel alone)
 ###             check_kernel_cases_habitat_{fit_id}.png  (step 2: + habitat)
 ###             check_kernel_cases_epi_{fit_id}.png      (step 3: + epidemiology)
+###             check_kernel_cases_same_scale_{fit_id}.png
+###             check_kernel_cases_habitat_same_scale_{fit_id}.png
+###             check_kernel_cases_epi_same_scale_{fit_id}.png
+###                                                      (the same three, all rows
+###                                                       on one window and one scale)
 ###
-### HPC: No. Seconds to a couple of minutes for four species and five days.
+### HPC: No. About a minute for four species, five days and the six figures.
 ###
 ### Run from the project folder (e4w), after 04:
 ###   Rscript spillover/scripts/check_5_kernel_cases.R
@@ -158,6 +192,20 @@ hsm_start_q     <- as.numeric(arg_val("startq", 0.9))
 zoom            <- as.numeric(arg_val("zoom", 1.3))
 # how many orders of magnitude below the peak the colour scale covers
 colour_decades  <- as.numeric(arg_val("decades", 6))
+# the same-scale figures: how many decades below the WEAKEST row's peak the shared
+# colour scale reaches. The rows differ by orders of magnitude in peak density, so
+# the shared scale is anchored on the weakest peak rather than on a fixed number of
+# decades below the strongest - otherwise the widest species is painted flat.
+shared_decades  <- as.numeric(arg_val("shareddecades", 2))
+# the same-scale figures are drawn on one window for every row: this many times the
+# 90 % distance of the widest row on its last day ("zoom into the 90 %")
+shared_zoom     <- as.numeric(arg_val("sharedzoom", 1.05))
+# ... and on one CELL SIZE for every row: this many cells from the centre to the
+# edge of that window, i.e. 2 x + 1 cells across every panel. The chain itself
+# still runs at each species' own cell size (a 1209 km kernel window cannot be
+# computed at 0.8 km cells), so the surfaces are re-gridded onto this common grid
+# for drawing - see regrid_centred()
+shared_cells    <- as.integer(arg_val("sharedcells", 120L))
 # which surface to draw: "reach" (what 07 reports) or "roost" (what it chains)
 surface         <- arg_val("surface", "reach")
 if (!surface %in% c("reach", "roost"))
@@ -304,8 +352,11 @@ trim_sym <- function(M, thresh) {
 }
 
 # radial statistics of a centred surface: the distance within which q of the
-# probability lies, measured from the origin (the single start point)
-radial_q <- function(M, cell_km, q = c(0.5, 0.9, 0.99)) {
+# probability lies, measured from the origin (the single start point).
+# 0.95 and 0.99 are carried as well as 0.90 because the per-row figures draw all
+# three: the distance between the 90 % and the 99 % circle is the shape of the
+# tail, which is what tells a heavy-tailed species from a compact one.
+radial_q <- function(M, cell_km, q = c(0.5, 0.9, 0.95, 0.99)) {
   h_r <- (nrow(M) - 1) / 2
   h_c <- (ncol(M) - 1) / 2
   d <- sqrt((rep(-h_r:h_r, times = ncol(M)) * cell_km)^2 +
@@ -456,11 +507,19 @@ run_one <- function(i, habitat = FALSE, step = 1L, days = n_days_check, wts = NU
       stats = data.table(case = cases$case[i], species = sp, kernel = k, day = dd,
                          step = step, habitat = habitat,
                          n_days_species = days,
+                         # W(s,d) = P x I x f, what 09 multiplies the surface by
                          epi_weight = if (is.null(wts)) 1 else wts[day == dd, weight][1],
+                         # f alone: the fraction of the day spent infectious. The
+                         # two are NOT the same since 2026-12-22 - P x I (whether
+                         # the bird becomes infectious at all, and how strongly)
+                         # is inside the weight, so a fully infectious day can
+                         # carry a weight of 0.5
+                         inf_fraction = if (is.null(wts)) 1 else wts[day == dd, inf_fraction][1],
                          cell_km = cell_km, window_km = radius_km, stay_share = stay,
                          surface = surface,
                          p_origin = M[(nrow(M) + 1) / 2, (ncol(M) + 1) / 2],
-                         q50_km = qd[1], q90_km = qd[2], q99_km = qd[3],
+                         q50_km = qd[1], q90_km = qd[2], q95_km = qd[3],
+                         q99_km = qd[4],
                          n_cells = length(M),
                          roost_q90_km = radial_q(R, cell_km)[2],
                          reach_q90_km = radial_q(W, cell_km)[2]))
@@ -469,24 +528,36 @@ run_one <- function(i, habitat = FALSE, step = 1L, days = n_days_check, wts = NU
 }
 
 # ---- step 3: the epidemiology ----------------------------------------------------
-# Each species runs for ITS OWN number of days - incubation plus infectious period,
-# ceiling(infectious_to_day), capped at n_days_max - instead of a flat n_days, and
-# each day carries the weight of 00_settings.R's epi_weights(): the fraction of that
-# day the bird spends infectious.
+# Each species runs for ITS OWN number of days - the latent period plus the
+# infectious duration, ceiling(infectious_to_day), capped at n_days_max - instead
+# of a flat n_days, and each day carries the weight of 00_settings.R's
+# epi_weights(), which since 2026-12-22 is the delivered
 #
-# The bird FLIES THROUGHOUT. Incubation is handled by the weight, never by holding
-# the bird back, because an incubating bird is travelling and becomes infectious
-# wherever it has got to by then, not back at the wetland. The weight therefore
+#     W(s,d) = P(s) x I(s) x f(s,d)
+#
+# P = the probability the bird reaches infectious viraemia at all, I = how
+# infectious it is on average while it does (together: host competence),
+# f = the fraction of day d that falls inside the infectious window. The figure
+# needs BOTH: the weight says how much the day counts in a community, f alone
+# says whether the bird is latent or infectious, and f = 1 with W = 0.5 is an
+# ordinary, fully infectious day of a species that infects half of its vectors.
+#
+# The bird FLIES THROUGHOUT. The latent period is handled by the weight, never by
+# holding the bird back, because a latent bird is travelling and becomes
+# infectious wherever it has got to by then, not back at the wetland. The weight
 # changes the HEIGHT of a day, not its shape - it is how much that day counts when
 # the species are summed into a community (09) - so the figure draws
-# weight x probability on one scale per row and an incubating day comes out blank.
+# weight x probability on one scale per row and a latent day comes out blank.
 epi_tab <- read_epi()
 days_sp <- epi_days(sp = cases$species, epi = epi_tab)
 wts_sp  <- epi_weights(sp = cases$species, days = days_sp, epi = epi_tab)
 miss    <- setdiff(cases$species, epi_tab$species)
 if (length(miss))
-  warning(length(miss), " of the four cases are not in the epidemiology table and ",
-          "fall back to ", n_days, " days at weight 1: ", paste(miss, collapse = ", "))
+  warning(length(miss), " of the four cases have no WNV infection parameters; with ",
+          "epi_missing = '", epi_missing, "' they are ",
+          if (epi_missing == "zero") "flown for one day and weighted 0: "
+          else paste0("flown for ", n_days, " days at full weight: "),
+          paste(miss, collapse = ", "))
 
 cat("\nrunning the chain - step 1, kernel alone:\n")
 runs_plain <- lapply(seq_len(nrow(cases)), run_one, habitat = FALSE, step = 1L)
@@ -530,55 +601,142 @@ to_df <- function(M, cell_km, drop_zero = TRUE) {
   if (drop_zero) d[p > 0] else d
 }
 
-make_row <- function(runs, i, hab, stp, n_col) {
+# ---- one grid for every row (the same-scale figures) ------------------------------
+# The chain runs at a cell size set per species, because the kernel window spans
+# three orders of magnitude between the cases and a wide-ranging species cannot be
+# computed on the narrow one's grid. For the same-scale figures the finished
+# surfaces are therefore re-gridded onto ONE grid - same window, same cell size -
+# so that a pixel means the same thing in every row.
+#
+# Two directions, and neither invents anything:
+#   - native FINER than the target: the probability of the native cells is SUMMED
+#     into the target cell they fall in. Mass-conserving, and the loss of detail is
+#     real (it is what a coarser map of the same surface looks like).
+#   - native COARSER than the target: every target cell takes the DENSITY of the
+#     native cell it falls in, so the row is drawn in blocks of its own cell size.
+#     Nothing is interpolated: the blocks ARE the resolution the row was computed
+#     at, now visible rather than hidden by a per-row cell size.
+# Mass per target cell is what is returned in both cases, so the value drawn is
+# "the chance this species is in this (common) cell".
+regrid_centred <- function(M, cell_native, cell_target, win) {
+  h_t <- ceiling(win / cell_target)
+  n_t <- 2 * h_t + 1
+  h_r <- (nrow(M) - 1) / 2
+  h_c <- (ncol(M) - 1) / 2
+  out <- matrix(0, nrow = n_t, ncol = n_t)
+  if (cell_native <= cell_target) {
+    ri <- round(rep(-h_r:h_r, times = ncol(M)) * cell_native / cell_target)
+    ci <- round(rep(-h_c:h_c, each = nrow(M)) * cell_native / cell_target)
+    keep <- abs(ri) <= h_t & abs(ci) <= h_t
+    if (!any(keep)) return(out)
+    idx <- (ri[keep] + h_t + 1) + (ci[keep] + h_t) * n_t
+    agg <- rowsum(as.vector(M)[keep], group = idx, reorder = FALSE)
+    out[as.integer(rownames(agg))] <- agg[, 1]
+  } else {
+    j  <- round((-h_t:h_t) * cell_target / cell_native)
+    rr <- j + h_r + 1
+    cc <- j + h_c + 1
+    ok_r <- rr >= 1 & rr <= nrow(M)
+    ok_c <- cc >= 1 & cc <= ncol(M)
+    if (any(ok_r) && any(ok_c))
+      out[ok_r, ok_c] <- M[rr[ok_r], cc[ok_c], drop = FALSE] *
+                         (cell_target / cell_native)^2
+  }
+  out
+}
+
+# the quantile circles. On the per-row figures - where every row has its own
+# window and its own colour scale - all three are drawn, because the gap between
+# the 90 % and the 99 % circle IS the tail: a compact species has them almost on
+# top of each other, a heavy-tailed one has the 99 % far outside the 90 %.
+# On the same-scale figures only the 90 % is drawn: the window is the 90 %
+# distance, so the other two are off the panel by construction.
+circle_df <- function(rad) data.table(a = seq(0, 2 * pi, length.out = 181))[
+  , .(x = rad * cos(a), y = rad * sin(a), p = NA_real_)]
+circle_style <- data.table(
+  q   = c("90 %", "95 %", "99 %"),
+  col = c("q90_km", "q95_km", "q99_km"),
+  lty = c("dashed", "dotted", "dotdash"),
+  ink = c("grey20", "grey25", "grey35"))
+
+# `shared = TRUE` draws the row on the window and the colour scale handed to it
+# instead of its own, so that the four cases can be compared directly. Two things
+# have to change for that to mean anything:
+#   - the window is the same number of km in every row (`win_shared`);
+#   - the surfaces are re-gridded onto ONE cell size (`cell_shared`), because the
+#     chain runs each species at its own, and a pixel of a wide-ranging species
+#     covers thousands of times the ground of a crow's. After the re-gridding the
+#     colour means the same thing in every row: the chance of being in THAT cell.
+#     `mats` holds the re-gridded, already weight-multiplied surfaces.
+make_row <- function(runs, i, hab, stp, n_col,
+                     shared = FALSE, win_shared = NA_real_, lims_shared = NULL,
+                     cell_shared = NA_real_, mats = NULL) {
   r <- runs[[i]]
   sti <- stats[species == cases$species[i] & step == stp]
   nd  <- length(r)
-  # Step 3 draws WEIGHT x probability, so a day the bird spends incubating comes
-  # out empty: it is flying and its surface exists, it simply cannot infect a
-  # mosquito yet. The shape of a day is identical to step 2 - only its height
-  # changes - which is the honest picture of what the weight does.
+  # Step 3 draws WEIGHT x probability, so a day the bird spends latent comes out
+  # empty: it is flying and its surface exists, it simply cannot infect a mosquito
+  # yet. The shape of a day is identical to step 2 - only its height changes -
+  # which is the honest picture of what the weight does.
   wt  <- if (stp == 3L) sti[order(day)]$epi_weight else rep(1, nd)
-  dfs <- lapply(seq_len(nd), function(dd) to_df(r[[dd]]$M * wt[dd], r[[dd]]$cell_km))
+  # f, the fraction of the day spent infectious - what says "latent" or not.
+  # NOT the weight: that is P x I x f, so a fully infectious day of a species
+  # that rarely reaches viraemia carries a small weight and is still not latent.
+  fr  <- if (stp == 3L) sti[order(day)]$inf_fraction else rep(1, nd)
+  # the row's own grid on the per-row figures, the common grid on the same-scale
+  # ones (`mats` already carries the epidemiological weight)
+  dfs <- if (shared) lapply(seq_len(nd), function(dd) to_df(mats[[dd]], cell_shared))
+         else lapply(seq_len(nd), function(dd) to_df(r[[dd]]$M * wt[dd], r[[dd]]$cell_km))
   # The support of the surface is set by min_p = 1e-12 and is far wider than
   # anything one can see: drawn in full, the mallard's informative core is a dot
   # in the middle of an empty square. The window is therefore `zoom` times the
   # LAST day's 99 % distance (--zoom=0 draws the whole support instead).
   full <- max(abs(c(to_df(r[[nd]]$M, r[[nd]]$cell_km)$x,
                     to_df(r[[nd]]$M, r[[nd]]$cell_km)$y)))
-  win  <- if (zoom > 0) min(full, zoom * sti[day == nd, q99_km]) else full
+  win  <- if (shared) win_shared else
+          if (zoom > 0) min(full, zoom * sti[day == nd, q99_km]) else full
   allv <- unlist(lapply(dfs, function(d) d$p))
   # Some decades below the peak. A quantile of the CELL VALUES is useless here:
   # the surface is trimmed at min_p = 1e-12, so most cells sit in the far tail
   # and a 1 % quantile puts the whole visible structure into the top colour.
   # (a fixed per-cell floor, as the pipeline figures use, would mean a different
   #  thing in each row here, because the rows differ in cell size)
-  lims <- prob_lims(allv, floor_log10 = log10(max(allv)) - colour_decades)
+  lims <- if (shared) lims_shared else
+          prob_lims(allv, floor_log10 = log10(max(allv)) - colour_decades)
+  fill_name <- if (shared)
+    prob_fill_name(what = "this species", cell_km = cell_shared,
+                   note = "(one grid for every row)") else
+    prob_fill_name(what = "this species", cell_km = r[[1]]$cell_km)
+  circ <- if (shared) circle_style[q == "90 %"] else circle_style
   panels <- lapply(seq_len(nd), function(dd) {
     s <- sti[day == dd]
     ggplot(dfs[[dd]], aes(x = x, y = y, fill = log10(p))) +
       geom_raster() +
-      scale_fill_prob(lims, name = prob_fill_name(what = "this species",
-                                                 cell_km = r[[1]]$cell_km)) +
-      # the 90 % circle, so the rows can be compared by eye and not only by
-      # reading the subtitles: everything inside it holds 90 % of the probability
-      geom_path(data = data.table(a = seq(0, 2 * pi, length.out = 181))[
-                  , .(x = s$q90_km * cos(a), y = s$q90_km * sin(a), p = NA_real_)],
-                colour = "grey20", linetype = "dashed", linewidth = 0.3) +
+      scale_fill_prob(lims, name = fill_name) +
+      # the quantile circles, so the rows can be compared by eye and not only by
+      # reading the subtitles: everything inside the dashed one holds 90 % of the
+      # probability, inside the dotted one 95 %, inside the dot-dashed one 99 %
+      lapply(seq_len(nrow(circ)), function(z)
+        geom_path(data = circle_df(s[[circ$col[z]]]),
+                  colour = circ$ink[z], linetype = circ$lty[z], linewidth = 0.3)) +
       annotate("point", x = 0, y = 0, colour = "cyan3", size = 0.8) +
       coord_fixed(xlim = c(-win, win), ylim = c(-win, win), expand = FALSE) +
       labs(title = if (stp == 3L)
-             sprintf("Day %d  ·  infectious %.0f %%", dd, 100 * wt[dd]) else
+             sprintf("Day %d  ·  infectious %.0f %% of the day  ·  weight %.3f",
+                     dd, 100 * fr[dd], wt[dd]) else
              sprintf("Day %d", dd),
-           subtitle = if (stp == 3L && wt[dd] == 0)
-             "incubating - flying, cannot transmit" else
-             sprintf("50 %% within %s, 90 %% within %s",
-                     km_lab(s$q50_km), km_lab(s$q90_km)),
+           subtitle = if (stp == 3L && fr[dd] == 0)
+             "latent - flying, cannot transmit yet" else
+             if (shared)
+             sprintf("50 %% %s  ·  90 %% %s", km_lab(s$q50_km), km_lab(s$q90_km)) else
+             sprintf("50 %% %s  ·  90 %% %s\n95 %% %s  ·  99 %% %s",
+                     km_lab(s$q50_km), km_lab(s$q90_km),
+                     km_lab(s$q95_km), km_lab(s$q99_km)),
            x = if (dd == 1) "km from start" else NULL,
            y = if (dd == 1) "km from start" else NULL) +
       theme_minimal(base_size = 10) +
       theme(plot.title = element_text(face = "bold",
-                                      colour = if (stp == 3L && wt[dd] == 0) "grey55" else "black"),
+                                      colour = if (stp == 3L && fr[dd] == 0) "grey55" else "black"),
             plot.subtitle = element_text(size = 8, colour = "grey30"),
             axis.text = element_text(size = 6),
             panel.grid = element_blank(),
@@ -588,7 +746,11 @@ make_row <- function(runs, i, hab, stp, n_col) {
   # size, so the day panels beside it can be read against the landscape that
   # shaped them. Same field in every row - only the extent and the sampling differ.
   if (hab) {
-    cell <- r[[1]]$cell_km
+    # the common grid on the same-scale figures, so the field is drawn exactly as
+    # the day panels beside it. Otherwise the row's own cell size, but never finer
+    # than the panel can show: a row with 10 m cells over a 300 km window would be
+    # 60 000^2 cells, none of which a 500-pixel panel could draw
+    cell <- if (shared) cell_shared else max(r[[1]]$cell_km, 2 * win / 500)
     n <- 2 * ceiling(win / cell) + 1
     hd <- to_df(suit_field(n, n, cell), cell, drop_zero = FALSE)
     panels <- c(panels, list(
@@ -623,24 +785,81 @@ make_row <- function(runs, i, hab, stp, n_col) {
     sprintf("%s\n%s\nwindow %s  ·  stays %.0f %%%s",
             cases$case[i], cases$species[i], km_lab(cases_radius[i]),
             100 * cases$stay_share[i],
-            if (stp == 3L) sprintf("\n%d days (incubation + infectious)", nd) else ""),
+            if (stp == 3L) sprintf("\n%d days (latent + infectious)", nd) else ""),
     rot = 90, gp = grid::gpar(fontsize = 9, fontface = "bold")))
-  (lab | wrap_plots(panels, nrow = 1, guides = "collect")) + plot_layout(widths = c(0.05, 1))
+  # when every row is on the same scale the legend is drawn ONCE for the whole
+  # figure, so the guides travel up to make_fig instead of being collected here
+  (lab | wrap_plots(panels, nrow = 1, guides = if (shared) "auto" else "collect")) +
+    plot_layout(widths = c(0.05, 1))
 }
 
-make_fig <- function(runs, hab, stp) {
+make_fig <- function(runs, hab, stp, shared = FALSE) {
   n_col <- max(vapply(runs, length, integer(1))) + as.integer(hab)
-  rows <- lapply(seq_len(nrow(cases)), function(i) make_row(runs, i, hab, stp, n_col))
+  win_shared <- NA_real_; lims_shared <- NULL; cell_shared <- NA_real_; mats <- NULL
+  if (shared) {
+    # ONE window for every row: `shared_zoom` times the 90 % distance of the
+    # widest row on its last day. The 90 % and not the 99 % because the four cases
+    # span orders of magnitude - cutting at the 99 % of the widest one would leave
+    # the compact species a single pixel.
+    win_shared <- shared_zoom * max(vapply(seq_len(nrow(cases)), function(i) {
+      sti <- stats[species == cases$species[i] & step == stp]
+      sti[day == max(day), q90_km]
+    }, numeric(1)))
+    if (!is.finite(win_shared) || win_shared <= 0)
+      stop("cannot set a shared window: the 90 % distance is 0 or NA for every case")
+    # ONE cell size as well, `shared_cells` of them from the centre to the edge of
+    # that window - never finer than the finest row was computed at, since
+    # re-gridding cannot add detail that was never computed. Each row's surfaces
+    # are re-gridded onto it (regrid_centred), so a pixel means the same thing
+    # everywhere in the figure and the four cases can be compared pixel for pixel.
+    cell_native <- vapply(seq_len(nrow(cases)), function(i) runs[[i]][[1]]$cell_km,
+                          numeric(1))
+    cell_shared <- max(min(cell_native), win_shared / shared_cells)
+    mats <- lapply(seq_len(nrow(cases)), function(i) {
+      rr  <- runs[[i]]
+      sti <- stats[species == cases$species[i] & step == stp][order(day)]
+      wt  <- if (stp == 3L) sti$epi_weight else rep(1, length(rr))
+      lapply(seq_along(rr), function(dd)
+        regrid_centred(M = rr[[dd]]$M * wt[dd], cell_native = rr[[dd]]$cell_km,
+                       cell_target = cell_shared, win = win_shared))
+    })
+    cat(sprintf("  same-scale figure (step %d): window %.1f km, one cell of %.3f km for every row (%s)\n",
+                stp, win_shared, cell_shared,
+                paste(sprintf("%.3f", cell_native), collapse = " / ")))
+    # ONE colour scale, read off those re-gridded surfaces. It is anchored on the
+    # WEAKEST row's peak - `shared_decades` below it - and reaches up to the
+    # strongest: a fixed number of decades below the strongest peak would paint the
+    # widest species flat, the peaks themselves lying several decades apart.
+    peaks <- vapply(mats, function(m) max(vapply(m, max, numeric(1))), numeric(1))
+    peaks <- peaks[is.finite(peaks) & peaks > 0]
+    if (!length(peaks)) stop("cannot set a shared colour scale: every surface is empty")
+    lims_shared <- c(floor(log10(min(peaks))) - shared_decades, log10(max(peaks)))
+  }
+  rows <- lapply(seq_len(nrow(cases)), function(i)
+    make_row(runs, i, hab, stp, n_col, shared = shared,
+             win_shared = win_shared, lims_shared = lims_shared,
+             cell_shared = if (shared) cell_shared else NA_real_,
+             mats = if (shared) mats[[i]] else NULL))
   wrap_plots(rows, ncol = 1) +
+    (if (shared) plot_layout(guides = "collect") else plot_layout()) +
     plot_annotation(
-      title = switch(as.character(stp),
+      title = paste0(switch(as.character(stp),
         "1" = sprintf("The kernel chain alone: where one bird could be on days 1-%d",
                       n_days_check),
         "2" = sprintf("Kernel x habitat suitability: where one bird could be on days 1-%d",
                       n_days_check),
         "3" = "Kernel x habitat x epidemiology: where one bird could be while it can transmit"),
+        if (shared) " - all four cases on ONE scale" else ""),
       subtitle = paste0(
         "Single starting point (cyan), blank grid. ",
+        if (shared) paste0(
+          "EVERY ROW IS DRAWN ON THE SAME WINDOW (", km_lab(win_shared),
+          " from the start, i.e. the 90 % distance of the widest case), THE SAME CELL SIZE (",
+          km_lab(cell_shared), ") AND THE SAME COLOUR SCALE,\n",
+          "so the four cases are comparable pixel for pixel; the price is that the compact cases occupy a few cells. The chain itself runs at a cell size set per species\n",
+          "(a 1209 km kernel window cannot be computed on a 0.8 km grid), so the surfaces are re-gridded onto the common grid for drawing: a row computed more finely is\n",
+          "summed into the common cells, a row computed more coarsely is drawn in blocks of its own cell size - nothing is interpolated. The per-case figures (same name\n",
+          "without `_same_scale`) show each row on its own window, cell size and colour scale.\n") else "",
         if (hab) paste0(
           "The roost surface is multiplied by the habitat field (last panel) once a day, on the ",
           suit_step, " step, and renormalised - the same rule as 07.\n",
@@ -650,15 +869,32 @@ make_fig <- function(runs, hab, stp) {
           "Each day the ROOST is convolved with the kernel mixed with the 'kept its roost' mass, then the day's excursion radiates from it (the surface drawn is the ",
           surface, ").\n"),
         if (stp == 3L) paste0(
-          "Each species runs for ITS OWN incubation + infectious window, and each day is drawn at WEIGHT x probability: an incubating day is blank because the bird cannot transmit, not because it is not there.\n",
-          "THE EPIDEMIOLOGY IS SIMULATED (01) - placeholder incubation times and infectious periods, not literature values. Nothing that depends on them is reportable.\n") else "",
+          "Each species runs for ITS OWN latent + infectious window, and each day is drawn at WEIGHT x probability, W = P x I x f (01): a latent day is blank because the bird cannot transmit yet, not because it is not there.\n",
+          "The panel titles give f, the fraction of the day inside the infectious window, and W separately - P x I (host competence) is constant over the days, so a fully infectious day can carry a weight well below 1.\n",
+          "Epidemiology: estimated WNV infection parameters (01), from imputed and UNCALIBRATED viraemia curves at 6 log10 PFU/mL - the ordering of species is usable, the absolute level is not.\n") else "",
         "Kernel tail ", tail_rule_label(), "; fit ", fit_id, "."),
       caption = paste0(
+        if (shared) paste0(
+          "Every panel is DRAWN on one grid of ", km_lab(cell_shared),
+          ". The chain was COMPUTED at a cell size per row (",
+          paste(vapply(seq_len(nrow(cases)), function(i) km_lab(runs[[i]][[1]]$cell_km),
+                       character(1)), collapse = ", "),
+          ", in row order), set so the kernel window spans ", cells_per_radius,
+          " cells, because five days\nof a 1000 km window on the 1 km pipeline grid is ~10^8 cells. A row coarser than ",
+          km_lab(cell_shared), " is therefore drawn in blocks of the cell size it was computed at.\n") else
+        paste0(
         "The cell size differs between rows: it is set so the kernel window spans ", cells_per_radius,
-        " cells, because five days of a 1000 km window on the 1 km pipeline grid is ~10^8 cells.\n",
+        " cells, because five days of a 1000 km window on the 1 km pipeline grid is ~10^8 cells.\n"),
+        if (shared) sprintf("Every panel is clipped to %.2g x the LARGEST 90 %% distance of the last day (%s); the surfaces continue past the edge, down to min_p = %g.\n",
+                            shared_zoom, km_lab(win_shared), min_p) else
         if (zoom > 0) sprintf("Each panel is clipped to %.2g x the last day's 99 %% distance; the surface continues past the edge, down to min_p = %g.\n", zoom, min_p) else "",
-        "Dashed circle = the 90 % distance. Colour covers about ", colour_decades,
-        " orders of magnitude below each row's peak (rounded out to whole decades, so that the\nlegend reads in round numbers); paler than that is drawn in the palest colour, not blank.\n",
+        if (shared) paste0(
+          "Dashed circle = the 90 % distance (the 95 % and 99 % circles lie outside this window; they are drawn on the per-case figures).\n",
+          "One colour scale for all rows: from the weakest row's peak minus ", shared_decades,
+          " decades up to the strongest row's peak.\n") else paste0(
+          "Dashed circle = the 90 % distance, dotted = 95 %, dot-dashed = 99 %; the gap between them is the weight of the tail.\n",
+          "Colour covers about ", colour_decades,
+          " orders of magnitude below each row's peak (rounded out to whole decades, so that the\nlegend reads in round numbers); paler than that is drawn in the palest colour, not blank.\n"),
         if (hab) paste0("The habitat field is NOT a habitat model and has no relation to any species: ",
                         hsm_octaves, " octaves of plane waves from ", hsm_lambda0_km, " km up, seed ",
                         hsm_seed, ". The real maps enter the pipeline at 05 and 07.\n") else "",
@@ -669,13 +905,21 @@ make_fig <- function(runs, hab, stp) {
                     plot.caption = element_text(size = 8, colour = "grey40", hjust = 0)))
 }
 
-figs <- list(list(runs = runs_plain, hab = FALSE, stp = 1L, tag = ""),
-             list(runs = runs_hsm,   hab = TRUE,  stp = 2L, tag = "_habitat"),
-             list(runs = runs_epi,   hab = TRUE,  stp = 3L, tag = "_epi"))
+# Each step is drawn twice. Once per case - every row on its own window and its
+# own colour scale, which is the only way to SEE a species whose surface is three
+# orders of magnitude smaller than its neighbour's - and once with all four rows
+# on one window and one colour scale, which is the only way to COMPARE them.
+# Neither replaces the other, so both are written.
+figs <- list(list(runs = runs_plain, hab = FALSE, stp = 1L, tag = "",         shared = FALSE),
+             list(runs = runs_hsm,   hab = TRUE,  stp = 2L, tag = "_habitat", shared = FALSE),
+             list(runs = runs_epi,   hab = TRUE,  stp = 3L, tag = "_epi",     shared = FALSE),
+             list(runs = runs_plain, hab = FALSE, stp = 1L, tag = "_same_scale",          shared = TRUE),
+             list(runs = runs_hsm,   hab = TRUE,  stp = 2L, tag = "_habitat_same_scale",  shared = TRUE),
+             list(runs = runs_epi,   hab = TRUE,  stp = 3L, tag = "_epi_same_scale",      shared = TRUE))
 for (f in figs) {
   png_file <- file.path(step_dir, sprintf("check_kernel_cases%s_%s.png", f$tag, fit_id))
   n_col <- max(vapply(f$runs, length, integer(1))) + as.integer(f$hab)
-  ggsave(filename = png_file, plot = make_fig(f$runs, f$hab, f$stp),
+  ggsave(filename = png_file, plot = make_fig(f$runs, f$hab, f$stp, shared = f$shared),
          width = 2.6 * n_col + 1.2, height = 3.2 * nrow(cases) + 1.8,
          dpi = 200, bg = "white", limitsize = FALSE)
   cat("written: ", png_file, "\n", sep = "")
@@ -694,10 +938,11 @@ print(cmp[, .(case, day, q90_kernel = round(q90_kernel, 2),
 # step 3: how far the bird has got by the time it can transmit at all
 cat("\nepidemiology - the days that actually count:\n")
 print(stats[step == 3L, .(case, species, day, n_days_species,
-                          infectious = sprintf("%3.0f %%", 100 * epi_weight),
+                          infectious = sprintf("%3.0f %%", 100 * inf_fraction),
+                          weight = round(epi_weight, 3),
                           q90_km = round(q90_km, 2))])
 cat("\nfirst infectious day, and how far the surface has spread by then:\n")
-print(stats[step == 3L & epi_weight > 0,
+print(stats[step == 3L & inf_fraction > 0,
             .(first_infectious_day = min(day),
               q90_km_then = round(q90_km[which.min(day)], 2),
               q90_km_last = round(q90_km[which.max(day)], 2)), by = .(case, species)])

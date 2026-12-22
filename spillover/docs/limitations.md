@@ -42,7 +42,9 @@ have **decided to live with**; something still to be decided is an entry in
   tracking data does not appear in the community (decided 2026-12-16).
 - **Which species are in the community depends on the weighting**, and that is
   not yet a decision (4.11): 99 species with a kernel and a suitability map, 29
-  of them with abundance and prevalence, 1 with a competence as well.
+  of them with abundance and prevalence. Epidemiology no longer narrows the set —
+  the estimated WNV parameters cover all 99 — and competence is not a filter any
+  more, being part of every weighting since 2026-12-22.
 - **A species can be dropped for having no habitat at the site** even though
   eBird says it is there, because the suitability maps are range-masked (3.11).
 - **Fits are blind to individual, age and sex,** and some are carried by a few
@@ -95,11 +97,16 @@ have **decided to live with**; something still to be decided is an entry in
   site; the Doñana day-5 surface already reaches 48° N, where cells are ~20 %
   narrower than assumed. This blocks a Europe-wide run (6.4).
 
-## What is simulated, and what it costs to run
+## What is uncertain, and what it costs to run
 
-- **The epidemiology is simulated.** `01_simulate_epi_table.R` writes placeholder
-  incubation times and infectious periods; nothing that depends on them is
-  reportable until the real table arrives, and every figure says so (4.5, 4.6).
+- **The epidemiology is real but uncalibrated** (since 2026-12-22).
+  `01_epi_parameters.R` reads the estimated WNV infection parameters —
+  probability of exceeding 6 log₁₀ PFU/mL, latent period, infectious duration,
+  mean infectious intensity — and the chain weights each species by
+  *W = P·I·f* per day, as the delivery's `details_table.txt` prescribes. The
+  curves are imputed and uncalibrated, so the **ordering** of species is the
+  usable part and the absolute level is not; every figure says so. Nothing in
+  the chain is simulated any more (4.5 and 4.4 answered, 4.6 still open).
 - **Compute is hours, not minutes.** 100 species × 5 days at one site took 57
   minutes; Europe-wide across sites and months is firmly an HPC job, and no HPC
   script is written without asking first (6.5).

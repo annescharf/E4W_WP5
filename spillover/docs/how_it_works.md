@@ -1,7 +1,7 @@
 ---
 title: "How the spillover model works"
 author: "Anne K Scharf"
-date: "2026-12-21"
+date: "2026-12-22"
 output:
   html_document:
     df_print: paged
@@ -164,14 +164,37 @@ Each species' daily surface enters a weighted sum. The weight of species *s* on
 day *n*:
 
 ```
-w_s,n = abundance_s × prevalence_s × competence_s × infectious_s(n)
+w_s,n = abundance_s × prevalence_s × W_s(n)
+W_s(n) = P_s × I_s × f_s(n)
+f_s(n) = max(0, min(n, L_s + D_s) − max(n − 1, L_s))
 ```
 
-The infectious term is a per-species window: a bird counts from the end of its
-incubation period until its infectious days are over. **Birds keep flying during
-incubation**, so every species is propagated from day 1 and only its weight is
-zero at first — infectiousness starts where the bird is by then, not at the
-wetland.
+**W is the epidemiology, and it is the same in every weighting** (since
+2026-12-22). It comes from the estimated WNV infection parameters, turned into
+one row per species by `01_epi_parameters.R`:
+
+- **P_s**, the probability that a bird of that species reaches infectious
+  viraemia at all (0.23–0.65 over the species of the Doñana run);
+- **I_s**, how infectious it is on average while it does — the viraemia above the
+  6 log₁₀ PFU/mL threshold, divided by the days it stays above it (0.62–1.39).
+  P × I is what used to be called **host competence**: it is now part of every
+  weighting rather than a weighting of its own;
+- **f_s(n)**, the fraction of day *n* that falls inside the infectious window
+  [L_s, L_s + D_s], L the latent period (1.72–2.43 days) and D the infectious
+  duration (1.47–2.24 days). The window is not rounded to whole days, so the
+  first and last day of it count as part days.
+
+There is **no incubation/transmission split** any more: the source gives one
+latent period. Because L is at least 1.57 days in the delivered table, **nobody
+is infectious on day 1** and the day-1 community surface is empty under every
+weighting. **Birds keep flying while they are latent**, so every species is
+propagated from day 1 and only its weight is zero at first — infectiousness
+starts where the bird is by then, not at the wetland. A species runs for
+`ceiling(L + D)` days, 4 days for 84 of the 99 Doñana species and 5 for the other
+15 (`n_days_max` = 6 is a guard rail that no delivered window reaches).
+
+**The curves behind P, I, L and D are imputed and uncalibrated.** The ordering of
+species is the usable part; the absolute level is not.
 
 The project plan asked for two approaches, the community without abundance and
 with it. Both exist as **the same run with different weights**, so nothing in the
@@ -179,9 +202,13 @@ dispersal is recomputed for the second and the comparison is clean:
 
 | weighting | weight of species *s* on day *n* | the question it answers |
 |:--|:--|:--|
-| `step1` | infectious window only | could the community have carried it here — **potential reach** |
-| `ap` | abundance × prevalence × infectious window | where are the **infectious birds** |
-| `apc` | the same × competence (`AUC_above_PFU6`) | the same, with host competence |
+| `step1` | the epidemiology alone, `W_s(n)` | could the community have carried it here — **potential reach** |
+| `ap` | abundance × prevalence × `W_s(n)` | where are the **infectious birds** |
+
+There was a third, `apc`, which multiplied in `AUC_above_PFU6` as host
+competence. It was **removed on 2026-12-22**: the estimated parameters give
+competence as P × I above the same threshold, so `apc` would have counted it
+twice. `community_weights = "apc"` now stops with an error.
 
 Abundance enters as **one number per species** — the weekly eBird index over the
 wetland's wet start cells — not as a per-cell start weight; the per-cell
@@ -194,7 +221,7 @@ stand-in.
 
 - `community_abs_{tag}` = `C_n(cell) = Σ_s w_s,n · W_s,n(cell)` — additive,
   summable over a city polygon, comparable across days and sites, and correctly
-  all-zero on a day when everybody is still incubating. Units are those of the
+  all-zero on a day when everybody is still latent (day 1, always). Units are those of the
   weights: the eBird index, so an **index** of infectious birds per cell rather
   than a count, until question 4.2 is answered.
 - `community_{tag}` = `C_n / sum(C_n)` — the normalised surface, which is what the
@@ -210,9 +237,11 @@ answer *which* species carries the virus how far.
 
 ## 6. Reaching the towns
 
-**There is no arrival date, only a rising probability.** At Doñana 5.5 % of the
-community probability is on built cells on day 1, because the wetland has a town
-1 km away. Any statement of the form "the virus reaches the city on day n" must
+**There is no arrival date, only a rising probability.** At Doñana a few per cent
+of the community probability sits on built cells as soon as there is a community
+at all, because the wetland has a town 1 km away — on the runs of December 2026
+it was 5.5 % on the first day with a non-empty surface. (Day 1 itself is empty
+under the present epidemiology: nobody is out of the latent period yet.) Any statement of the form "the virus reaches the city on day n" must
 name the probability level that counts as reached; the pipeline reports 0.1 %,
 1 % and 5 %, and which one is the headline is open (5.5).
 
@@ -231,7 +260,10 @@ per-species step statistics depend on, `run_hash` for everything else. A run
 writes into `results/kernels/{site}/{run_hash}/` with `run_settings.csv` beside
 it, so two settings cannot be mixed in one result and an old run can always be
 identified. Paths are recorded there but deliberately **not** hashed — renaming a
-folder must not orphan a run.
+folder must not orphan a run. The epidemiology is hashed by **content**
+(`epi_digest`), so replacing the table — as the move from the simulated
+placeholder to the estimated parameters did on 2026-12-22 — forces a new run
+folder instead of mixing two epidemiologies in one result.
 
 Per day the model reports the distance from the wetland within which 50 / 90 /
 99 % of the probability lies, the area that covers, the species breakdown by

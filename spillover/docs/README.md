@@ -30,7 +30,12 @@ And two sub-folders:
   `urban_arrival_proposal.md`, `decisions_due_full_kernel_set.md`) and the
   originals of the three documents reorganised on 2026-12-21
   (`pipeline_steps.md`, `decided_steps.md`, `pipeline_for_collaborators.md`).
-  Nothing is edited there; it is the record.
+  Nothing is edited there except a banner at the top saying what superseded it
+  and when; the text itself is the record.
 
 `decided_steps.md` and `pipeline_steps.md` are two-line stubs pointing at what
 replaced them, because other documents and older links still name them.
+
+The `.html` files beside the markdown are **renderings** (knitted from the `.md`
+of the same name, for people who do not read markdown). They are not edited by
+hand and are not in git; re-knit them after changing a document, or delete them.

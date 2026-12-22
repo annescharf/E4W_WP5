@@ -56,16 +56,19 @@
 ###             (the reach: where the bird could have been on day n - the headline product)
 ###           roost_{species}_..._day{n}.tif
 ###             (the roost chain, comparable with the observed roost displacement)
-###           conv_days_{fit}_hsm{set}_{MM}.csv and .png
+###           conv_days_stats_{fit}_hsm{set}_{MM}.csv
+###           conv_days_{fit}_hsm{set}_{MM}.png
 ###
 ### NOTE (2026-12-15): lon/lat grid, one kernel matrix for the latitude of the site;
 ###   see README.md "Open points" (projection).
 ###
-### HPC: No for one site (Doñana, 100 species, 5 days: about an hour; a few
+### HPC: No for one site (Doñana, 99 species, 4-5 days: about an hour; a few
 ###   species take a minute). Ask first for many sites at the full species count.
 ###
-### Run from the project folder (e4w), after 03 and 04:
+### Run from the project folder (e4w), after 01 (the epidemiology table, which
+### read_epi() needs while use_epi is TRUE), 03 and 04:
 ###   Rscript spillover/scripts/07_species_days.R 2020
+###   Rscript spillover/scripts/07_species_days.R 2020 --species="Anas platyrhynchos"
 ###
 ###   To redraw the figure from an earlier run without recomputing the surfaces
 ###   (they are on disk, and at the full species count they cost about an hour):
@@ -135,19 +138,25 @@ cat("species with a kernel: ", paste(species, collapse = ", "), "\n", sep = "")
 
 # ---- how long each species is propagated, and when it is infectious ---------------
 # With use_epi each species runs until its own infectious window closes, instead
-# of a flat n_days for everybody: a bird that clears the virus in 3 days must not
-# be flown for 8, and one that is still infectious on day 8 must not be cut off
-# at 5. The bird flies throughout - incubation is handled by the WEIGHT (0 while
-# it cannot transmit), not by delaying its movement, because an incubating bird
-# is travelling and becomes infectious wherever it has got to by then.
+# of a flat n_days for everybody: a bird whose window shuts after 4 days must not
+# be flown for 5, and one still infectious on day 5 must not be cut off at 4.
+# (Under the estimated parameters of 01 that is 4 days for 84 of the 99 July
+# Doñana species and 5 for the other 15; the simulated placeholder it replaced
+# spread them over 3 to 10 days.) The bird flies throughout - the LATENT period
+# is handled by the WEIGHT (0 while it cannot transmit), not by delaying its
+# movement, because a latent bird is travelling and becomes infectious wherever
+# it has got to by then.
 if (use_epi) {
   epi     <- read_epi()
   days_sp <- epi_days(sp = species, epi = epi)
   wt_sp   <- epi_weights(sp = species, days = days_sp, epi = epi)
   miss    <- setdiff(species, epi$species)
   if (length(miss))
-    warning(length(miss), " species are not in the epidemiology table and fall back to ",
-            n_days, " days, weight 1: ", paste(miss, collapse = ", "))
+    warning(length(miss), " species have no WNV infection parameters; with epi_missing = '",
+            epi_missing, "' they are ",
+            if (epi_missing == "zero") "flown for one day and contribute nothing: "
+            else paste0("flown for ", n_days, " days at full weight: "),
+            paste(miss, collapse = ", "))
   cut     <- names(days_sp)[days_sp >= n_days_max]
   if (length(cut))
     warning("infectious window truncated at n_days_max = ", n_days_max, " days for: ",
@@ -157,7 +166,8 @@ if (use_epi) {
 } else {
   days_sp <- stats::setNames(rep(n_days, length(species)), species)
   wt_sp   <- data.table(species = rep(species, each = n_days),
-                        day = rep(seq_len(n_days), times = length(species)), weight = 1)
+                        day = rep(seq_len(n_days), times = length(species)),
+                        inf_fraction = 1, p_exceed = 1, intensity = 1, weight = 1)
 }
 
 wet_r <- rast(file.path(out_dir, sprintf("ramsar_wet%s_%s.tif",
@@ -192,7 +202,9 @@ start_pts <- vect(as.matrix(cells[, .(lon, lat)]), crs = "EPSG:4326")
 # from a poor neighbourhood and hands it to well-suited cells anywhere on the map,
 # every day. Measured that way (Donana r6751da), the roost surface regressed on
 # log(suitability) gave slope +0.43 at day 2 and +1.93 at day 8 - by day 8 roughly
-# kernel x suitability^2, which a reachability envelope must not do.
+# kernel x suitability^2, which a reachability envelope must not do. (That run was
+# 8+ days long under the simulated epidemiology; no current run reaches day 8, so
+# the numbers are the evidence for the rule, not a measurement to repeat.)
 one_day <- function(W, K, hsm, weight = TRUE) {
   h_r <- (nrow(K) - 1) / 2
   h_c <- (ncol(K) - 1) / 2
@@ -408,7 +420,8 @@ res_list <- lapply(seq_len(nrow(kern_tab)), function(i) {
                 overwrite = TRUE)
     rst <- spread_stats(R)
     st_d[[dd]] <- data.table(species = sp, kernel = k, day = dd, n_days_species = nd,
-                             epi_weight = wt_sp[species == sp & day == dd, weight][1],
+                             epi_weight   = wt_sp[species == sp & day == dd, weight][1],
+                             inf_fraction = wt_sp[species == sp & day == dd, inf_fraction][1],
                            spread_stats(W),
                            roost_q50_km = rst$dist_q50_km,
                            roost_q90_km = rst$dist_q90_km,
@@ -528,7 +541,8 @@ map_rows <- lapply(map_sp, function(sp) {
       geom_spatvector(data = start_pts, colour = "cyan3", size = 0.1) +
       coord_sf(xlim = c(xmin(win), xmax(win)), ylim = c(ymin(win), ymax(win)), expand = FALSE) +
       labs(title = sprintf("Day %d  ·  %s%s", dd, format(day_date(dd), "%d %b"),
-                           if (use_epi) sprintf("  ·  infectious %.0f %%", 100 * s$epi_weight) else ""),
+                           if (use_epi) sprintf("  ·  infectious %.0f %% of the day, epi weight %.3f",
+                                                100 * s$inf_fraction, s$epi_weight) else ""),
            subtitle = sprintf("50 %% within %.0f km, 90 %% within %.0f km", s$dist_q50_km, s$dist_q90_km),
            x = NULL, y = NULL) +
       theme_minimal(base_size = 10) +

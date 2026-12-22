@@ -48,14 +48,18 @@
 ###             urban_patches_{fit}_{source}_{weights}.csv
 ###             urban_arrival_{fit}_{source}_{weights}.png
 ###           the mask depends only on the region and is shared by every run:
-###             spillover/results/urban/{region}/urban_mask_{source}.tif
+###             spillover/results/urban/{region}/urban_mask_{source}_{classes}.tif
+###             ({classes} = a hash of the class thresholds, urban_mask_file())
 ###             (1 urban, 2 suburban, 3 rural)
 ###
 ### HPC: No for one outbreak site. The urban mask is built once per region and
 ###   reused, so repeated runs are quick.
 ###
-### Run from the project folder (e4w), after 07, 09 and (for the GHSL source) 02:
+### Run from the project folder (e4w), after 01, 07, 09 and (for the GHSL source) 02:
 ###   Rscript spillover/scripts/10_urban_arrival.R 2020
+###   Rscript spillover/scripts/10_urban_arrival.R 2020 --weights=ap
+###   (--weights= picks which community the arrival is measured on, and is part of
+###    every output name)
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -248,9 +252,11 @@ print(arr[who == "community"])
 # First day each level is passed, and whether it STAYS passed. P(urban) is not
 # monotone: a species with a lot of urban probability leaves the community when
 # its infectious window closes, and the community share drops back below the
-# level it had crossed. At Donana the community crossed 0.1 % on day 3 and fell
-# back under it from day 5. "Reached a town on day 3" with no qualifier reads as
-# an arrival that holds, so the last day above the level travels with the first.
+# level it had crossed. It was seen at Donana on the runs of December 2026 (the
+# community crossed 0.1 % on day 3 and fell back under it later), and the point
+# does not depend on those numbers, which were measured under the simulated
+# epidemiology. "Reached a town on day 3" with no qualifier reads as an arrival
+# that holds, so the last day above the level travels with the first.
 first <- rbindlist(lapply(who, function(w) rbindlist(lapply(urban_levels, function(L) {
   d <- arr[who == w & p_urban >= L, day]
   data.table(who = w, level = L,

@@ -3,6 +3,25 @@
 ### 01 - Simulated WNV epidemiology per species (incubation and infectious window)
 ### Authors: Anne K Scharf
 ###
+### RETIRED on 2026-12-22, kept because the record is never deleted. The real
+### estimates arrived that day (spillover/data/estimated_WNV_infection_parameters/)
+### and `01_epi_parameters.R` replaced this script as step 01. NOTHING READS WHAT
+### THIS WRITES any more, and nothing in the live pipeline should: the placeholder's
+### `incubation_days + transmission_days` is not the latent period of the real
+### table, and its `infectious_period_days` was drawn from a range, not estimated.
+###
+### It no longer writes to `epi_file`. Until 2026-12-22 it did, and after the
+### overhaul `epi_file` points at the REAL table - so running this script
+### overwrote the estimates with placeholders and then stopped the whole pipeline,
+### `read_epi()` finding neither `prob_exceedance` nor `infectious_intensity`.
+### The output path below is now hard-coded into the retired folder.
+###
+### Everything under "Summary" describes the state of the project BEFORE that day
+### and is left as it was written, except where it would mislead about the live
+### pipeline: `apc` no longer exists (the weightings are `step1` and `ap`), and
+### host competence is not a separate factor any more - it is P(s) x I(s) inside
+### the daily epidemiological weight W(s,d) = P(s) x I(s) x f(s,d).
+###
 ### Summary:
 ###   The community weights of 08 (step 2) need, per species, when a bird becomes
 ###   infectious after it is bitten and for how long it stays infectious:
@@ -45,6 +64,8 @@
 ###   Input : spillover/data/kernels/Studies/{Genus_species}/   (folder names = the species)
 ###           spillover/data/hsm_maps/{hsm_set}/      (for the two has_hsm* columns)
 ###   Output: spillover/results/simulated/epidemiology/wnv_epi_parameters_kernel_species.csv
+###           (hard-coded below as `sim_epi_file` - NOT `epi_file`, which is the
+###            real table since 2026-12-22)
 ###
 ###   The older 100-species table in the same folder (wnv_epi_parameters_simulated.csv)
 ###   is read by nothing: it drew its values in sequence from one seed, so a species
@@ -53,13 +74,13 @@
 ### HPC: No. Seconds.
 ###
 ### Run from the project folder (e4w):
-###   Rscript spillover/scripts/01_simulate_epi_table.R
+###   Rscript spillover/scripts/reserve/01_simulate_epi_table.R
 
 suppressPackageStartupMessages({
   library(data.table)
 })
 
-# kernel_dir, hsm_dir, hsm_set, hsm_month, epi_file, kernel_species(): 00_settings.R
+# kernel_dir, hsm_dir, hsm_set, hsm_month, kernel_species(): 00_settings.R
 # (sourcing the settings evaluates kernel_species(), which needs the HSM maps; this
 #  script does not use `species` itself and builds its own list from the folders)
 source(file.path("spillover", "scripts", "00_settings.R"))
@@ -144,11 +165,16 @@ epi[, source := "SIMULATED - placeholder, not from the literature"]
 setcolorder(epi, c("species", "sp_tag", "incubation_days", "transmission_days",
                    "infectious_period_days", "infectious_from_day", "infectious_to_day",
                    "has_kernel_fit", "has_hsm_month", "has_hsm_all_months", "source"))
-dir.create(dirname(epi_file), recursive = TRUE, showWarnings = FALSE)
-fwrite(epi, epi_file)
+# NOT `epi_file`: that setting points at the real table of 01_epi_parameters.R
+# since 2026-12-22, and writing this placeholder over it breaks every script that
+# reads it. This script writes into the retired folder and nothing reads it.
+sim_epi_file <- file.path("spillover", "results", "simulated", "epidemiology",
+                          "wnv_epi_parameters_kernel_species.csv")
+dir.create(dirname(sim_epi_file), recursive = TRUE, showWarnings = FALSE)
+fwrite(epi, sim_epi_file)
 
 cat(sprintf("written: %s (%d species; %d with a map for month %02d - the pipeline's rule - and %d with all 12)\n",
-            epi_file, nrow(epi), sum(epi$has_hsm_month), hsm_month,
+            sim_epi_file, nrow(epi), sum(epi$has_hsm_month), hsm_month,
             sum(epi$has_hsm_all_months)))
 print(epi[1:5, .(species, incubation_days, transmission_days, infectious_period_days,
                  infectious_from_day, infectious_to_day, has_hsm_month)])

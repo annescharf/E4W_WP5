@@ -1,3 +1,12 @@
+> **ARCHIVED, and superseded in part on 2026-12-22.** The weighted-mixture method
+> is still what the model does; the epidemiology in it is not. This document
+> defines `pi_s(n)` from an incubation time plus infectious days and `c_s` as
+> `AUC_above_PFU6`, with an `apc` weighting. Since the estimated WNV infection
+> parameters arrived, a species' daily contribution is `W_s(n) = P_s·I_s·f_s(n)`,
+> competence is `P·I` inside that weight, `apc` is gone and only `step1` and `ap`
+> remain. The live description is `../how_it_works.md` §5; the reasoning is in
+> `collaboration/decision_log.md`, 2026-12-22. Left here as it was written.
+
 # Combining species kernels into a community dispersal surface (proposal, 2026-12-15)
 
 Question: an outbreak of WNV is detected at wetland X in week t. How far could

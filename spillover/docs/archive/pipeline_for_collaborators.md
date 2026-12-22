@@ -9,6 +9,12 @@ output:
   pdf_document: default
 ---
 
+> **ARCHIVED.** Renamed and rewritten as `../for_collaborators.md` on
+> 2026-12-21, which is the live version. Its statement that the epidemiological
+> values are simulated placeholders stopped being true on 2026-12-22, when the
+> estimated WNV infection parameters replaced them. Left here as it was written.
+
+
 # The question
 
 A West Nile virus outbreak is detected among birds at a wetland. Where could the

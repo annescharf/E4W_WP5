@@ -5,14 +5,14 @@ output:
 ---
 # Spillover model: open questions
 
-Revised 2026-12-21. Only what is **still open**: no decision yet, or a decision
+Revised 2026-12-22. Only what is **still open**: no decision yet, or a decision
 that is provisional, waiting on someone, or not yet implemented. Each row says
 **what the code does meanwhile**, so nothing is decided silently in the code.
 
 Settled questions keep their numbers and move to
-[`answered_questions.md`](answered_questions.md) — eleven of them so far
-(1.2, 1.4, 2.1, 2.3–2.7, 3.2, 4.10, 5.4). The record is never deleted, and the
-rows below still refer to those numbers.
+[`answered_questions.md`](answered_questions.md) — fourteen of them so far
+(1.2, 1.4, 2.1, 2.3–2.7, 3.2, 3.7, 4.4, 4.5, 4.10, 5.4). The record is never
+deleted, and the rows below still refer to those numbers.
 
 Companion documents: `collaboration/decision_log.md` (every decision, newest
 first, with who decided and why), `how_it_works.md` (the method),
@@ -29,12 +29,15 @@ code, but not finished.
 Rows are listed by priority within each part. A question is closed by moving it
 to `answered_questions.md` with its number, never by deleting it.
 
-**39 questions are open**: 10 🔴, 22 🟠, 7 ⚪ — 19 with no answer at all, 14
-where the code runs on a provisional assumption, 2 waiting on someone, 4 half
-done. The ten that block the model: 3.10 and 3.11 (what the chain should do),
-4.11, 4.1, 4.2, 4.4 and 4.5 (which species are in the community, and what the
-weights mean), 5.1 and 5.6 (bird map or risk map), 6.1 (one taxonomy across the
-three data sets).
+**37 questions are open** (recounted 2026-12-22, when 4.4, 4.5 and 3.7 were
+answered by the arrival of the estimated WNV infection parameters):
+8 🔴, 23 🟠, 6 ⚪ — 18 with no answer at all, 14 where the code runs on a
+provisional assumption, and 5 half handled, reported or waiting. The eight that block the model: 3.10 and
+3.11 (what the chain should do), 4.11, 4.1 and 4.2 (which species are in the
+community, and what the weights mean), 5.1 and 5.6 (bird map or risk map), 6.1
+(one taxonomy across the data sets — now four of them, the WNV parameter table
+following a newer checklist than the kernel folders, which 01 bridges with
+eight hand-listed genus synonyms).
 
 ---
 
@@ -72,10 +75,9 @@ The full list is in `kernels/questions.md`, Nina's answers in
 | 3.8 | 🟠 | Birds start at the centre of a start cell, not at a random point within it. That overstates how much probability stays in the start cell on day 1 (mallard: 0.27 against 0.21, about 25 % too high). Worth modelling the start position properly? | *assumed*: point start, documented in `00_kernel_functions.R` |
 | 3.9 | 🟠 | On day 1 about a quarter of the probability lands on cells with no suitability value (sea, outside the map) and is redistributed; by day 5 it is 5–7 %. That is mostly the coastal start cells of 1.2. Does it change once Copernicus gives proper marsh start cells? | *reported* per day in the 09 stats (`share_without_suitability`) |
 | 3.12 | 🟠 | **q90 cannot resolve high roost fidelity.** In the test run 08 of 99 species had a modelled q90 of exactly 0 km, because their roost-fidelity share (0.72–0.94) keeps 90 % of the mass inside the start cells. For those species the validation ratio is 0 and the check says nothing. Does the validation need a finer quantile, or a sub-cell measure, for high-fidelity species? | *open*: `ratio_q90` reported as-is; 13 excludes the zeros from the log plot and counts them as failures |
-| 3.13 | 🟠 | **Should the chain stop at the last day on which somebody is infectious, or run to the last day any species is still being propagated?** The two differ per weighting: at Doñana in July the run goes to day 10, but under `ap` day 10 is empty — the only two species still propagating (*Circus cyaneus*, *Falco columbarius*) are winter visitors with abundance 0, so every weight is 0. The number of days is thus the same for every weighting while the number of *meaningful* days is not, and the last panel of a step-2 figure can be blank | *assumed* (raised 2026-12-22): `n_days_run` stays the maximum over species of the infectious window, trailing empty days included. They are written as zero surfaces (a real answer: "no infectious bird anywhere"), carry `total_weight = 0` in the 09 stats, and are skipped when a figure picks its map window — 09, 10 and 12 all take the last day that *has* a surface. Related to 3.7 |
+| 3.13 | 🟠 | **Should the chain stop at the last day on which somebody is infectious, or run to the last day any species is still being propagated?** The two can differ per weighting: a trailing day is empty when the only species still being propagated carry weight 0 under that weighting, and the number of days is then the same for every weighting while the number of *meaningful* days is not, so the last panel of a step-2 figure can be blank. | *assumed* (raised 2026-12-22): `n_days_run` stays the maximum over species of the infectious window, trailing empty days included. They are written as zero surfaces (a real answer: "no infectious bird anywhere"), carry `total_weight = 0` in the 09 stats, and are skipped when a figure picks its map window — 09, 10 and 12 all take the last day that *has* a surface. **Restated 2026-12-22 (second entry of the day):** the example this row was written with — Doñana running to day 10 with *Circus cyaneus* and *Falco columbarius* alone under `ap` — came from the simulated epidemiology. With the estimated parameters the run is 4 days for 84 of the 99 species and 5 for the other 15, so the question now concerns day 5, and **day 1 is empty under every weighting** because the shortest latent period is 1.57 days. Related to 3.7, now answered |
 | 3.5 | ⚪ | Should birds be able to return to the outbreak wetland (site fidelity) rather than only diffuse away? | *open*: only implicit, through suitability |
 | 3.6 | ⚪ | Suitability of the outbreak month for every day, or of the month each day falls in? | *assumed*: one month |
-| 3.7 | ⚪ | How many days — 5, or until every species' infectious period is over? | *assumed*: 5 |
 
 ## 4. Combining the community
 
@@ -83,11 +85,9 @@ The full list is in `kernels/questions.md`, Nina's answers in
 |:--|:-:|:----------------------------------------------|:----------------------------------------------|
 | 4.1 | 🔴 | Which species count as "present" at the outbreak wetland: suitability above a threshold, `species_presence_months.csv`, or abundance > 0? | *open, and the two answers differ a lot*: the run has 99 species (kernel fit + suitability map for the month); 74 have a weekly eBird layer, and the index is > 0 at the Doñana wet cells for 42 of them (25 have no layer, 17 have one that is zero there). Step 1 keeps all 99, step 2 keeps the 29 with abundance AND prevalence - so "who is in the community" currently depends on which weighting is run, not on a decision (6.1 is the other half of this) |
 | 4.2 | 🔴 | Is the weekly eBird abundance index comparable **between** species, or only within a species? If only within, the weighted sum of step 2 is not meaningful without a conversion. | *open, and now load-bearing*: step 2 is implemented (08 and 09, 2026-12-21) and reads the index as if it were comparable between species. At Doñana in July three species hold 58 % of the weight, so the answer decides the species ranking of the whole step. Until it comes, step 2 is a comparison against step 1, not a result |
-| 4.4 | 🔴 | `AUC_above_PFU6` is > 0 for only 146 of 932 species, and 0 for mallard, black stork, house sparrow and blackbird — the sparrow is a known competent host. What does the column mean? | *open, measured 2026-12-21*: of the 99 species of the July Doñana run it is > 0 for **11**, and only **one** of those 11 also has an abundance layer and a prevalence — so the `apc` weighting (08) produces a community of a single species, while `ap` keeps 29. Until the column is explained or the announced list arrives, competence is left out of the default weighting and `apc` exists to show the problem, not to be used |
-| 4.5 | 🔴 | Does the announced species list (competence, incubation time, days of infection) replace `AUC_above_PFU6`, and does it cover the same species? | *waiting* |
-| 4.11 | 🔴 | **Should the analysis use only species that have all four — a dispersal kernel, a suitability map, an abundance and epidemiological data — or everything with a kernel and a map, with the missing pieces filled in or set aside?** The four data sets cover different species, so their intersection is far smaller than any one of them, and a community built on the intersection is both smaller and differently composed than one built on the kernels alone. It is the question behind 4.1, 4.2 and 4.4: each of those asks what one missing piece should mean, this one asks for the rule. | *open, nobody has decided* (raised 2026-12-21): the code answers differently per weighting, which is not a decision but a side effect — `step1` keeps the 99 species with a kernel and a July suitability map, `ap` the 29 of those that also have an eBird abundance and a prevalence, `apc` the 1 that also has a competence. Epidemiology does not filter at all today, because 01 simulates a row for every species with a kernel; a real table may cover fewer species and would then become a fourth filter. 08 writes every species with a `status` saying which piece is missing, so whatever is decided can be applied without re-running the chain |
+| 4.11 | 🔴 | **Should the analysis use only species that have all four — a dispersal kernel, a suitability map, an abundance and epidemiological data — or everything with a kernel and a map, with the missing pieces filled in or set aside?** The four data sets cover different species, so their intersection is far smaller than any one of them, and a community built on the intersection is both smaller and differently composed than one built on the kernels alone. It is the question behind 4.1 and 4.2: each of those asks what one missing piece should mean, this one asks for the rule. | *open, nobody has decided* (raised 2026-12-21, updated 2026-12-22): the code answers differently per weighting, which is not a decision but a side effect — `step1` keeps the 99 species with a kernel and a July suitability map, `ap` the 29 of those that also have an eBird abundance and a prevalence. Epidemiology could be a third filter — the estimated WNV infection parameters cover 150 of the 191 kernel species — but at Doñana in July it filters nobody: all 99 are covered. `epi_missing = "zero"` (assistant default) decides for a run where that is not true. 08 writes every species with a `status` saying which piece is missing, so whatever is decided can be applied without re-running the chain |
 | 4.3 | 🟠 | Prevalence: `global_ratio` or the regional value in `regions_ratios`? Which region code covers Spain? | *assumed*: `prevalence_source = "global"` (08). The regional route is implemented (`prevalence_source = "region"`, `prevalence_region`, default "10") and needs only the right code. `global_ratio` is present for 46 of the 99 July species; the other 53 carry weight 0 and are named |
-| 4.6 | 🟠 | Are incubation time and days of infection single numbers or ranges? A range can be run as a best/worst case. | *waiting* |
+| 4.6 | 🟠 | Are incubation time and days of infection single numbers or ranges? A range can be run as a best/worst case. | *partly answered 2026-12-22*: the delivered table gives conditional **means** — one latent period, one infectious duration, one intensity per species — so the chain runs single numbers. The imputed curves behind them do have a spread (`prob_exceedance` is the only part of it that reaches us), so a best/worst case is still possible if the quantiles are delivered. Asked for |
 | 4.7 | 🟠 | Does day 1 count from infection or from detection of the outbreak? A bird infected before detection has fewer infectious days left. | *assumed*: all infected on day 0 at the wetland |
 | 4.8 | ⚪ | Should birds that die of the infection, or stop moving while viraemic, be removed? | *open*: not modelled |
 | 4.9 | ⚪ | Is the envelope map (highest single-species probability per cell) useful to the partners, or confusing? It is not a probability distribution and ignores how many birds there are. | *assumed*: produced alongside the main surface |

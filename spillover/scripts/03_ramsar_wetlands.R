@@ -29,8 +29,11 @@
 ###                                    1 km by ERGO (Zenodo 10.5281/zenodo.11164943,
 ###                                    E4COV35), seasonal + permanent water.
 ###                                    THE DEFAULT since 2026-12-19.
+###      "copernicus"                  the CLMS water & wetness shares of
+###                                    reserve/copernicus_wetness_1km.R
 ###                                    (wet_copernicus_layer, default all four water /
-###                                    wetness classes)
+###                                    wetness classes). PARKED, never run on real
+###                                    CLMS data.
 ###      Optionally (wet_land_only) only cells touching land, so open sea inside a
 ###      site is not a starting cell.
 ###      Why "proba" is the default (check_4): Esri "flooded vegetation" misses the
@@ -68,8 +71,10 @@
 ### HPC: No for a small region. For the whole of Europe probably yes (dissolving and
 ###   rasterising ~1000 European site polygons on the full grid); not yet tried.
 ###
-### Run from the project folder (e4w); it is the first step after 01:
+### Run from the project folder (e4w), after 02, which downloads both the Ramsar
+### polygons and the PROBA water layers this script reads:
 ###   Rscript spillover/scripts/03_ramsar_wetlands.R 2020
+###   Rscript spillover/scripts/03_ramsar_wetlands.R 2020 --wet=esri   (comparison)
 ### or set `yr` below and source the script in RStudio.
 
 library(terra)

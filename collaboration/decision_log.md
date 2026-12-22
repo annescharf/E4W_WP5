@@ -15,6 +15,182 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-22 — Anne Scharf · The real WNV infection parameters replace the simulated epidemiology, and competence with it
+
+The estimated WNV infection parameters arrived
+(`spillover/data/estimated_WNV_infection_parameters/`,
+`WNV_uncalibrated_T6_dispersal_parameters.xlsx`, 1597 species, threshold
+6 log₁₀ PFU/mL, with a `details_table.txt` that says how to use them). **The
+instruction that came with the data is followed as written and no earlier
+assumption is mixed into it** (user's words: "take the instructions of the true
+data as truth, and ignore any previous way of doing it ... there should be no
+mix"). What changed:
+
+- **`01_simulate_epi_table.R` is gone**, replaced by `01_epi_parameters.R`; the
+  old script is parked in `spillover/scripts/reserve/` and the placeholder table
+  it wrote stays in `spillover/results/simulated/epidemiology/`, read by
+  nothing. The new table is `spillover/results/epidemiology/`. **No input of
+  the chain is simulated any more.**
+- **The daily weight is `W(s,d) = P(s) · I(s) · f(s,d)`**, exactly as the txt
+  prescribes: *P* the probability of exceeding the threshold, *I* the mean
+  infectious intensity (AUC excess ÷ infectious duration), *f* the fraction of
+  day *d* inside the window *L … L+D*. `epi_weights()` in `00_settings.R`
+  computes it and returns *f*, *P* and *I* beside it; 07, 08 and 09 pick it up
+  unchanged because the function was already the single place the epidemiology
+  entered. `infectious_from_day` is now *L* and `infectious_to_day` *L+D*; the
+  placeholder's `incubation_days + transmission_days` split has no counterpart
+  in the data and is gone.
+- **P·I applies to every weighting, `step1` included** (user, asked
+  explicitly). `step1` therefore no longer means "every species counts
+  equally": it means "the epidemiology alone, no abundance". `weight_label()`
+  and every figure caption say so.
+- **The `apc` weighting is removed.** It multiplied `AUC_above_PFU6` from
+  `All_Species_Merged.xlsx` in as host competence; the new *I* is the AUC above
+  the *same* 6 log₁₀ PFU/mL threshold divided by the infectious duration, so
+  `apc` would have counted competence twice. `community_weights = "apc"` now
+  stops with that message, 08 writes two tables and 13 compares two. This
+  answers open questions **4.5** (yes, the new table replaces
+  `AUC_above_PFU6`) and **4.4** (the column is not used any more); both moved
+  to `answered_questions.md`.
+- **`n_days_max` is 6 instead of 14.** The longest window in the delivery is
+  4.42 days, and the txt says there is no need to model more than 5 days of
+  dispersion. The cap stays one day above the data so it is a guard rail, not a
+  silent truncation. Because *L* ≥ 1.57 d, **no species is infectious on day 1**
+  and the day-1 community surface is empty for every weighting.
+- **Names.** The delivery follows a newer checklist than the kernel folders, so
+  142 of the 191 kernel species match outright. `01_epi_parameters.R` carries a
+  list of **8 genus changes of the same bird** (*Larus ridibundus* →
+  *Chroicocephalus ridibundus*, *Ixobrychus minutus* → *Botaurus minutus*,
+  *Anthropoides virgo* → *Grus virgo*, *Grus vipio* → *Antigone vipio*,
+  *Accipiter gularis* → *Tachyspiza gularis*, and the three other *Larus*),
+  taking it to 150. The remaining 41 are mostly Neotropical and Australasian
+  birds the table does not cover; **none of them is in the 99-species July 2025
+  Doñana run**, so the epidemiology filters nobody there (bears on 4.11).
+- **Verified** against the worked example of `details_table.txt`: for
+  *Acanthis flammea* the script reproduces f = 0.000, 0.188, 1.000, 0.867,
+  0.000 and W = 0.000, 0.095, 0.504, 0.437, 0.000, total 1.036, to three
+  decimals. 01, 07 (two species), 08 and 09 were run end to end on Doñana.
+- **The run hash changed** (`epi_digest` is a digest of the table's contents,
+  and `epi_missing` was added to `run_settings`): Doñana July 2025 is now
+  `r00b900`. Every day surface has to be recomputed — which is the point of
+  putting the table in the hash. *(Added 2026-12-22, same day: the **step hash**
+  moved too, `rbc7616` → `rfc291e`, because `n_days_max` 14 → 6 is part of
+  `step_settings`. So **04 has to be re-run as well**, not only 05 onwards.)*
+
+**Assistant default, nobody having decided it:** `epi_missing = "zero"` in
+`00_settings.R`. A species with no WNV infection parameters is propagated for
+one day and contributes nothing, instead of the old fallback of `n_days` days at
+weight 1 — a bird with no evidence that it amplifies WNV must not become the
+most infectious bird in the community. Nothing triggers it at Doñana; set
+`epi_missing = "one"` for the old behaviour. The other side should overrule this
+if a run on species the table does not cover is planned.
+
+**Still open:** the curves are **imputed and uncalibrated**, so the ordering of
+species is usable and the absolute level is not. Every figure says so, and
+question 4.6 (single numbers or distributions) is unchanged — the delivery gives
+conditional means, not spreads.
+
+---
+
+## 2026-12-22 — Anne Scharf (asked), the fixes an assistant default · Every script and document audited against the code
+
+Asked for after the epidemiology overhaul: go through all the scripts, the checks
+and the reserve ones, and all the documents, and make them true again. Four
+sweeps (pipeline scripts, checks + reserve, `spillover/docs/`, the READMEs and
+this record), each one checking claims against the **code and the data**, never
+against another document. What was found, beyond terminology:
+
+**One real trap.** `reserve/01_simulate_epi_table.R`, retired that morning, still
+wrote to `epi_file` — which now names the REAL table. Running it overwrote the
+estimates with placeholders and then stopped the whole pipeline, `read_epi()`
+finding no `prob_exceedance`. It happened once in this session before it was
+noticed. The script now writes a hard-coded path into `results/simulated/` and
+carries a retirement banner. **Decision: a retired script must not be able to
+touch a live path** — parking it is not enough.
+
+**Two real bugs in `check_5`.** Since the overhaul `epi_weights()` returns both
+`inf_fraction` (f) and `weight` (W = P·I·f), and check_5 was still reading the
+weight as if it were the fraction of the day: a fully infectious day of
+*Numenius phaeopus* was titled "infectious 51 %", and a species that never
+becomes infectious would have been labelled "incubating" on every day. The stats
+now carry f as well, the titles give both ("infectious 95 % of the day · weight
+0.348"), and the latent branch keys on f. `check_4` quoted `seas$seasonal_only`,
+a column that does not exist and only worked through `$` partial matching, in the
+one place its own comment says to quote the start-cell count instead.
+
+**Numbers that cannot be reproduced were marked, not deleted.** Day counts of
+"3 to 10 days", the day-8 suitability slopes, the day-10 Doñana example in 09 and
+in open question 3.13, the urban arrival "day 3 … fell back from day 5", the
+abundance comparison of validation.md §7: all measured under the simulated
+epidemiology, on run hashes that no longer exist. Each now says so where it
+stands. The rule applied throughout: a measurement from a superseded run is
+evidence for the choice it motivated, not a current number, and it keeps its
+place with a banner.
+
+**Also changed:** `apc` and `AUC_above_PFU6` are gone from the live documents
+(how_it_works §5 now carries W = P·I·f, the two-weighting table and the
+uncalibrated-curves caveat); "incubation" is "latent period" everywhere the code
+and the source use that word; four wrong output file names in the script headers
+(05, 07, 09 and the urban mask of 10/12); the dead step numbers 03b and 06b in
+`00_settings.R` and the pre-renumbering headers of the two Copernicus scripts;
+the undocumented flags (`--species=` in 07, `--weights=` in 10–12, `--named=` in
+12, `--weights=LIST` in run_site.sh); `01` added to the "run after" lines of 07,
+09 and 10, which stop without its table. The five archived documents got the
+banner they were missing. The question register: **3.7 moved to
+`answered_questions.md`** (the delivered windows all close by 4.42 days, so "5
+days or until the infectious period is over" coincide), 3.13 restated without its
+simulated-table example, and the header recounted — **37 open, 8 🔴 / 23 🟠 /
+6 ⚪**. `step_hash` `rfc291e` / `run_hash` `r00b900` are now quoted in
+`scripts/README.md`, and the note that 04 must be re-run too was added to the
+overhaul entry below.
+
+Not changed, deliberately: `hsm/` (nothing in the overhaul touched it), the
+contents of `docs/archive/` and `docs/kernels/` beyond their banners, and the
+older entries in this log, which history supersedes rather than edits.
+
+## 2026-12-22 — Anne Scharf · `check_5` draws every step twice, per case and on one scale
+
+The three figures of `check_5` put each of the four cases on its own window and
+its own colour scale, which is the only way to SEE a species whose surface is
+three orders of magnitude smaller than its neighbour's — and makes the rows
+impossible to COMPARE, which is what the check is for. Each step is now drawn
+twice, six figures: `check_kernel_cases*.png` as before, and
+`check_kernel_cases*_same_scale.png` with one window and one colour scale for
+all four rows. Nothing about the model changed; these are display settings and
+move no hash.
+
+Two sub-decisions, **assistant defaults**:
+- **The shared window is the 90 % distance of the widest case on its last day**
+  (`--sharedzoom=`, 1.05 ×), as asked, and not the 99 % the per-case figures use:
+  the cases span orders of magnitude, so a window cut at the widest 99 % leaves
+  the compact ones a single pixel. Today that is 92 km (step 1) / 75 km (step 3).
+- **The same-scale figures are drawn on one grid as well as one scale**
+  (`--sharedcells=`, 120 from centre to edge, so 0.77 km at Doñana's step-1
+  window). The rows are COMPUTED at a cell size set per species by construction
+  (the kernel window spans `cells_per_radius` cells), and a common cell size
+  cannot be computed: a 1209 km kernel window on a 0.8 km grid is a kernel of
+  3000² cells and a day-5 surface of ~10⁸. The finished surfaces are therefore
+  **re-gridded for drawing**: a row computed more finely has its probability
+  summed into the common cells (mass-conserving), a row computed more coarsely is
+  drawn in blocks of its own cell size (`regrid_centred()`). Nothing is
+  interpolated — the blocks of the wide-ranging row ARE the resolution it was
+  computed at, now visible instead of hidden by a per-row cell size — and a pixel
+  means the same thing in every row: the chance of being in that cell. The
+  alternative considered and rejected was colouring probability density per km²
+  on each row's own grid, which equalises the units but leaves the pixels
+  different sizes. The shared colour scale is anchored on the WEAKEST row's peak,
+  `--shareddecades=` (2) below it, up to the strongest — a fixed number of decades
+  below the strongest peak paints the widest species flat, the peaks themselves
+  lying several decades apart.
+
+The per-case figures now carry the **95 % and 99 % circles** beside the 90 % one
+(dotted and dot-dashed), and the panel subtitles name all four distances: the gap
+between the 90 % and the 99 % circle is the weight of the tail, which is what
+tells *Columba livia* (90 % 8.4 km, 99 % 32 km) from *Numenius phaeopus* (90 %
+57 km, 99 % 385 km) and is invisible when only the 90 % is drawn. The same-scale
+figures keep the 90 % alone, the other two being outside their window by
+construction. `q95_km` is a new column in `check_kernel_cases_{fit_id}.csv`.
+
 ## 2026-12-22 — assistant default · A figure takes its window from the last day that HAS a surface
 
 `run_site.sh Donana` failed at step `09_ap` (run `20261222_003526`), after every

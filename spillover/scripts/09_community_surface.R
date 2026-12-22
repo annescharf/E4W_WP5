@@ -12,11 +12,13 @@
 ###   The weights come from 08 and `community_weights` (--weights=) picks which
 ###   set is read - the two approaches CLAUDE.md asks to compare are the same run,
 ###   only weighted differently, so 07 is never re-run for them:
-###     step1  weight = infectious window only; every species counts equally
+###     step1  weight = the daily epidemiological contribution alone,
+###            W_s(n) = P_s * I_s * f_s(n) (01); abundance plays no part
 ###            -> the POTENTIAL REACH of the community
-###     ap     weight = abundance x prevalence x infectious window
-###     apc    weight = abundance x prevalence x competence x infectious window
-###   Every output file carries the tag, so the three cannot overwrite each other.
+###     ap     weight = abundance x prevalence x W_s(n)
+###   Host competence is inside W (P x I) and is not a separate weighting any
+###   more; `apc` was removed on 2026-12-22, see 08.
+###   Every output file carries the tag, so the two cannot overwrite each other.
 ###   13 compares them.
 ###
 ###   TWO surfaces are written per day (open question 4.10, decided with the user
@@ -26,13 +28,14 @@
 ###            weights (the eBird abundance index, so an index rather than a count).
 ###            It is additive - summable over a city polygon - comparable between
 ###            days, sites and months, and 0 on a day when every species is still
-###            incubating, which is the right answer rather than a division by zero.
+###            latent, which is the right answer rather than a division by zero.
 ###     community      C_n / sum(C_n), the normalised surface: WHERE the virus is,
 ###            given that it is somewhere. This is what 10, 11 and 12 read, and it
 ###            is what step 1 means.
 ###
-###   Note: birds keep flying during incubation, so every species is propagated
-###   from day 1 by 07 and only its weight is 0 until the incubation is over -
+###   Note: birds keep flying while they are latent, so every species is
+###   propagated from day 1 by 07 and only its weight is 0 until the latent
+###   period is over -
 ###   infectiousness then starts where the bird is by then, not at the wetland.
 ###
 ###   Also written per day:
@@ -47,14 +50,14 @@
 ###
 ###   Input : conv_{species}_{fit}_*_day{n}.tif in the days/ folder of the run (07)
 ###           community_weights_{tag}_{fit}_hsm{set}_{MM}.csv (08; step1 falls
-###           back to the infectious window alone if the file is not there)
+###           back to the epidemiological weight alone if the file is not there)
 ###           spillover/results/layers/{region}/ramsar_wet*_cells.csv (03)
 ###   Output (run folder, spillover/results/kernels/{region}/{run_hash}/community/):
 ###           community_{tag}_{fit}_hsm{set}_{MM}_day{n}.tif          normalised
 ###           community_abs_{tag}_{fit}_hsm{set}_{MM}_day{n}.tif      C_n
 ###           community_envelope_{tag}_{fit}_hsm{set}_{MM}_day{n}.tif
 ###           community_{tag}_stats_{fit}_hsm{set}_{MM}.csv, ..._contribution_...csv,
-###           community_{tag}_{fit}.png
+###           community_{tag}_{fit}_hsm{set}_{MM}.png
 ###
 ### HPC: No for a few species. For hundreds of species the species are read one day
 ###   at a time, but the common grid grows with the widest-ranging species - ask first.
@@ -123,9 +126,9 @@ cat(sprintf("run %s: community of %d species (list in %s)\n",
 
 # ---- days per species and weights ---------------------------------------------------
 # use_epi: each species runs for its own number of days (until its infectious
-# window closes) and its weight on day dd is the fraction of that day it spends
-# infectious - 0 while it is still incubating. The bird has still been flown from
-# day 1 by 07, so when it does become infectious it is wherever it has got to.
+# window closes) and its weight on day dd is P_s * I_s * f_s(dd) - 0 while it is
+# still latent. The bird has still been flown from day 1 by 07, so when it does
+# become infectious it is wherever it has got to.
 if (use_epi) {
   days_sp <- days_sp[species]                      # species may have been dropped above
   wt      <- epi_weights(sp = species, days = days_sp, epi = epi)
@@ -137,9 +140,10 @@ if (use_epi) {
 }
 n_days_run <- max(days_sp)
 
-# The weights table of 08. step1 can be rebuilt here from the infectious window
-# alone, so the table is optional for it; the step-2 weightings cannot, because
-# abundance and prevalence are not derivable from anything this script reads.
+# The weights table of 08. step1 can be rebuilt here from the epidemiological
+# weight alone, so the table is optional for it; the step-2 weighting (`ap`)
+# cannot, because abundance and prevalence are not derivable from anything this
+# script reads.
 if (file.exists(wfile)) {
   w_in <- fread(wfile)
   if (!all(c("species", "day", "weight") %in% names(w_in)))
@@ -158,7 +162,7 @@ if (file.exists(wfile)) {
               wfile, wt[, .(any = any(weight > 0)), by = species][, sum(any)],
               uniqueN(wt$species)))
 } else if (wtag == "step1") {
-  cat("no weights table (08 not run): step 1 uses the infectious window alone\n")
+  cat("no weights table (08 not run): step 1 uses the epidemiological weight alone\n")
 } else {
   stop("weighting '", wtag, "' needs the weights table of 08: ", wfile,
        "\n  Rscript spillover/scripts/08_species_weights.R ", yr,
@@ -217,8 +221,8 @@ on_grid <- function(r) {
 }
 
 # ---- combine per day ------------------------------------------------------------------
-# every file of this script carries the weighting tag, so step 1 and the two
-# step-2 weightings of the same run cannot overwrite each other
+# every file of this script carries the weighting tag, so step 1 and the step-2
+# weighting of the same run cannot overwrite each other
 com_file <- function(dd, what = "surface")
   file.path(com_dir, sprintf("community_%s%s_%s_hsm%s_%02d_day%d.tif",
                              if (what == "surface") "" else paste0(what, "_"),
@@ -256,9 +260,11 @@ for (dd in seq_len(n_days_run)) {
     rm(v)
   }
   s_tot <- sum(tot)
-  # Every species may be weight 0 on a given day - on day 1 of step 2 all of them
-  # are, because nobody is past incubation yet. That is a real answer ("no
-  # infectious bird anywhere"), not an error, so it must not divide by zero.
+  # Every species may be weight 0 on a given day - on day 1 all of them are,
+  # under EVERY weighting, because the shortest latent period in the estimated
+  # parameters is 1.57 days, so f(s,1) = 0 for every species. That is a real
+  # answer ("no infectious bird anywhere"), not an error, so it must not divide
+  # by zero.
   all_zero <- s_tot <= 0
   if (all_zero) {
     warning("day ", dd, ": every weight is 0 - the community surface is empty")
@@ -284,7 +290,7 @@ for (dd in seq_len(n_days_run)) {
 
   # Spread statistics of the community surface. On a day when nobody is
   # infectious yet the surface is empty by design (day 1 always is, with use_epi:
-  # every species is still incubating), so the quantiles are NA rather than an
+  # every species is still latent), so the quantiles are NA rather than an
   # error - the birds have flown, they just cannot infect anything yet.
   ok <- which(com > 0)
   if (length(ok) == 0) {
@@ -327,13 +333,14 @@ print(dcast(contrib[, .(p = sum(p)), by = .(day, species)], day ~ species, value
 land <- vect(eu_file)
 start_pts <- vect(as.matrix(cells[, .(lon, lat)]), crs = "EPSG:4326")
 # Map window: the extent of the last day that HAS a surface, not simply the last
-# day. Under a step-2 weighting the final days can be empty - at Donana in July
-# the only species still propagating on day 10 (Circus cyaneus, Falco
-# columbarius) are winter visitors with abundance 0, so every weight is 0 and
-# the day-10 raster is all NA. trim() errors on an all-NA raster ("only cells
-# with NA found"), which is how this script died on 2026-12-22 for --weights=ap
-# after writing every output. 12_result_figures.R already picks its window this
-# way (live_days); 09 and 10 now do the same.
+# day. A day can be empty at either end: day 1 always is (nobody is out of the
+# latent period yet), and under `ap` a trailing day is empty when the only
+# species still being propagated have abundance 0 at the site - which is how this
+# script died on 2026-12-22 for --weights=ap, after writing every output, on a
+# run of the simulated epidemiology that reached day 10 with two winter visitors
+# (Circus cyaneus, Falco columbarius). trim() errors on an all-NA raster ("only
+# cells with NA found"). 12_result_figures.R already picks its window this way
+# (live_days); 09 and 10 now do the same.
 live_days <- which(vapply(com_list,
                           function(r) any(!is.na(values(r, mat = FALSE))), TRUE))
 win <- if (length(live_days)) ext(trim(com_list[[max(live_days)]])) else ext(grid)
@@ -363,10 +370,10 @@ maps <- lapply(seq_len(n_days_run), function(dd) {
   s <- stats[day == dd]
   map_day(com_list[[dd]], dd, lims, prob_fill_name(),
           sprintf("Day %d  ·  %s", dd, format(day_date(dd), "%d %b")),
-          # a day on which every species is still incubating has no weighted
+          # a day on which every species is still latent has no weighted
           # community and therefore no distance: say so instead of "NA km"
           if (is.na(s$dist_q90_km))
-            "every species still incubating - no weighted community yet"
+            "every species still latent - no weighted community yet"
           else
             sprintf("50 %% within %.0f km, 90 %% within %.0f km of the nearest wet cell",
                     s$dist_q50_km, s$dist_q90_km))
@@ -404,7 +411,8 @@ contrib_pl[, band_f := factor(band, levels = band_lab)]
 contrib_pl[, sp_f := factor(sp_f, levels = c(top_sp, other_lab))]
 # an ORDERED factor, not sprintf: facetting on the character vector sorts the
 # panels alphabetically, so past 9 days it reads Day 1, Day 10, Day 11, Day 2.
-# n_days_max is 14, so this is reachable.
+# n_days_max is 6 today, so two digits are not reachable - but the cap is a
+# setting, and a table with longer windows would reach them.
 contrib_pl[, day_f := factor(day, levels = sort(unique(day)),
                              labels = sprintf("Day %d", sort(unique(day))))]
 p_contrib <- ggplot(contrib_pl[p > 0], aes(x = band_f, y = 100 * p, fill = sp_f)) +

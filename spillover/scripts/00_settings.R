@@ -10,7 +10,8 @@
 ###
 ###   Sections: SITES; OUTBREAK DATE; built patches (check_1, check_3); Ramsar and wet parts
 ###   (03); dispersal kernels and community (04-09); weekly abundance; how the
-###   community is weighted (08, 09, 13); urban areas (02, 10); paths; helpers.
+###   community is weighted (08, 09, 13); the epidemiology (01, 07-13); urban
+###   areas (02, 10); run identity (04-13); paths; helpers.
 ###
 ###   WHEN the outbreak happens is the field `date` of the site (default
 ###   2025-07-15). The suitability set and month, the weekly abundance layer and
@@ -227,7 +228,7 @@ ramsar_min_cover_pct <- 50
 #                  on Zenodo (10.5281/zenodo.11164943, E4COV35). Seasonal and
 #                  permanent water as two separate percentages - the only source
 #                  here that sees SEASONAL water, which is what Esri misses.
-#                  Processed to our grid by 03b.
+#                  Processed to our grid by 03_ramsar_wetlands.R itself.
 # DECIDED 2026-12-19 (evidence: check_4, spillover/results/layers/Donana/plots/
 # compare_wet_sources.png): "proba". Esri and PROBA barely overlap at Donana
 # (Jaccard 0.30): the Esri cells are the coastal/estuary ribbon, a third of them
@@ -236,7 +237,8 @@ ramsar_min_cover_pct <- 50
 # the class Esri lacks. "esri" is kept for the comparison, not for the results.
 wet_source           <- "proba"
 # --wet=SOURCE on the command line overrides it, so the sources can be built and
-# compared without editing this file (06b does exactly that).
+# compared without editing this file (check_4_compare_wet_sources.R does exactly
+# that, one run per source).
 .cli_wet <- grep("^--wet=", commandArgs(trailingOnly = TRUE), value = TRUE)
 if (length(.cli_wet)) wet_source <- sub("^--wet=", "", .cli_wet[1])
 wet_esri_classes     <- c("wetland", "water")
@@ -298,10 +300,13 @@ hsm_month    <- as.integer(format(outbreak_date, "%m"))
 #   test run: species <- c("Anas platyrhynchos", "Ciconia nigra")
 # Which species the analysis uses is NOT decided (open question 4.11): this
 # function answers "those with a kernel fit and a suitability map for the month",
-# and the weighting then narrows it further - abundance and prevalence for `ap`,
-# competence as well for `apc`. Epidemiology does not narrow it today because 01
-# simulates a row per species with a kernel. 08 records every species with a
-# status, so another rule can be applied without re-running the chain.
+# and the weighting then narrows it further - abundance and prevalence for `ap`.
+# Epidemiology could narrow it too: the estimated WNV infection parameters cover
+# 142 of the 191 kernel species by name and 150 with the synonyms 01 applies,
+# but all 99 of the July 2025 Donana run, so today it filters nothing. A run
+# whose species it does not cover follows `epi_missing`. 08 records every
+# species with a status, so another rule can be applied without re-running the
+# chain.
 kernel_species <- function(dir = kernel_dir, month = hsm_month, maps = hsm_dir,
                            set = hsm_set, require_hsm = TRUE) {
   tags <- list.dirs(path = file.path(dir, "Studies"), full.names = FALSE, recursive = FALSE)
@@ -390,19 +395,32 @@ abundance_file_any <- function(sp, week = NULL) {
 # How the community is weighted (08, 09, 13)
 #
 # The two approaches CLAUDE.md asks to compare, as one setting:
-#   "step1" every species present counts equally -> the potential reach of the
-#           community (abundance plays no part). With use_epi it is still
-#           weighted by the infectious window - that is epidemiology, not abundance.
-#   "ap"    abundance x prevalence x infectious window
-#   "apc"   abundance x prevalence x competence x infectious window
-# The per-species day surfaces of 07 do not depend on this, so all three read the
+#   "step1" abundance plays no part -> the potential reach of the community.
+#           With use_epi every species still carries its daily epidemiological
+#           contribution W = P x I x f (see epi_weights()) - that is
+#           epidemiology, not abundance.
+#   "ap"    abundance x prevalence x W
+# The per-species day surfaces of 07 do not depend on this, so both read the
 # same run folder and the weighting is only a tag in 09's file names - no new
 # run_hash, and 07 is not re-run. --weights=NAME overrides it for one run.
+#
+# There used to be a third, "apc", which multiplied in `AUC_above_PFU6` from
+# All_Species_Merged.xlsx as host competence. It is GONE (user, 2026-12-22): the
+# estimated WNV infection parameters that arrived that day give the competence
+# of a host as P(s) x I(s), I being the AUC above the SAME 6 log10 PFU/mL
+# threshold divided by the infectious duration, so `apc` would have multiplied
+# competence in twice. The instruction that came with the real data is followed
+# as written and the earlier assumption is not mixed into it. See the decision
+# log, 2026-12-22, and answered question 4.4/4.5.
 community_weights <- "step1"
 .cli_w <- grep("^--weights=", commandArgs(trailingOnly = TRUE), value = TRUE)
 if (length(.cli_w)) community_weights <- sub("^--weights=", "", .cli_w[1])
-if (!community_weights %in% c("step1", "ap", "apc"))
-  stop("community_weights must be step1, ap or apc, not '", community_weights, "'")
+if (community_weights == "apc")
+  stop("the `apc` weighting was removed on 2026-12-22: host competence is now ",
+       "P x I of the estimated WNV infection parameters (01) and is already in ",
+       "every weighting. Use step1 or ap.")
+if (!community_weights %in% c("step1", "ap"))
+  stop("community_weights must be step1 or ap, not '", community_weights, "'")
 
 # A_s, the number of birds of a species at the outbreak wetland, from the weekly
 # eBird index over the wet start cells:
@@ -415,52 +433,79 @@ abundance_stat    <- "mean"
 #   "global" global_ratio; "region" the entry of `prevalence_region` in regions_ratios
 prevalence_source <- "global"
 prevalence_region <- "10"        # only used by prevalence_source = "region"
-# c_s, host competence. AUC_above_PFU6 is the only competence number on hand and
-# open question 4.4 is unanswered: it is > 0 for 11 of the 99 species of the July
-# Donana run and 0 for the house sparrow, a known competent host. That is why
-# "ap" exists next to "apc" - run both and compare before believing either.
-competence_var    <- "AUC_above_PFU6"
+# Host competence is NOT read from All_Species_Merged.xlsx any more. Its
+# `AUC_above_PFU6` was the only number on hand while open question 4.4 was open
+# (it is > 0 for 11 of the 99 species of the July Donana run and 0 for the house
+# sparrow, a known competent host). Since 2026-12-22 competence comes from the
+# estimated WNV infection parameters instead, as P(s) x I(s) - I being the AUC
+# above the same 6 log10 PFU/mL threshold divided by the infectious duration -
+# and it is part of the epidemiological weight of EVERY weighting, not of a
+# separate one. The merged file is still read, for prevalence only.
 merged_file       <- file.path(abundance_dir, "All_Species_Merged.xlsx")
 
-# The tag every file of 09-12 carries, so the three weightings cannot overwrite
+# The tag every file of 09-12 carries, so the weightings cannot overwrite
 # each other's rasters, statistics or figures.
 weight_tag <- function(w = community_weights) w
 # The weights table 08 writes and 09 reads (species, day, weight, ...).
 weights_file <- function(w = community_weights, dir = com_dir)
   file.path(dir, sprintf("community_weights_%s_%s_hsm%s_%02d.csv", w, fit_id, hsm_set, hsm_month))
 
-# WNV epidemiology per species: incubation, transmission, infectious period and
-# the resulting infectious day window. THE ONLY SIMULATED INPUT LEFT - the values
-# are placeholders, not from the literature. Replace this file with real numbers
-# and nothing else has to change.
-epi_file     <- file.path("spillover", "results", "simulated", "epidemiology",
+# WNV epidemiology per species: the latent period, the infectious duration, the
+# probability of reaching infectious viraemia at all and how infectious the bird
+# then is. REAL ESTIMATES since 2026-12-22, not placeholders: 01 derives this
+# table from the delivered viraemia-curve parameters below, and the chain follows
+# `details_table.txt` in that folder as written.
+epi_source_dir  <- file.path("spillover", "data", "estimated_WNV_infection_parameters")
+epi_source_file <- file.path(epi_source_dir, "WNV_uncalibrated_T6_dispersal_parameters.xlsx")
+epi_file     <- file.path("spillover", "results", "epidemiology",
                           "wnv_epi_parameters_kernel_species.csv")
-# A digest of the table's CONTENTS, so that replacing the simulated placeholder
-# with the real values forces a new run folder instead of mixing day surfaces
-# built from two different epidemiologies. "none" when the file is absent, which
-# only matters if use_epi is FALSE (read_epi stops otherwise).
+# A digest of the table's CONTENTS, so that a changed epidemiology forces a new
+# run folder instead of mixing day surfaces built from two different ones - the
+# move from the simulated placeholder to these estimates changes every run hash,
+# which is the point. "none" when the file is absent, which only matters if
+# use_epi is FALSE (read_epi stops otherwise).
 epi_digest   <- if (file.exists(epi_file))
   paste0("e", substr(digest::digest(object = readLines(con = epi_file, warn = FALSE),
                                     algo = "xxhash32"), 1, 6)) else "none"
 
 # use_epi = TRUE: each species is propagated for exactly as long as it can carry
-# the virus, and weighted by whether it is infectious that day (07-12).
+# the virus, and weighted by its daily epidemiological contribution (07-12).
 # FALSE: the old behaviour, n_days for everybody and every day weighted 1.
 use_epi      <- TRUE
-# safety cap on the per-species day count, so one absurd epi row cannot start a
+# Safety cap on the per-species day count, so one absurd epi row cannot start a
 # 60-day run. A species whose window is longer is truncated, and 07 says so.
-n_days_max   <- 14L
+# 6 because the delivered parameters put the longest window (latent + infectious)
+# at 4.42 days: "after 5 days, species can not be infectious anymore, and there
+# is no need to model more than 5 days of dispersion" (details_table.txt). The
+# cap is one day above that so it stays a guard rail and never silently binds.
+n_days_max   <- 6L
+# What a species with NO row in the epidemiology table is worth. The delivered
+# table covers every species of the July 2025 Donana run, so nothing triggers
+# this today; it decides what happens on a run whose species it does not cover.
+#   "zero" the species is propagated for one day and contributes nothing
+#   "one"  the old fallback: n_days days, fully infectious on each (DANGEROUS -
+#          a bird with no evidence that it amplifies WNV becomes the most
+#          infectious bird in the community)
+# Default chosen by the assistant, nobody having decided it (2026-12-22).
+epi_missing  <- "zero"
+if (!epi_missing %in% c("zero", "one"))
+  stop("epi_missing must be 'zero' or 'one', not '", epi_missing, "'")
 
-# Reads epi_file. One row per species, continuous days since infection:
-#   incubation_days      - cannot transmit before this
-#   infectious_from_day  - start of the infectious window (= incubation + latency)
-#   infectious_to_day    - end of it
+# Reads epi_file (written by 01). One row per species:
+#   prob_exceedance      - P(s), probability of reaching infectious viraemia
+#   infectious_from_day  - L(s), the latent period; nothing before this
+#   infectious_to_day    - L(s) + D(s), the end of the infectious window
+#   infectious_intensity - I(s), mean viraemia above the threshold while infectious
 read_epi <- function(file = epi_file) {
-  if (!file.exists(file)) stop("epidemiology table not found: ", file)
+  if (!file.exists(file)) stop("epidemiology table not found: ", file,
+                               " - run 01_epi_parameters.R")
   e <- data.table::fread(file)
-  need <- c("species", "incubation_days", "infectious_from_day", "infectious_to_day")
+  need <- c("species", "prob_exceedance", "infectious_from_day", "infectious_to_day",
+            "infectious_intensity")
   if (!all(need %in% names(e)))
-    stop("epidemiology table needs the columns: ", paste(need, collapse = ", "))
+    stop("epidemiology table needs the columns: ", paste(need, collapse = ", "),
+         " (missing: ", paste(setdiff(need, names(e)), collapse = ", "),
+         ") - the simulated placeholder of before 2026-12-22 does not have them")
   # A row that is PRESENT but says the species never becomes infectious
   # (infectious_to_day <= infectious_from_day) is data, not a defect: such a
   # species is kept, and the overlap formula in epi_weights() gives it weight 0
@@ -472,13 +517,22 @@ read_epi <- function(file = epi_file) {
   # maximally infectious. No row in the simulated table triggers it, so nothing is
   # wrong today; it would have fired on the first real table carrying a
   # non-viraemic species. (Fixed 2026-12-20, external review.)
+  #
+  # A row whose parameters are NA is a species the delivered table does not
+  # cover (01 writes it with NA rather than leaving it out, so the gap is
+  # visible). It is dropped here and then handled by `epi_missing`.
   broken <- e[is.na(infectious_from_day) | is.na(infectious_to_day) |
-                is.na(incubation_days)]
+                is.na(prob_exceedance) | is.na(infectious_intensity)]
+  # a message, not a warning: 01 reports the gap against the run's species and
+  # 07 warns if one of them is actually affected, so warning here would fire on
+  # every script for species the run does not contain
   if (nrow(broken))
-    warning(nrow(broken), " species have a missing value in the epidemiology table and are ",
-            "dropped from it (they fall back to n_days at weight 1): ",
-            paste(utils::head(broken$species, 10), collapse = ", "))
-  e <- e[!is.na(infectious_from_day) & !is.na(infectious_to_day) & !is.na(incubation_days)]
+    message(nrow(broken), " of ", nrow(e), " species in the epidemiology table have no WNV ",
+            "infection parameters and are dropped from it (epi_missing = '", epi_missing, "'): ",
+            paste(utils::head(broken$species, 10), collapse = ", "),
+            if (nrow(broken) > 10) ", ..." else "")
+  e <- e[!is.na(infectious_from_day) & !is.na(infectious_to_day) &
+           !is.na(prob_exceedance) & !is.na(infectious_intensity)]
   never <- e[infectious_to_day <= infectious_from_day]
   if (nrow(never))
     message(nrow(never), " species never become infectious in the epidemiology table ",
@@ -489,30 +543,55 @@ read_epi <- function(file = epi_file) {
 
 # How many days a species has to be propagated: until its infectious window ends.
 # Day dd covers the interval (dd-1, dd] after infection, so a window ending at
-# 5.74 needs 6 days. Species missing from the table fall back to n_days.
+# 3.87 needs 4 days. With the delivered parameters this is 4 or 5 days for every
+# covered species. A species the table does not cover follows `epi_missing`.
 epi_days <- function(sp, epi = read_epi()) {
   i <- match(sp, epi$species)
   d <- pmin(ceiling(epi$infectious_to_day[i]), n_days_max)
   # a species that never becomes infectious is flown for one day and weighted 0,
   # rather than for however many days its (reversed) window happens to span
   d[!is.na(i) & epi$infectious_to_day[i] <= epi$infectious_from_day[i]] <- 1L
-  d[is.na(d)] <- n_days
+  d[is.na(d)] <- if (epi_missing == "zero") 1L else n_days
   stats::setNames(as.integer(pmax(d, 1L)), sp)
 }
 
-# The infectiousness weight: what fraction of day dd the bird spends infectious.
-# 0 while it is still incubating, 1 in the middle of the window, a fraction on
-# the two boundary days. This is how "it cannot transmit during incubation" is
-# taken into account - the bird still flies (07 propagates it from day 1), it
-# simply contributes nothing to the community surface until it can transmit.
+# The daily epidemiological contribution of a species, as `details_table.txt`
+# prescribes it:
+#
+#     W(s,d) = P(s) * I(s) * f(s,d)
+#     f(s,d) = max(0, min(d, L+D) - max(d-1, L))
+#
+# f is the fraction of day d the bird spends infectious: 0 while it is still
+# latent, 1 in the middle of the window, a part day at each end - the window is
+# NOT rounded to whole days. P is the probability that the bird reaches
+# infectious viraemia at all and I how infectious it is on average while it
+# does; together they are what used to be called host competence, and they are
+# constant over the days. The bird still flies throughout (07 propagates it from
+# day 1): the latent period is handled by the WEIGHT, not by holding the bird at
+# the wetland, because a latent bird is travelling and becomes infectious
+# wherever it has got to by then.
+#
+# Returns one row per species and day with
+#   inf_fraction  f(s,d)
+#   p_exceed      P(s)
+#   intensity     I(s)
+#   weight        W(s,d), which is what 07-13 multiply the surfaces by
 epi_weights <- function(sp, days = NULL, epi = read_epi()) {
   if (is.null(days)) days <- epi_days(sp = sp, epi = epi)
   w <- data.table::rbindlist(lapply(seq_along(sp), function(i) {
     r  <- epi[species == sp[i]]
     dd <- seq_len(days[[i]])
-    ov <- if (nrow(r) == 0) rep(1, length(dd)) else
-      pmax(0, pmin(dd, r$infectious_to_day) - pmax(dd - 1, r$infectious_from_day))
-    data.table::data.table(species = sp[i], day = dd, weight = round(ov, 6))
+    if (nrow(r) == 0) {
+      # not in the table: `epi_missing` decides, and "one" is the old fallback
+      f <- rep(if (epi_missing == "zero") 0 else 1, length(dd))
+      p <- ifelse(epi_missing == "zero", 0, 1); it <- 1
+    } else {
+      f <- pmax(0, pmin(dd, r$infectious_to_day) - pmax(dd - 1, r$infectious_from_day))
+      p <- r$prob_exceedance; it <- r$infectious_intensity
+    }
+    data.table::data.table(species = sp[i], day = dd,
+                           inf_fraction = round(f, 6), p_exceed = p, intensity = it,
+                           weight = round(p * it * f, 9))
   }))
   w[]
 }
@@ -587,7 +666,11 @@ stay_km <- 0.5          # a roost move below this counts as "stayed" (~half a ce
 # its own mass. The earlier global renormalisation made the chain a selection
 # process that moved mass across the map toward good habitat and compounded with
 # every day: on the run it replaced, the roost surface regressed on log(suitability)
-# at slope +1.40 by day 5 and +1.93 by day 8. (An older version of this comment
+# at slope +1.40 by day 5 and +1.93 by day 8 - measured in December 2026 on runs
+# that were still 8+ days long under the simulated epidemiology; with the
+# estimated parameters no species is propagated past day 5, so the numbers are
+# evidence from a run that cannot be reproduced, not a current measurement.
+# (An older version of this comment
 # cited slope 1.28 at day 5 as the reason to reject "both"; measured on its own
 # output the chosen setting was compounding harder than the option it rejected.)
 # See the block comment above one_day() in 07_species_days.R.
@@ -598,8 +681,8 @@ suit_step <- "roost"
 # a species without tracking data drops out of the community. Stated as a
 # limitation of the deliverable (open question 2.6).
 
-# number of days to simulate (07, 09) when use_epi is FALSE, and the fallback for
-# a species that is missing from the epidemiology table
+# number of days to simulate (07, 09) when use_epi is FALSE, and the fallback
+# for a species missing from the epidemiology table when epi_missing = "one"
 n_days       <- 5L
 # cells below this probability are dropped after each day, to keep the grid finite
 min_p        <- 1e-12
@@ -692,7 +775,7 @@ urban_mask_file <- function(dir = urban_dir)
 urban_dir   <- file.path("spillover", "results", "urban", region_name)             # 10 (derived mask)
 
 #-------------------------------------------------------------------------------
-# Run identity (04-12)
+# Run identity (04-13)
 #
 # The problem this solves: a file name carrying only fit_id, suitability set and
 # month says nothing about tail_rule, tail_quant, kernel_pick, suit_step,
@@ -773,6 +856,7 @@ run_settings  <- c(step_settings,
                         use_roost_fidelity = use_roost_fidelity,
                         suit_step = suit_step, min_p = min_p,
                         use_epi = use_epi, epi_table = epi_digest,
+                        epi_missing = epi_missing,
                         urban_source = urban_source, ghsl_epoch = ghsl_epoch,
                         urban_smod = urban_smod, suburb_smod = suburb_smod,
                         rural_smod = rural_smod, urban_built_pct = urban_built_pct,

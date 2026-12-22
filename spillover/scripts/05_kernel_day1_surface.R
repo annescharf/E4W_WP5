@@ -51,7 +51,8 @@
 ###   Output (run folder, spillover/results/kernels/{region}/{run_hash}/, see 00_settings.R):
 ###           conv_day1_{species}_{fit}_hsm{set}_{MM}.tif
 ###             3 layers: p_kernel (kernel only), p_weighted (x suitability), suitability
-###           conv_day1_{fit}_hsm{set}_{MM}.csv and .png
+###           conv_day1_stats_{fit}_hsm{set}_{MM}.csv
+###           conv_day1_{fit}_hsm{set}_{MM}.png
 ###
 ### NOTE (2026-12-15): the kernel matrix is built for the cell size at the latitude of
 ###   the site, on the lon/lat grid (EPSG:4326). Before the Europe-wide run decide on

@@ -31,15 +31,16 @@
 ###   which is the map form of the dist_q50 / dist_q90 columns of 09.
 ###
 ###   Every figure carries the same footer: what the surface is (a reachability
-###   envelope, not a bird location), that the species weights are the SIMULATED
-###   epidemiology of 01, and which community weighting the run used - step1
-###   (every species equal), ap or apc (abundance x prevalence [x competence],
-###   08). A figure that leaves the project must say so on its face.
+###   envelope, not a bird location), that the species weights carry the
+###   estimated WNV infection parameters of 01 (imputed, uncalibrated curves),
+###   and which community weighting the run used - step1 (epidemiology only) or
+###   ap (abundance x prevalence on top, 08). A figure that leaves the project
+###   must say so on its face.
 ###
 ###   Five things that were got wrong once and must stay right - each is a way a
 ###   correct number can still mislead a reader:
 ###     1. A DAY WITH NO INFECTIOUS SPECIES IS NOT A DAY WITH NO VIRUS. Until the
-###        first species leaves incubation the weighted community surface is all
+###        first species leaves the latent period the weighted community surface is all
 ###        zero. Those days are named in the caption, not drawn as a 0 % point,
 ###        or the figure reads as an arrival on the first live day when the birds
 ###        were already there and simply could not transmit.
@@ -63,7 +64,7 @@
 ###           community/community_{weights}_stats_{fit}_hsm{set}_{MM}.csv          (09)
 ###           community/community_{weights}_contribution_{fit}_hsm{set}_{MM}.csv   (09)
 ###           urban/urban_arrival_{fit}_{src}_{weights}.csv, urban_patches_...csv (10, optional)
-###           spillover/results/urban/{region}/urban_mask_{src}.tif               (10, optional)
+###           spillover/results/urban/{region}/urban_mask_{src}_{classes}.tif     (10, optional)
 ###           spillover/results/layers/{region}/ramsar_wet*_{source}{year}_cells.csv (03)
 ###   Output: {run folder}/figures/fig{1-4}_*_{fit}_hsm{set}_{MM}_{weights}.png
 ###
@@ -74,7 +75,9 @@
 ###
 ### Run from the project folder (e4w), after 09 (and 10 for fig 4):
 ###   Rscript spillover/scripts/12_result_figures.R 2020
-###   Rscript spillover/scripts/12_result_figures.R 2020 --days=1,4,8 --site=Donana
+###   Rscript spillover/scripts/12_result_figures.R 2020 --days=2,3,4 --site=Donana
+###   (--days= must name days the run actually has: 4 or 5 of them since 2026-12-22)
+###   --named=N how many species to name in figure 3; --weights= which community
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -106,7 +109,7 @@ source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
 # which days get a map in fig 1. Default: three days spread over the run, chosen
 # among the days the community surface is not empty (with use_epi the first days
-# are blank - every species is still incubating, so the weighted sum is zero).
+# are blank - every species is still latent, so the weighted sum is zero).
 map_days_arg <- arg_val(name = "days", default = "")
 # how many species are named in colour; the rest are pooled or drawn grey
 n_named      <- as.integer(arg_val(name = "named", default = map_species_max))
@@ -175,7 +178,7 @@ anno <- function(title, subtitle) {
 # 2. fig 1 - where could the virus be?
 
 # The days the community surface is not empty. With use_epi, day 1..k is zero
-# everywhere because every species is still incubating (weight 0), and 09 writes
+# everywhere because every species is still latent (weight 0), and 09 writes
 # an all-zero raster with NA statistics for those days.
 live_days <- com[!is.na(dist_q90_km) & n_cells > 0]$day
 map_days <- if (nzchar(map_days_arg)) {
@@ -193,10 +196,10 @@ p1 <- if (!length(map_days)) {
   message("no day with a non-empty community surface - fig 1 skipped")
   NULL
 } else if (!length(intersect(map_days, live_days))) {
-  # every requested day is still inside the incubation period: there is no
+  # every requested day is still inside the latent period: there is no
   # surface to put a window, a colour scale or an outline on
   message("fig 1 skipped: on day(s) ", paste(map_days, collapse = ", "),
-          " every species is still incubating, so the community surface is empty.",
+          " every species is still latent, so the community surface is empty.",
           if (length(live_days))
             paste0(" Days with a surface: ", paste(live_days, collapse = ", "), ".") else "")
   NULL
@@ -252,7 +255,7 @@ p1 <- if (!length(map_days)) {
 
   # one window for every panel, so the days are comparable: the extent of the
   # last mapped day that HAS a surface, 99 % region, padded. A day on which every
-  # species is still incubating is an all-NA raster: trim() errors on it and
+  # species is still latent is an all-NA raster: trim() errors on it and
   # hdr_poly() returns NULL, so such a day must never set the window.
   win_day <- max(intersect(map_days, live_days))
   win_r   <- rast(com_file(win_day))
@@ -321,7 +324,7 @@ p1 <- if (!length(map_days)) {
            # a day before the first species turns infectious has no statistics:
            # say why instead of printing "within NA km"
            subtitle = if (is.na(s$dist_q90_km))
-             sprintf("no species is infectious yet (%d still incubating) - the weighted community surface is empty",
+             sprintf("no species is infectious yet (%d still latent) - the weighted community surface is empty",
                      s$n_species_day) else
              sprintf("50 %% within %.0f km of the wetland edge, 90 %% within %.0f km  ·  %d of %d species infectious",
                      s$dist_q50_km, s$dist_q90_km, s$n_infectious_day, s$n_species_day),
@@ -343,7 +346,7 @@ p1 <- if (!length(map_days)) {
                         if (urban_source == "ghsl") "GHS-SMOD urban centres and clusters" else
                           sprintf("Esri built patches >= %g km²", suburb_min_km2)),
                 if (length(skipped))
-                  sprintf("\nDay %s not shown: every species is still incubating, so the weighted community surface is empty.",
+                  sprintf("\nDay %s not shown: every species is still latent, so the weighted community surface is empty.",
                           paste(skipped, collapse = ", ")) else ""))
 }
 
@@ -370,8 +373,9 @@ con <- if (file.exists(con_file_stats)) {
 # read as a short reach
 sp_last  <- st[, .SD[day == max(day)], by = species]
 # mean over the days the species is actually in the community, not the sum:
-# each day's shares add to 1 across species, so a 10-day species would otherwise
-# out-score a 3-day one by window length alone rather than by what it carries.
+# each day's shares add to 1 across species, so a species with a longer window
+# (5 days against 4, under the estimated parameters) would otherwise out-score a
+# shorter one by window length alone rather than by what it carries.
 named_sp <- if (!is.null(con))
   head(x = con[, .(p = sum(p)), by = .(day, species)][, .(p = mean(p)), by = species
                 ][order(-p)]$species, n = n_named) else
@@ -444,9 +448,9 @@ p_inf <- if (!use_epi) NULL else
     scale_y_continuous(breaks = function(l) unique(floor(pretty(l))),
                        expand = expansion(mult = c(0, 0.14))) +
     labs(title = "How many species can pass the virus on?",
-         subtitle = paste0("Orange = infectious (weight > 0), grey = still being carried but incubating. ",
-                           "A bird keeps flying while it incubates,\nso it becomes infectious where it has got to, not back at the wetland. ",
-                           "Windows from the SIMULATED table of 01."),
+         subtitle = paste0("Orange = infectious (weight > 0), grey = still being carried but latent. ",
+                           "A bird keeps flying while it is latent,\nso it becomes infectious where it has got to, not back at the wetland. ",
+                           "Windows from the estimated WNV infection parameters (01); the curves are uncalibrated."),
          x = "day", y = "species") +
     theme_fig() +
     theme(panel.grid.major.x = element_blank())
@@ -563,7 +567,7 @@ p4 <- if (!file.exists(urb_file)) {
   NULL
 } else {
   arr <- fread(urb_file)
-  # On a day when every species is still incubating the community surface is
+  # On a day when every species is still latent the community surface is
   # all-zero, so 10 writes p_urban = p_built_any = 0. That 0 means "there is no
   # weighted community yet", NOT "the birds are not in towns" - the species
   # themselves are already in built-up cells on day 1. Drawing it as a point at
@@ -633,7 +637,7 @@ p4 <- if (!file.exists(urb_file)) {
            "There is no arrival DATE: the model gives\na probability, so the level that counts as \"reached\" has to be stated. ",
            "The levels are read on the URBAN CENTRE line, as 10 does.\n",
            if (length(setdiff(seq_len(n_days_run), live_days)))
-             sprintf("Day %s carry no community line: every species is still incubating. The species are already in built-up cells on those days - they just cannot transmit.",
+             sprintf("Day %s carry no community line: every species is still latent. The species are already in built-up cells on those days - they just cannot transmit yet.",
                      paste(setdiff(seq_len(n_days_run), live_days), collapse = ", ")) else ""),
          x = "day", y = NULL) +
     theme_fig() +

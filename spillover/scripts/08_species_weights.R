@@ -1,31 +1,34 @@
 ### E4Warning
 ### Spillover
-### 08 - How much each species weighs in the community: abundance, prevalence,
-###       competence and the infectious window
+### 08 - How much each species weighs in the community: abundance, prevalence
+###       and the daily epidemiological contribution
 ### Authors: Anne K Scharf
 ###
 ### Summary:
 ###   Writes the weights table that 09 multiplies the per-species day surfaces
 ###   with. One row per species and day:
 ###
-###     weight_s,n = A_s * v_s * c_s * I_s(n)
+###     weight_s,n = A_s * v_s * W_s(n)
 ###
 ###   | term | meaning | source |
 ###   |------|---------|--------|
 ###   | A_s  | birds of species s at the outbreak wetland in the week of the outbreak | weekly eBird abundance index (abundance_file_any()), read at the wet start cells of 03 |
 ###   | v_s  | probability that such a bird carries WNV (prevalence) | All_Species_Merged.xlsx, global_ratio or the region entry of regions_ratios |
-###   | c_s  | host competence | All_Species_Merged.xlsx, AUC_above_PFU6 |
-###   | I_s(n) | fraction of day n the bird is infectious, 0 while it incubates | epi_weights(), simulated table of 01 |
+###   | W_s(n) = P_s * I_s * f_s(n) | the daily epidemiological contribution: probability of reaching infectious viraemia, mean viraemia above the 6 log10 PFU/mL threshold, and the fraction of day n the bird is infectious (0 while it is latent) | epi_weights(), estimated WNV infection parameters of 01 |
 ###
-###   Three weightings are written, one file each, so that the approaches can be
+###   Two weightings are written, one file each, so that the approaches can be
 ###   compared without re-running 07 (`community_weights` / --weights= picks which
 ###   one 09-12 read):
-###     step1  A = v = c = 1              the potential reach of the community
-###     ap     A * v                      step 2
-###     apc    A * v * c                  step 2 with competence
-###   Competence is kept separate from `ap` deliberately: AUC_above_PFU6 is > 0
-###   for only 11 of the 99 July species and 0 for the house sparrow, a known
-###   competent host (open question 4.4). Run both and compare.
+###     step1  A = v = 1       the potential reach of the community
+###     ap     A * v           step 2
+###
+###   HOST COMPETENCE IS NOT A SEPARATE TERM ANY MORE. Until 2026-12-22 a third
+###   weighting `apc` multiplied in `AUC_above_PFU6` from All_Species_Merged.xlsx.
+###   The estimated WNV infection parameters delivered that day give competence as
+###   P_s * I_s, with I_s the AUC above the SAME 6 log10 PFU/mL threshold divided
+###   by the infectious duration, so `apc` would have counted competence twice.
+###   The instruction that came with the real data is followed as written and the
+###   earlier assumption is not mixed into it (user, 2026-12-22).
 ###
 ###   EVERY species of the run gets a row in every file, including those with no
 ###   abundance or no prevalence: they carry weight 0 and a `status` saying why,
@@ -42,9 +45,9 @@
 ###   Input : spillover/results/layers/{region}/ramsar_wet*_cells.csv            (03)
 ###           spillover/data/abundance/... weekly eBird index layers
 ###           spillover/data/abundance/All_Species_Merged.xlsx
-###           spillover/results/simulated/epidemiology/...                       (01)
+###           spillover/results/epidemiology/...                                 (01)
 ###   Output (run folder, spillover/results/kernels/{region}/{run_hash}/community/):
-###           community_weights_{step1|ap|apc}_{fit}_hsm{set}_{MM}.csv   species, day, weight
+###           community_weights_{step1|ap}_{fit}_hsm{set}_{MM}.csv       species, day, weight
 ###           community_weight_terms_{fit}_hsm{set}_{MM}.csv            one row per species
 ###           community_weight_terms_{fit}_hsm{set}_{MM}.png            what the weights look like
 ###
@@ -66,7 +69,7 @@ args <- grep(pattern = "^--", x = commandArgs(trailingOnly = TRUE),
              value = TRUE, invert = TRUE)
 yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L
 
-# species, site_pattern, abundance_*, prevalence_*, competence_var, merged_file,
+# species, site_pattern, abundance_*, prevalence_*, merged_file,
 # weights_file(), com_dir, out_dir: 00_settings.R
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))   # select_site()
@@ -128,14 +131,12 @@ ab <- rbindlist(lapply(species, function(sp) {
 cat(sprintf("abundance layers found for %d of %d species\n", sum(ab$has_layer), nrow(ab)))
 
 #-------------------------------------------------------------------------------
-# v_s and c_s: prevalence and competence from All_Species_Merged.xlsx
+# v_s: prevalence from All_Species_Merged.xlsx (competence is no longer read here)
 
-if (!file.exists(merged_file)) stop("prevalence/competence table not found: ", merged_file)
+if (!file.exists(merged_file)) stop("prevalence table not found: ", merged_file)
 mg <- as.data.table(read_excel(merged_file))
 setnames(mg, make.names(names(mg)))
 if (!"Species" %in% names(mg)) stop(merged_file, " has no column `Species`")
-if (!competence_var %in% names(mg))
-  stop(merged_file, " has no competence column `", competence_var, "`")
 
 # the regional prevalence lives in a JSON string, {"10": 0.22, "9": 0.12, ...}
 region_ratio <- function(s, code = prevalence_region) {
@@ -148,9 +149,8 @@ mg[, prevalence := switch(prevalence_source,
                           global = as.numeric(global_ratio),
                           region = vapply(regions_ratios, region_ratio, 0.0),
                           stop("unknown prevalence_source '", prevalence_source, "'"))]
-mg[, competence := as.numeric(get(competence_var))]
 
-w <- merge(ab, mg[, .(species = Species, prevalence, competence)],
+w <- merge(ab, mg[, .(species = Species, prevalence)],
            by = "species", all.x = TRUE)
 w[, abundance := if (abundance_stat == "mean") abund_mean else abund_sum]
 
@@ -166,34 +166,40 @@ w[, status := fifelse(!has_layer, "no_abundance_layer",
               fifelse(is.na(abundance), "abundance_all_NA",
               fifelse(is.na(prevalence), "no_prevalence",
               fifelse(abundance <= 0, "abundance_zero", "ok"))))]
-w[, status_apc := fifelse(status != "ok", status,
-                  fifelse(is.na(competence), "no_competence",
-                  fifelse(competence <= 0, "competence_zero", "ok")))]
 cat("\nstatus for ap (abundance x prevalence):\n"); print(w[, .N, by = status][order(-N)])
-cat("status for apc (+ competence):\n");            print(w[, .N, by = status_apc][order(-N)])
 
 #-------------------------------------------------------------------------------
-# I_s(n): the infectious window, and the three weight tables
+# W_s(n): the daily epidemiological contribution, and the two weight tables
+#
+# epi_weights() already returns P_s * I_s * f_s(n) as `weight`, and the three
+# parts beside it, so the whole of the epidemiology enters here as one column
+# and the parts stay visible in the written table.
 
 epi     <- if (use_epi) read_epi() else NULL
 days_sp <- if (use_epi) epi_days(sp = species, epi = epi) else
                         setNames(rep(n_days, length(species)), species)
 inf     <- if (use_epi) epi_weights(sp = species, days = days_sp, epi = epi) else
-                        CJ(species = species, day = seq_len(n_days))[, weight := 1]
-setnames(inf, "weight", "infectious")
+                        CJ(species = species, day = seq_len(n_days))[
+                          , `:=`(inf_fraction = 1, p_exceed = 1, intensity = 1, weight = 1)]
+setnames(inf, "weight", "epi_weight")
 
-# the three species-level factors, in one place
+no_epi <- setdiff(species, if (use_epi) epi$species else species)
+if (length(no_epi))
+  cat(sprintf("%d species have no WNV infection parameters (epi_missing = '%s'): %s\n",
+              length(no_epi), epi_missing, paste(no_epi, collapse = ", ")))
+
+# the species-level factors, in one place
 w[, a_step1 := 1]
 w[, a_ap    := fifelse(status == "ok", abundance * prevalence, 0)]
-w[, a_apc   := fifelse(status_apc == "ok", abundance * prevalence * competence, 0)]
 
-for (v in c("step1", "ap", "apc")) {
+for (v in c("step1", "ap")) {
   tab <- merge(inf, w[, .(species, a = get(paste0("a_", v)))], by = "species", all.x = TRUE)
   if (anyNA(tab$a)) stop("no species factor for: ",
                          paste(unique(tab[is.na(a)]$species), collapse = ", "))
-  tab[, weight := a * infectious]
+  tab[, weight := a * epi_weight]
   f <- weights_file(w = v)
-  fwrite(tab[order(species, day), .(species, day, weight, infectious, a_species = a)], f)
+  fwrite(tab[order(species, day), .(species, day, weight, epi_weight, inf_fraction,
+                                    p_exceed, intensity, a_species = a)], f)
   cat(sprintf("written: %s  (%d species, days 1-%d, %d species with weight > 0 on some day)\n",
               f, uniqueN(tab$species), max(tab$day),
               tab[, .(any = any(weight > 0)), by = species][, sum(any)]))
@@ -201,22 +207,33 @@ for (v in c("step1", "ap", "apc")) {
 
 terms_file <- file.path(com_dir, sprintf("community_weight_terms_%s_hsm%s_%02d.csv",
                                          fit_id, hsm_set, hsm_month))
+# the epidemiology is per species and day, but P, I and the window are not: they
+# belong in the per-species table too, so one file says what a species is worth
+epi_sp <- if (use_epi) {
+  inf[, .(p_exceed = p_exceed[1], intensity = intensity[1], n_days_epi = max(day),
+          epi_total = sum(epi_weight)), by = species]
+} else {
+  data.table(species = species, p_exceed = 1, intensity = 1,
+             n_days_epi = n_days, epi_total = n_days)
+}
+w <- merge(w, epi_sp, by = "species", all.x = TRUE)
+
 out <- w[order(-a_ap), .(species, abundance, abund_mean, abund_sum, abund_n_cells,
-                         prevalence, competence, status, status_apc,
-                         a_step1, a_ap, a_apc)]
+                         prevalence, status, p_exceed, intensity, n_days_epi, epi_total,
+                         a_step1, a_ap)]
 out[, `:=`(run_hash = run_hash, site = site_name, week = week,
            abundance_stat = abundance_stat, prevalence_source = prevalence_source,
-           competence_var = competence_var)]
+           epi_source = basename(epi_source_file))]
 fwrite(out, terms_file)
 cat("written:", terms_file, "\n")
-print(head(out[, .(species, abundance, prevalence, competence, a_ap, a_apc, status_apc)], 15))
+print(head(out[, .(species, abundance, prevalence, p_exceed, intensity, epi_total,
+                   a_ap, status)], 15))
 
 # share of the step-2 weight the top species hold, and what the dropped ones are
 # worth in step 1 - "we lost 24 species" means nothing without "they were a third
 # of the community"
-for (v in c("ap", "apc")) {
+for (v in c("ap")) {
   a  <- w[[paste0("a_", v)]]
-  st <- if (v == "ap") w$status else w$status_apc
   cat(sprintf("%s: %d of %d species carry weight; top 3 hold %.0f %% of it; the %d without it are %.0f %% of step 1\n",
               v, sum(a > 0), nrow(w), 100 * sum(head(sort(a, decreasing = TRUE), 3)) / sum(a),
               sum(a <= 0), 100 * mean(a <= 0)))
@@ -226,11 +243,13 @@ for (v in c("ap", "apc")) {
 #-------------------------------------------------------------------------------
 # Figure: what the weighting does to the community
 #
-# One bar per species, step 1 against the two step-2 weightings, each normalised
-# to its own total: the question the figure answers is "whose community is it?",
-# not "how many birds are there".
+# One bar per species, step 1 against step 2, each normalised to its own total:
+# the question the figure answers is "whose community is it?", not "how many
+# birds are there". The bars are the weight SUMMED OVER THE DAYS of the species'
+# infectious window, so the epidemiology is in them - under step1 the species no
+# longer count equally, because P x I and the length of the window differ.
 
-pl <- melt(w[, .(species, step1 = a_step1, ap = a_ap, apc = a_apc)],
+pl <- melt(w[, .(species, step1 = a_step1 * epi_total, ap = a_ap * epi_total)],
            id.vars = "species", variable.name = "weighting", value.name = "a")
 pl[, share := 100 * a / sum(a), by = weighting]
 top <- pl[weighting == "ap"][order(-share)]$species[1:min(20, nrow(w))]
@@ -239,24 +258,24 @@ pl[, species := factor(species, levels = rev(top))]
 
 p <- ggplot(pl, aes(x = share, y = species, fill = weighting)) +
   geom_col(position = position_dodge(width = 0.8), width = 0.75) +
-  scale_fill_manual(values = c(step1 = "grey70", ap = "#257de0", apc = "#f47230"),
+  scale_fill_manual(values = c(step1 = "grey70", ap = "#257de0"),
                     name = NULL,
-                    labels = c(step1 = "step 1: every species equal",
-                               ap = "abundance x prevalence",
-                               apc = "abundance x prevalence x competence")) +
+                    labels = c(step1 = "step 1: epidemiology only",
+                               ap = "step 2: abundance x prevalence x epidemiology")) +
   scale_x_continuous(labels = function(v) paste0(v, " %"),
                      expand = expansion(mult = c(0, 0.05))) +
   labs(title = sprintf("Who makes up the community at %s in the week of %s?", site_name, week),
        subtitle = paste(strwrap(width = 125, x = paste0(
-                   "Share of the total species weight, each weighting normalised to itself; the ",
-                   min(20, nrow(w)), " species with the largest abundance x prevalence. ",
+                   "Share of the total species weight summed over the infectious window, each ",
+                   "weighting normalised to itself; the ",
+                   min(20, nrow(w)), " species with the largest step-2 weight. ",
                    "Abundance: weekly eBird index (", abundance_stat,
                    " over the wet start cells), present for ", sum(w$has_layer), " of ", nrow(w),
                    " species. Prevalence: ", prevalence_source, ", present for ",
-                   sum(!is.na(w$prevalence)), ". Competence: ", competence_var, ", > 0 for ",
-                   sum(w$competence > 0, na.rm = TRUE), " - which is why apc is barely visible here ",
-                   "(open question 4.4). The infectious window is not in these bars: it varies by ",
-                   "day and is in the weights table.")), collapse = "\n"),
+                   sum(!is.na(w$prevalence)), ". Epidemiology: P x I x f from the estimated WNV ",
+                   "infection parameters (01, uncalibrated, threshold 6 log10 PFU/mL), present for ",
+                   sum(!is.na(w$p_exceed)), ". Host competence is not a separate term any more - ",
+                   "it is the P x I in both bars (2026-12-22).")), collapse = "\n"),
        x = NULL, y = NULL) +
   theme_minimal(base_size = 11) +
   theme(axis.text.y = element_text(face = "italic"),

@@ -1,3 +1,9 @@
+> **ARCHIVED.** Superseded by `../how_it_works.md` (the method) and
+> `../for_collaborators.md` (the same model for partners); the stub
+> `../decided_steps.md` says where each part went. Its three-weighting table
+> (`step1`, `ap`, `apc`) is out of date: `apc` was removed on 2026-12-22 and host
+> competence is part of both remaining weightings. Left here as it was written.
+
 # Bird-borne spread of WNV from a wetland: the approach we settled on
 
 E4W spillover component — short overview for collaborators, 2026-12-15.
