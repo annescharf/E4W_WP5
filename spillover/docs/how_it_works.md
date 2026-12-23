@@ -60,6 +60,10 @@ in `validation.md`.
 
 ## 2. Where the birds start
 
+> The day-by-day version of this — what day 2 and day 3 are convolved from, and
+> how the three start surfaces (07's wet cells, one pixel, one wetland) differ —
+> is [`start_surfaces.md`](start_surfaces.md).
+
 The outbreak wetland is a Ramsar site, and the birds start in its **wet parts**
 on the ~1 km grid, not in the whole polygon: a Ramsar site holds a lot of dry
 land and often sea. A cell counts as wet at **≥ 10 % wet share**, start
@@ -123,6 +127,10 @@ therefore runs on the roost and reports the reach:
 roost_n  =  normalise( ( roost_(n-1) ⊛ K_roost ) × suitability )
 reach_n  =  normalise(   roost_n     ⊛ K_move )
 ```
+
+Which surface each day is convolved from — `roost_(n-1)`, never the previous
+day's map — is written out with worked numbers in
+[`start_surfaces.md`](start_surfaces.md).
 
 `K_roost` is the excursion kernel mixed with the measured "kept its roost" mass,
 `K_roost = (1 − stay)·K_excursion + stay·δ(0)`; `K_move` is the plain excursion
@@ -264,10 +272,15 @@ stand-in stays in the code for comparison only.
 ## 7. What a run is, and what it writes
 
 Every setting that changes a number goes into a hash: `step_hash` for what the
-per-species step statistics depend on, `run_hash` for everything else. A run
-writes into `results/kernels/{site}/{run_hash}/` with `run_settings.csv` beside
-it, so two settings cannot be mixed in one result and an old run can always be
-identified. Paths are recorded there but deliberately **not** hashed — renaming a
+per-species step statistics depend on, `run_hash` for everything else. **A run
+writes into a folder of its own**,
+`results/kernels/{site}/runs/{YYYY-MM-DD_HHMM}_{run_hash}/`, with
+`run_settings.csv` beside the results and `run_log.csv` saying which script
+wrote there, when and with which arguments. The hash in the name is what keeps
+two settings from being mixed in one result — a later step only ever joins a run
+whose hash matches its own — and the timestamp is what keeps two RUNS of the
+same settings apart, which naming the folder after the hash alone did not
+(changed 2026-12-23). `runs_index.csv` lists every run of the site. Paths are recorded there but deliberately **not** hashed — renaming a
 folder must not orphan a run. The epidemiology is hashed by **content**
 (`epi_digest`), so replacing the table — as the move from the simulated
 placeholder to the estimated parameters did on 2026-12-22 — forces a new run

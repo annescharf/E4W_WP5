@@ -157,7 +157,9 @@ scaled to each species' own movement is a different rule and has not been tried.
 
 Reproduce it with `Rscript spillover/scripts/check_7_stay_km_sensitivity.R`
 (`--stay=` to sweep other thresholds, `--draws=` for more draws); it writes
-`stay_km_sensitivity_{fit}.csv/.png` next to 04's statistics. Method also in
+`stay_km_sensitivity_{fit}.csv/.png` into its own folder,
+`spillover/results/checks/kernels/stay_km_sensitivity/{stamp}_{fit}/` (next to
+04's statistics until 2026-12-23). Method also in
 `roosts.md` §2.
 
 ## 6. The full-size run on simulated kernels (100 species)
@@ -350,10 +352,55 @@ only the black stork (96 % of the 10–50 km band).
 | `{run}/urban/urban_arrival_*.png` | urban probability per day, per species, and the built-up patches holding the most |
 | `{run}/figures/fig1_where`…`fig4_towns_*.png` | the four presentation figures of 12 — where, how fast, who carries it, which towns |
 
-`{run}` is `spillover/results/kernels/{site}/{run_hash}/`.
+`{run}` is `spillover/results/kernels/{site}/runs/{YYYY-MM-DD_HHMM}_{run_hash}/`
+(one folder per run since 2026-12-23; `runs_index.csv` beside them lists what is
+on disk).
 
 Outside the run folders, `check_5_kernel_cases.R` writes six figures and a CSV
-per kernel set into `spillover/results/kernels/step_stats/{step_hash}/`: the
+per invocation into `spillover/results/checks/kernels/kernel_cases/{stamp}_{fit}/`
+(until 2026-12-23 into `step_stats/{step_hash}/`, where each invocation
+overwrote the one before): the
 kernel chain for four contrasting species, with and without habitat and
 epidemiology, each drawn once per case and once with all four cases on one
 window, one cell size and one colour scale. It is a check, not a pipeline step.
+
+---
+
+## 10. The kernel machinery against a known answer (check_12, 2026-12-23)
+
+Sections 1–9 test the model against data, where the truth is unknown. This one
+tests it against data we generated, where it is. `check_12_synthetic_kernels.R`
+writes four invented species — the corners of long / short daily step ×
+high / low roost fidelity — with lognormal excursion distances (median 25 km and
+0.8 km, `sdlog` 0.9, truncated at 50 m) and a roost that either never moves
+(fidelity 1) or moves every night (fidelity 0). `--kernels=DIR` points 04,
+check_5, check_6 and check_7 at the set.
+
+**What was recovered** (`synthetic_kernel_truth.csv`, 20 birds × 150 day cycles
+per species, fit `nsd_TRUE_sl_max`):
+
+| case | true `meanlog` | fitted | true `sdlog` | fitted | asked fidelity | `stay_share` 04 measured |
+|:--|--:|--:|--:|--:|--:|--:|
+| long step, high fidelity | 3.219 | 3.245 | 0.90 | 0.911 | 1 | 1.000 |
+| long step, low fidelity | 3.219 | 3.213 | 0.90 | 0.894 | 0 | 0.000 |
+| short step, high fidelity | −0.223 | −0.232 | 0.90 | 0.908 | 1 | 1.000 |
+| short step, low fidelity | −0.223 | −0.191 | 0.90 | 0.910 | 0 | 0.000 |
+
+Lognormal — the family the distances were drawn from — wins the LOOIC ranking
+for all four.
+
+**What the chain does with them** (check_5, kernel alone, single start point,
+the `--maxstay=0.999` variant so the high-fidelity cases can run; `kernel_radius()`
+cuts their windows at 329, 418, 11 and 14 km under `quantile_obs`): the 90 %
+distance of the two faithful species does not move over five days — 81 → 82 km
+and 2.57 → 2.60 km — while the two unfaithful ones grow steadily, 115 → 203 km
+and 3.9 → 6.9 km. Same kernels, opposite behaviour: that is `stay_share` doing
+exactly what it is in the model for, measured instead of asserted.
+
+**check_6 on the same set**: out-of-sample median ratio 0.88, all 10
+species-lags within a factor of 2 (PASSED). The two high-fidelity species are
+correctly flagged `below_grid` — their observed roost displacement is 0 km at
+every lag, so there is nothing to resolve.
+
+What it does not test: habitat, abundance, epidemiology or anything downstream
+of 07 — invented species have no maps and no WNV parameters.

@@ -66,6 +66,11 @@ suppressPackageStartupMessages({
 
 # species, kernel_dir, fit_id, step_dir, n_days_max, L_km, stay_km, nsd_filter:
 # 00_settings.R
+# A check is not a run, and its report is not a cache: every invocation writes
+# into its own folder under spillover/results/checks/kernels/{check}/{stamp}/
+# (00_settings.R, check_dir()). What it READS - 04's tables - stays in
+# step_dir, which is a cache of the kernel set and is meant to be rewritten.
+run_role <- "check"
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
@@ -216,7 +221,9 @@ if (isTRUE(all.equal(best_cal, stay_km)) || isTRUE(all.equal(best_err, stay_km))
   cat(" - which this sweep supports.\n") else
   cat(" - which this sweep does NOT pick; see docs/roosts.md 2 before changing it.\n")
 
-csv_file <- file.path(step_dir, sprintf("stay_km_sensitivity_%s.csv", fit_id))
+out_check <- check_dir(check = "stay_km_sensitivity", what = fit_id, site = "kernels")
+cat("writing this check into:", out_check, "\n")
+csv_file <- file.path(out_check, sprintf("stay_km_sensitivity_%s.csv", fit_id))
 fwrite(res, csv_file)
 cat("written:", csv_file, "\n")
 
@@ -251,6 +258,6 @@ p <- ggplot(pl, aes(x = factor(stay_km_cand), y = ratio)) +
   theme(plot.caption = element_text(hjust = 0, colour = "grey30"),
         plot.subtitle = element_text(colour = "grey30"))
 
-png_file <- file.path(step_dir, sprintf("stay_km_sensitivity_%s.png", fit_id))
+png_file <- file.path(out_check, sprintf("stay_km_sensitivity_%s.png", fit_id))
 ggsave(filename = png_file, plot = p, width = 10, height = 6.5, dpi = 200)
 cat("written:", png_file, "\n")

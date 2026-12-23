@@ -58,7 +58,13 @@ yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L
 
 # species, site_pattern, start_weight, sl_var, nsd_filter, kernel_pick, L_km,
 # hsm_set, hsm_month, kernel_dir, kern_dir, R_earth_km: 00_settings.R
+# Which run folder this step writes into: see "ONE RUN = ONE FOLDER" in
+# 00_settings.R. "attach" = join the newest run with these settings (--run=ID to pick another)
+run_role <- "attach"
 source(file.path("spillover", "scripts", "00_settings.R"))
+# one line in the run folder's run_log.csv: what made it, when, with which
+# arguments (00_settings.R, "ONE RUN = ONE FOLDER")
+log_run_step("06_validate_convolution.R")
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
 #-------------------------------------------------------------------------------

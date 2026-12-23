@@ -13,7 +13,9 @@
 ###   | term | meaning | source |
 ###   |------|---------|--------|
 ###   | A_s  | birds of species s at the outbreak wetland in the week of the outbreak | weekly eBird abundance index (abundance_file_any()), read at the wet start cells of 03 |
-###   | v_s  | probability that such a bird carries WNV (prevalence) | All_Species_Merged.xlsx, global_ratio or the region entry of regions_ratios |
+###   | v_s  | probability that such a bird carries WNV (prevalence) - whether a
+###     field prevalence belongs in the same product as P_s is open question 7.5,
+###     and which value it should be is 4.3 | All_Species_Merged.xlsx, global_ratio or the region entry of regions_ratios |
 ###   | W_s(n) = P_s * I_s * f_s(n) | the daily epidemiological contribution: probability of reaching infectious viraemia, mean viraemia above the 6 log10 PFU/mL threshold, and the fraction of day n the bird is infectious (0 while it is latent) | epi_weights(), estimated WNV infection parameters of 01 |
 ###
 ###   Two weightings are written, one file each, so that the approaches can be
@@ -71,7 +73,13 @@ yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L
 
 # species, site_pattern, abundance_*, prevalence_*, merged_file,
 # weights_file(), com_dir, out_dir: 00_settings.R
+# Which run folder this step writes into: see "ONE RUN = ONE FOLDER" in
+# 00_settings.R. "attach_or_new" = join the newest run with these settings, or start one if there is none
+run_role <- "attach_or_new"
 source(file.path("spillover", "scripts", "00_settings.R"))
+# one line in the run folder's run_log.csv: what made it, when, with which
+# arguments (00_settings.R, "ONE RUN = ONE FOLDER")
+log_run_step("08_species_weights.R")
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))   # select_site()
 
 dir.create(com_dir, recursive = TRUE, showWarnings = FALSE)

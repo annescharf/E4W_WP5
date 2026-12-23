@@ -81,6 +81,9 @@ yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L
 # species, site_pattern, start_weight, sl_var, nsd_filter, kernel_pick, L_km,
 # tail_rule, use_roost_fidelity, step_dir, kernel_dir, hsm_dir, hsm_set, hsm_month, kern_dir, R_earth_km,
 # out_dir, eu_file: 00_settings.R
+# Which run folder this step writes into: see "ONE RUN = ONE FOLDER" in
+# 00_settings.R. "new" = this step STARTS a run, so a fresh folder is created unless --run= or E4W_RUN_ID names one
+run_role <- "new"
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
@@ -95,6 +98,10 @@ kern_tab <- read_fits(sp_list = species)
 write_run_settings(dir = kern_dir, settings = run_settings, hash = run_hash,
                    extra = list(n_species = length(species),
                                 species_hash = hash_of(sort(species))))
+
+# what made this folder, in the folder itself (00_settings.R); after the settings
+# are written, so runs_index.csv sees them
+log_run_step("05_kernel_day1_surface.R")
 if (!identical(sort(kern_tab$species), sort(species)))
   warning("no ", fit_key, " fit for: ",
           paste(setdiff(species, kern_tab$species), collapse = ", "))
@@ -219,9 +226,9 @@ res_list <- lapply(seq_len(nrow(kern_tab)), function(i) {
 })
 stats <- rbindlist(lapply(res_list, `[[`, "stats"))
 stats[, `:=`(start_site = site_name, n_start_cells = nrow(cells), start_weight = start_weight,
-             tail_rule = tail_rule, run_hash = run_hash)]
+             tail_rule = tail_rule, run_hash = run_hash, run_id = run_id)]
 cat(sprintf("\nrun %s -> %s\ntail: %s | mass truncated: median %.3g %%, max %.3g %% of the kernel\n",
-            run_hash, kern_dir, tail_rule_label(),
+            run_id, kern_dir, tail_rule_label(),
             100 * median(stats$mass_truncated), 100 * max(stats$mass_truncated)))
 tie <- stats[!is.na(delta_looic_second) & delta_looic_second < 4]
 if (nrow(tie))

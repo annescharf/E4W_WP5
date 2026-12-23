@@ -23,8 +23,18 @@
 ###                                    grid cell for a bird starting at the centre cell,
 ###                                    optionally mixed with a "stayed put" point mass
 ###   conv_fft                       : 2-D convolution of a surface with K (FFT)
+###   conv_day                       : ONE day of the chain on a terra raster -
+###                                    convolve, weight by suitability among the
+###                                    reachable cells, renormalise, trim. Used by
+###                                    07 and check_10, so both run the same step
+###                                    (needs terra, which those scripts load)
 ###
-###   WHAT THE FITTED DISTANCE IS: the largest (or median) distance from the night
+###   THE ROOST IS MOVED WITH THE EXCURSION KERNEL, because that is the distribution
+#   that was fitted - 04 measures the real roost-to-roost displacement and 07 does
+#   not use it. check_6 calls this the weakest joint in the model; it is open
+#   question 7.1, and the per-species `stay` threshold behind it is 7.2.
+#
+#   WHAT THE FITTED DISTANCE IS: the largest (or median) distance from the night
 ###   roost to a daytime position within one day cycle - an excursion radius, not a
 ###   net displacement (kernel developer, 2026-12-16). A bird that commutes 20 km to
 ###   feed and flies home is recorded as a 20 km step but has not moved. Chaining it
@@ -436,4 +446,99 @@ scale_fill_prob <- function(lims, name = prob_fill_name(), option = "magma") {
     option = option, direction = -1, na.value = NA,
     limits = lims, oob = scales::squish, breaks = prob_breaks(lims),
     labels = function(x) label_one_in(x, floor_log10 = lims[1]), name = name)
+}
+
+# ---- one day of the chain: convolve, weight, normalise, trim ---------------------
+# Lifted out of 07 on 2026-12-22 so that 07 and check_10 run the SAME day step:
+# two implementations of the reachable-set normalisation below would be two
+# models. `rs` is res(W) (the caller already has it) and `min_prob` the floor
+# under which a cell is dropped; everything else is unchanged.
+# Suitability enters as a CHOICE AMONG REACHABLE CELLS (decided 2026-12-20, after
+# the external review). For an origin cell o the bird picks tonight's roost among
+# the cells its own kernel can reach, each weighted by suitability:
+#
+#     R_n(d) = sum_o R_{n-1}(o) * K(d-o) w(d) / Z(o),   Z(o) = sum_d' K(d'-o) w(d')
+#
+# and because K is symmetric, Z is w convolved with K, read on the ORIGIN grid.
+# Every origin therefore keeps exactly its own mass: the weighting decides where
+# that bird goes, never how much bird there is.
+#
+# Do NOT go back to multiplying by w and renormalising GLOBALLY: that takes mass
+# from a poor neighbourhood and hands it to well-suited cells anywhere on the map,
+# every day. Measured that way (Donana r6751da), the roost surface regressed on
+# log(suitability) gave slope +0.43 at day 2 and +1.93 at day 8 - by day 8 roughly
+# kernel x suitability^2, which a reachability envelope must not do. (That run was
+# 8+ days long under the simulated epidemiology; no current run reaches day 8, so
+# the numbers are the evidence for the rule, not a measurement to repeat.)
+conv_day <- function(W, K, hsm, rs, weight = TRUE, min_prob = min_p) {
+  h_r <- (nrow(K) - 1) / 2
+  h_c <- (ncol(K) - 1) / 2
+  A <- as.matrix(W, wide = TRUE)
+  A[is.na(A)] <- 0
+  e <- ext(W)
+  # The destination grid is the origin grid grown by the kernel half-width, which
+  # is exactly what conv_fft returns (nrow(A) + nrow(K) - 1 = nrow(A) + 2*h_r).
+  # Building it up front lets the suitability be read before the convolution, which
+  # is what the normaliser Z needs.
+  dest <- ext(e$xmin - h_c * rs[1], e$xmax + h_c * rs[1],
+              e$ymin - h_r * rs[2], e$ymax + h_r * rs[2])
+  dest_r <- rast(nrows = nrow(A) + 2 * h_r, ncols = ncol(A) + 2 * h_c,
+                 extent = dest, crs = crs(W))
+  suit <- extend(x = crop(x = hsm, y = dest_r, snap = "near"), y = dest_r, snap = "near")
+  suit <- resample(x = suit, y = dest_r, method = "near") / 1000
+
+  if (weight) {
+    S <- as.matrix(suit, wide = TRUE)
+    S[is.na(S)] <- 0                     # undefined suitability is not a roost option
+    Zf <- conv_fft(A = S, K = K)         # w (*) K, on the grid grown a second time
+    Z  <- Zf[(2 * h_r + 1):(2 * h_r + nrow(A)),
+             (2 * h_c + 1):(2 * h_c + ncol(A)), drop = FALSE]   # read at the origins
+    ok <- Z > 0
+    # An origin with no suitable reachable cell has nowhere to roost. Its mass is
+    # dropped and REPORTED rather than silently handed to the rest of the map.
+    mass_unreachable <- if (sum(A) > 0) sum(A[!ok]) / sum(A) else NA_real_
+    # mean suitability of what this species can actually reach, weighted by where
+    # it currently is: the diagnostic that falls when the surface drifts over sea
+    mean_reach_suit <- if (sum(A) > 0) sum(A * Z) / (sum(A) * sum(K)) else NA_real_
+    A2 <- A
+    A2[ok]  <- A[ok] / Z[ok]
+    A2[!ok] <- 0
+    P <- conv_fft(A = A2, K = K)
+  } else {
+    mass_unreachable <- NA_real_
+    mean_reach_suit  <- NA_real_
+    P <- conv_fft(A = A, K = K)
+  }
+  P_r <- rast(P, crs = crs(W), extent = dest)
+  mass_in_window <- sum(P)
+  # Mass landing where there is no suitability value at all (sea, off-map). With
+  # weight = TRUE that is 0 by construction - such cells are never a roost option
+  # and Z never counts them - so it is only informative on the unweighted step.
+  mass_no_suit <- if (weight) NA_real_ else
+    global(x = mask(x = P_r, mask = suit, inverse = TRUE), fun = "sum", na.rm = TRUE)[[1]]
+  wgt  <- if (weight) P_r * suit else mask(x = P_r, mask = suit)
+  wsum <- global(x = wgt, fun = "sum", na.rm = TRUE)[[1]]
+  # No mass survives the suitability mask. This is not a numerical edge case: it
+  # is a species whose HSM range polygon excludes the outbreak site, so every
+  # cell it could reach has an undefined (NA) suitability. The species cannot be
+  # dispersed from here and is dropped by the caller. (Seen with Alopochen
+  # aegyptiaca at Donana, which eBird reports at the site while the 2025 HSM
+  # range mask excludes SW Spain - see open question on species naming/ranges.)
+  if (!is.finite(wsum) || wsum <= 0) return(NULL)
+  Wn <- wgt / wsum
+  Wn[Wn < min_prob] <- NA
+  kept <- global(x = Wn, fun = "sum", na.rm = TRUE)[[1]]
+  # every cell fell below min_p: nothing left to trim or to chain from
+  if (!is.finite(kept) || kept <= 0) return(NULL)
+  mass_below_min_p <- 1 - kept
+  Wn <- trim(Wn)
+  Wn <- Wn / global(x = Wn, fun = "sum", na.rm = TRUE)[[1]]
+  list(W = Wn,
+       mass_in_window = mass_in_window,
+       mass_without_suitability = if (weight) NA_real_ else mass_no_suit / mass_in_window,
+       mass_unreachable = mass_unreachable,
+       mass_below_min_p = mass_below_min_p,
+       mean_suit = global(x = Wn * crop(x = suit, y = Wn, snap = "near"),
+                          fun = "sum", na.rm = TRUE)[[1]],
+       mean_reachable_suit = mean_reach_suit)
 }

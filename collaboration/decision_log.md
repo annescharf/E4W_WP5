@@ -19,6 +19,602 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-23 — Anne Scharf (asked), conventions assistant default · A synthetic kernel set: the four corners of step length x roost fidelity
+
+*"create synthetic data for kernels: 1. long max step, high roost fidelity,
+2. long max step, low roost fidelity, 3. short max step, high roost fidelity,
+4. short max step, low roost fidelity. High roost fidelity: it returns to a
+100 % to the same roost. low roost fidelity: it never returns to the same
+roost"*. `spillover/scripts/check_12_synthetic_kernels.R` writes those four as a
+full copy of the delivered kernel folder (`spillover/local/kernels_synthetic/`),
+and `--kernels=DIR` in `00_settings.R` puts it in the place of the real one for
+one run, so 04, check_5, check_6 and check_7 read it without knowing. Why:
+check_5 illustrates the same 2 x 2 with REAL species, where a surprise in a
+figure can always be the data; here the truth is known, so the machinery can be
+held against it. First use already paid: the day surfaces of the two
+high-fidelity cases do not grow at all over five days (90 % stays at 81 km /
+2.6 km) while the low-fidelity ones double, which is what the two numbers are
+supposed to do.
+
+Four conventions were nobody's decision but the assistant's, and each is open to
+being overruled:
+
+- **What "long" and "short" mean.** Excursion distances are lognormal with
+  median 25 km (long) and 0.8 km (short), `sdlog` 0.9, truncated at `L_km` —
+  roughly the spread of the real species, not a measurement of any of them.
+- **"Never returns to the same roost" = the roost move is conditioned on
+  exceeding `stay_km`.** Returning to a roost is about places and the model only
+  knows distances (`stay_share` = share of nights the roost moved less than
+  0.5 km), so without the condition a short-stepped bird would land inside the
+  threshold on a third of its nights and measure as partly faithful. With it,
+  04 measures exactly 0.
+- **100 % fidelity is written as it was asked for, and it stops the chain.**
+  `kernel_matrix()` refuses `stay >= 1`, so cases 1 and 3 stop 07 and check_5.
+  The guard was not weakened: `--maxstay=0.999` writes a set that runs instead
+  (at 150 day cycles the finest expressible value is 0.993, and the script says
+  so).
+- **The fits are not Stan fits.** The five families are refitted to the draws by
+  maximum likelihood on this project's own `f_trunc()`, with the maximised
+  log-likelihood minus the parameter count standing in for `elpd_loo` — it ranks
+  the families, which is all `read_fits()` uses it for. `rhat` is 1 and
+  `n_divergent` 0 by construction. Recovery of the drawn lognormal is within
+  0.03 on `meanlog` and 0.01 on `sdlog`, and lognormal wins the ranking in all
+  four cases.
+
+Also changed, because the synthetic set hit it: check_5 skipped its two step-3
+(epidemiology) figures when no case has WNV infection parameters. Every surface
+is then weighted 0 and the log colour scale has no range, which stopped the
+script after four of its six figures — for any species list the epidemiology
+table does not cover, not only for invented ones.
+
+05 and 07-13 still cannot run on a synthetic set: it has no suitability maps, no
+abundance and no WNV parameters. It tests the kernel half of the model.
+
+## 2026-12-23 — Anne Scharf (asked) · `docs/start_surfaces.md`: what each day is convolved from, written down
+
+*"save the explanation about how startinpoints are calculated in a md"*. The
+explanation given in the session is now a document instead of a chat answer:
+`spillover/docs/start_surfaces.md`, one job — the day-0 start surface and what
+every later day starts from.
+
+It holds: the two kernels (`K_roost` with the measured stay-at-home mass,
+`K_move` without it); the chain `roost_d = roost_(d-1) * K_roost`,
+`reach_d = roost_d * K_move`, and why the reach is never convolved from; the
+three start surfaces side by side (07's 209 Doñana wet cells weighted by wet
+area, check_10's single pixel, check_11's connected patch or whole site); the
+worked numbers measured that day for *Tetrax tetrax* from (−6.3033, 36.9445) —
+roost 90 % 741 m / 928 m / 1.2 km against reach 90 % 1.7 / 1.9 / 2.0 km from a
+pixel, and 3.5 km against 3.6–3.8 km from the 15-cell patch, with the
+wetland-to-pixel ratio falling 2.04 → 1.92 → 1.89; which raster on disk is
+which; and a closing list of what it does NOT settle (1.5, 1.3, 7.7, 3.8, 7.1).
+
+Why a new file rather than a section of `how_it_works.md`: the method and its
+justification stay there and are linked, not repeated — `docs/README.md` says
+each fact has one home. The index, `how_it_works.md` §2 and §4, and the
+check_10/11 rows of `scripts/README.md` now point at it.
+
+## 2026-12-23 — Anne Scharf (asked) · the "where each day starts from" figure rebuilt: a column per day, roost over reach
+
+*"I do not understand the plots startpt_daystart_{species}_{fit}_kernelonly.png"*
+— then, to the diagnosis and the proposed redesign: *"yes implement the
+changes"*.
+
+**Why it was unreadable.** The figure drew only the roost surfaces, in a row,
+on the same window and the same colour scale as the OTHER figure of the same
+script, which draws the reach surfaces. The two therefore looked the same, and
+the difference between them — one excursion — was legible only by reading
+titles across two files. On top of that: every panel was named twice ("Start of
+day 2" in the title, "the roost surface at the end of day 1" under it, one of
+them off by a day); the first panel was empty, because a single 1 km cell is
+two pixels on a 50 km window and nothing was drawn; the zoom row repeated that
+empty panel instead of zooming, and gave every other panel its own window, so
+all days looked identical; the last panel was a surface the chain never uses;
+and the colour floor of 1 in 10 million made a pale halo that is none of the
+probability the visual subject of the figure, while the 90 % region it is about
+was a few pixels wide.
+
+**What it is now**: ONE COLUMN PER DAY, three rows.
+
+1. **The chain** — roost₀ → roost₁ → roost₂ …, one shared window. Each panel
+   says what it is once (`roost 1`, "where it sleeps at the end of day 1",
+   "▶ day 2 is convolved from this").
+2. **What each roost produces** — reach_d directly under the roost_d that made
+   it, titled `↓ K_move → reach d`, with "the map of day d (the other figure)",
+   its 90 % against the roost's above it, and "DEAD END - nothing is convolved
+   from it". Column 0 says there is no reach on day 0.
+3. **The same roosts, zoomed** — one shared zoom window (so the roost's creep
+   outward is visible instead of each panel being rescaled to look the same),
+   with **the day's reach 90 % ring drawn in cyan on top of the roost**. This is
+   the one place where "one excursion wider" can be seen rather than read.
+
+Also: the start surface is drawn as an outlined cell (point start) or as the
+patch's cells (wetland start), so the day-0 panel is no longer blank; the colour
+floor is 1 in 100 000 **in this figure only** (`prob_lims(..., floor_log10 =
+-5)`), the global `prob_floor_log10` is untouched; the middle-row titles are
+short, because at four columns a long one ran into its neighbour.
+
+Measured on *Tetrax tetrax* at Doñana from (−6.3033, 36.9445), 3 days: roost 90 %
+741 m / 928 m / 1.2 km against reach 90 % 1.7 / 1.9 / 2.0 km — the gap the cyan
+ring now shows. The wetland twin (check_11) was checked in the same pass: its
+roost₀ is the 15-cell patch and the 50 % region stays the patch itself.
+
+`chain_panel()` gained `cell_poly`, `ring` and a per-panel `lims`; both scripts
+share it, so the two figures cannot drift apart.
+
+## 2026-12-23 — Anne Scharf (asked) · ONE RUN = ONE FOLDER: results are named by the moment they were made, and a check is not a run
+
+*"the way the results are saved is a mess, {run_hash} seems arbitrary to me,
+runs get mixed, now I have in one folder results of multiple runs and I can only
+assume that they come from a different run because of the timestamp. can you do
+something about this. every run needs a new folder so I can tell them apart"* —
+and, asked which rule should govern it: *"the problem is that I do not always
+use the run_site.sh, because I am testing scripts, like the check_ ones and
+these are not necessarily part of a run, but I still need the results to be
+clearly identifiable"*.
+
+**What was wrong.** The run folder was named after `run_hash` ALONE, i.e. after
+the settings. Same settings meant the same folder, so a two-species test, a
+partial rerun, a redraw and the full 99-species run all wrote into one place and
+silently replaced each other's statistics tables and figures — and since
+`species` is deliberately not hashed, a test run could not be told from a
+production one. `rc3b151` is the evidence: day-1 surfaces from 00:36, `days/`
+from 04:01, community from 10:32, figures from the day before. The same design
+had already bitten twice (check_10 on 2026-12-23, `species_subset` on
+2026-12-21), and both times it was patched rather than fixed.
+
+**What was decided** (the naming and the treatment of the old folders chosen by
+the user from three options each; the role rules are the assistant's default):
+
+1. **A run folder is named after the moment the run started, with the settings
+   hash in the name**:
+   `spillover/results/kernels/{site}/runs/{YYYY-MM-DD_HHMM}_{run_hash}/`, plus
+   `_subNsp` when `--species=` restricted it and `_{label}` from `--label=`.
+   The folders sort chronologically and two folders with the same hash are the
+   same model. The hash keeps its job — a later step never joins a run built
+   with other settings — but it no longer decides whether two runs share a
+   folder.
+2. **A check is not a run.** `check_10` and `check_11` used to write into
+   `run_dir/start_point/{point}/`, inside a pipeline run they have nothing to do
+   with, and `check_5`, `check_6`, `check_7` into 04's cache, where every
+   invocation overwrote the one before. Each invocation now gets its own folder:
+   `spillover/results/checks/{site}/{check}/{stamp}_{what}/`, or
+   `checks/kernels/{check}/{stamp}_{fit}/` for the kernel-set checks. `what` is
+   whatever the check varies (the start point, the fit).
+   `check_9` is the exception and still writes into `step_dir`, because its case
+   list is an INPUT other scripts read, not a report.
+3. **Each script declares a role** before sourcing the settings (`run_role`):
+   `new` (05, 07) creates a folder — running 07 twice is two folders; `attach`
+   (06, 09–13) joins the newest run whose hash matches AND which holds what it
+   needs (`run_needs`); `attach_or_new` (08, which reads nothing of 07's);
+   `check`; and `none` (01–04, 14), where `run_dir` is not defined at all, so a
+   script with no business in a run cannot write into one by accident.
+   Overrides: `--run=ID`, `E4W_RUN_ID` (exported by `run_site.sh`, so one driver
+   call is one folder across its ten R processes), `--new-run`, `--label=`.
+4. **Every step says where it is writing** as its first line of output and
+   appends a row to that folder's `run_log.csv` (time, script, arguments,
+   species count). `runs_index.csv` beside the run folders lists every run on
+   disk — id, hash, site, outbreak date, species count, test-run flag, how many
+   day and community rasters — **including the folders from before**, which are
+   left exactly where they are (the user's choice: leave them, write an index).
+   Figures and statistics tables now carry the run id, not only the hash, so a
+   figure says which folder it came from.
+
+**Tested** on Doñana: 07 for one species created
+`runs/2026-12-23_0940_r00b900_sub1sp_layouttest/`; 08, 09 and 12 joined it and
+said so; a second 07 landed in `2026-12-23_0942_r00b900_sub1sp` instead of on
+top of the first; 12 skipped the newer, empty run because it needs
+`community/`; check_10 and check_11 wrote under `results/checks/Donana/` and
+`--compare` found check_10's newest folder for the same point.
+
+Costs, accepted: the per-species surfaces of 07 are no longer reused across
+runs by default — a new 07 run recomputes them (an hour at 99 species) unless it
+is given `--run=ID`. That is the price of never mixing two runs, and the escape
+hatch is one argument.
+
+## 2026-12-23 — Anne Scharf (asked) · the open list re-read against the code; nine unasked assumptions written down
+
+*"go though the open questions and reasses which are still relevant and which
+not. if there any other assumpltions made in the code that you did not ask for
+confimation add them at the end of the open questions"*. No model decision was
+taken here — what changed is the record. Four kinds of change, all marked in the
+rows themselves:
+
+1. **One question closed by reassessment, not by an answer: 3.9** (a quarter of
+   the day-1 mass lands on cells with no suitability and is redistributed). Both
+   its halves were already settled elsewhere: the "does it change once Copernicus
+   gives proper marsh start cells" half died with the PROBA decision of
+   2026-12-20 (the CLMS route is parked and the start cells are inland), and what
+   to do about the mass is answered 3.4. Moved to `answered_questions.md` with
+   its number; 07 still reports the share per day.
+2. **2.2 is ready to decide.** It deferred itself to "once the kernels for all
+   species are in"; they have been in since 2026-12-17, and the 99-species
+   measurement in the row was made on them. Nothing is waiting.
+3. **Four proposed for closing as limitations, pending one word**: 2.9 (the
+   tracked populations are not Iberian), 2.11 (GPS fix rate — not ours to
+   decide; either a question to the kernel developer or a limitation), 3.6 (the
+   suitability month cannot bind on a 4–5 day run unless an outbreak date falls
+   within five days of a month end) and 6.2 (2025 is the only suitability set on
+   disk; priority lowered to ⚪). **Four reframed** because an answer elsewhere
+   moved them: 6.4 (no longer "before the EU run", since 6.5 says there is none,
+   but still a ~20 % cell-width error at the far edge of a Doñana day-5
+   surface), 4.1 (narrowed by 4.11 but NOT answered by it), 5.2 and 5.3
+   (narrowed by 5.1). 3.1 was marked as measurable here rather than only a
+   limitation: the roost coordinates in the delivered step tables give turning
+   angles without asking anyone.
+4. **New part 7 of `open_questions.md`: nine assistant defaults nobody was asked
+   about**, each with the setting, the file and what it changes — 7.1 the roost
+   is moved with the excursion kernel (check_6's "weakest joint"), 7.2 one global
+   `stay_km` of 0.5 km for 191 species, 7.3 suitability weights the roost step
+   only and is normalised inside each origin's reach, 7.4 `abundance_stat =
+   "mean"` makes A_s a density so wetland size drops out of step 2, 7.5
+   prevalence and P multiplied in the same weight although v comes from
+   dead/sick-bird surveillance that over-represents viraemic species, 7.6
+   `epi_missing = "zero"`, 7.7 the 10 % wet share / 50 % Ramsar cover /
+   land-only rules that decide what a start cell is, 7.8 the urban class sets
+   leave SMOD 11 and 10 in no column so the shares do not sum to 1, 7.9 the
+   numerical floors and `yr` being hashed although a default run never reads a
+   land-cover layer. Each is now also a comment in the code at the line that sets
+   it (`00_settings.R`, `00_kernel_functions.R`, 08), as
+   `working_together.md` requires.
+
+**One factual correction to `limitations.md`**: it said four species "have
+suitability maps under two names and are currently double-counted". Checked on
+the files — there is no map under the *Larus* spelling at all, so the four are
+*dropped*, which is what 6.1 and `14_data_coverage.R` say. 99 of the 191 kernel
+species have a July 2025 map; 103 would with the synonyms applied.
+
+Open count after the pass: 37 (was 29), the rise being part 7 minus 3.9.
+
+## 2026-12-23 — Anne Scharf (asked) · the clash of this morning is restored, and the kernel surfaces are drawn semi-transparent
+
+**Transparency** (asked): *"make the kernels a bit transparent so the country
+border can still be seen."* `chain_panel()` draws the surface at `alpha = 0.72`
+and redraws the land outline ON TOP of it, thin and grey. Without a habitat
+these surfaces cover whole countries, and an opaque fill hid the coast and the
+borders, which are the only landmarks a panel has. One constant,
+`raster_alpha`, in `00_start_chain_functions.R`, so both checks change together.
+
+**The clash of 01:44-01:49 is restored.** The one-day test run from this session
+had overwritten four *Tetrax tetrax* rasters, the statistics table and three
+figures of a full kernel-only run made minutes earlier from the same point
+(-6.3033, 36.9445). The successor scripts were shown to reproduce the retired
+one BIT FOR BIT first - the day-1 surfaces of the three species that were never
+touched are identical to the last decimal, max |difference| = 0 over 0.25 to 7.4
+million cells, both start surfaces - and on that basis the four rasters were
+copied back and the statistics table was rebuilt from the successors' tables, in
+the original column order and now holding the whole run (34 rows, four species,
+both starts) rather than what the test had left. The three figures could NOT be
+restored: they were drawn in a layout no script still produces. The stale copies
+were deleted rather than kept, and `start_compare/README.txt` records all of it.
+
+**Two things found while doing it, both in the other session's work of today**
+(the run folders moved to `spillover/results/checks/{site}/{check}/{stamp}_{what}/`,
+one folder per invocation, with `run_role <- "check"` and `check_dir()`):
+
+* `redraw` could never work under the new layout: `check_dir()` names a folder
+  after the moment it runs, so a redraw opened an empty one and recomputed the
+  whole chain instead - which it did, silently, for twenty minutes. Both checks
+  now resolve `cmp_dir` with `last_check_dir()` when `redraw` is given, and stop
+  with a clear message if nothing has been computed for that start point yet.
+* the restoration above was written to the OLD location
+  (`kernels/Donana/r00b900/start_compare/`), which is correct: that is where the
+  clashed run lives, and the new tree starts empty.
+
+## 2026-12-23 — Anne Scharf (asked) · one script per start surface: check_10 is the pixel, check_11 is the wetland
+
+*"separate check_10 into 2 separate ones, one for the single starting point, and
+one for the wetland as starting point."* `check_10_point_vs_wetland.R`, which
+ran both as two rows of one figure, is replaced by
+
+* `check_10_start_point.R`   — the start surface is ONE PIXEL,
+* `check_11_start_wetland.R` — the start surface is ONE WETLAND (the connected
+  check_8 patch the coordinate falls in; `--whole-site` for 03's Ramsar cells,
+  which is what 07 convolves),
+
+and everything the two must do identically — the kernel-only day, the quantiles,
+the contours, the chain and all three figures — lives in a new
+`00_start_chain_functions.R` that both source. Two scripts each carrying their
+own copy would drift apart within a week and the comparison, which is the whole
+point of the exercise, would quietly stop being one. `check_11 … --compare`
+prints the day-by-day 90 % distance against check_10's table for the same
+coordinate, which is what the two rows of the old figure showed.
+
+**The contours are now 50 / 90 / 99 %** (asked). The middle one was 95 % since
+2026-12-22; 90 % replaces it so that the ring on the map, the window of the zoom
+row and the `dist_q90_km` column are the same number. The zoom row still cuts to
+the 90 % region and still draws the 50 % ring inside it.
+
+**New figure: where each day starts from** (asked — *"if in day 1 the starting
+point is one pixel, where is the starting point on day 2, and 3 and so on?"*).
+The answer is the ROOST surface, and it is NOT the map of the day before:
+
+```
+roost_d = roost_(d-1) * K_roost      <- what day d+1 starts from
+reach_d = roost_d     * K_move       <- what the maps show; a dead end
+```
+
+Nothing is ever convolved from a reach surface: it is one excursion wider than
+the roost surface it came from, so a chain built on it would run a day too far
+every day. The second figure of each script draws roost₀ (the start surface),
+roost₁, roost₂ … on one window, with the same contours and a zoom row, and the
+roost quantiles are now columns of the statistics table (`roost_q*`,
+`roost_area*`) and a dashed curve in the curves figure. Measured for *Tetrax
+tetrax* from a pixel at Doñana: after day 1 the roost surface holds 90 % within
+741 m while the reach surface of the same day holds 90 % within 1.7 km.
+
+**The start coordinate is now part of the output path**
+(`start_point/{point}/`, `start_wetland/{point}/`, e.g. `p-63033_+369445`).
+Before this, file names carried the species and the weighting but not the start
+point, so two runs from different coordinates overwrote each other's rasters and
+figures silently — which is what `run_hash` prevents everywhere else, and which
+happened between the two sessions on 2026-12-23: a one-day test run from this
+session replaced the statistics table, the *Tetrax tetrax* rasters and two
+figures of a run made minutes earlier from (−6.3033, 36.9445). Nothing else was
+lost, and the two full runs were redone from that same point under the new
+layout.
+
+**Also fixed, in check_8**: `read_ramsar()` returns a SpatVector, and the patch
+table called `$` on it once per patch, copying the geometry each time. With the
+Ramsar restriction lifted that is 402 patches instead of 46, and the script went
+from 2 GB to 10 GB and was killed by the kernel. It now converts the attribute
+table once with `as.data.frame()`; peak is 2.2 GB.
+
+## 2026-12-23 — Anne Scharf · Nineteen open questions answered in one pass
+
+Answered from the open list, in the user's own words. Nine are closed and moved
+to `answered_questions.md` (1.1, 3.3, 3.4, 3.10, 4.7, 4.8, 5.1, 6.3, 6.5), four
+are decided but **not yet built**, four became assessments, and two were
+questions back to us. The open count falls from 38 to 29.
+
+**Closed, and the code already does it**: suitability is the daily weight and it
+is a probability (3.3, 6.3 — so ÷1000 and multiplying it with the kernel's mass
+is legitimate); mass on sea or off-map is redistributed (3.4); the roost is
+modelled and `use_roost_fidelity` stays on (3.10); day 1 counts from infection
+at the wetland (4.7).
+
+**Closed by scope — these are limitations now, and must be written as such**:
+sick or dying birds are not modelled (4.8); no vector or temperature weighting,
+so **the deliverable is a bird map, not a risk map** (5.1); and there is no
+Europe-wide run — three or four specific sites only, so no HPC scripts (6.5).
+
+**Decided, not yet in the code** (the work queue, in the order it has to be done):
+
+1. **6.1 first — one taxonomy.** *"needs to be closely addressed."* Four of the
+   191 kernel species are dropped from every run by their spelling alone
+   (*Larus ridibundus*, *L. melanocephalus*, *L. genei*, *L. audouinii*, which
+   the other three sources file under *Chroicocephalus* / *Ichthyaetus*). It has
+   to be settled before 4.11, or the all-four filter drops them twice over.
+2. **4.11 — only species that have all four** (kernel, suitability, abundance,
+   viraemia). One species set for every weighting. Measured cost: 69 of the 191
+   kernel species have all four in every month of May–October, 13 in some months,
+   109 never. At Doñana in July `step1` falls from 99 species and `ap` rises from
+   29, both to the intersection. The filter belongs in `kernel_species()`;
+   `run_hash` changes, so every result is recomputed.
+3. **1.5 / 1.1 — a wetland is any contiguous wet area, Ramsar or not.**
+   *"Ramsar is just an orientation"*; *"the aim is to select contiguous wet areas
+   that make up 'one' wetland. no mandatory ramsar."* This **reverses the
+   narrowing of 2026-12-22**. Done the same day: `check_8_water_patches.R` takes
+   `--ramsar=none|active|all` and **defaults to `none`**, grouping every wet cell
+   of the region again; the Ramsar-restricted outputs keep their own file names,
+   so both can exist side by side and check_10 reads whichever is there.
+   **03 and 07 still start from Ramsar wet cells**, so the pipeline itself has
+   not moved — what a default run starts from (the patch a coordinate falls in,
+   or a named site) is the open part of 1.5.
+4. **3.14 — nocturnal species should be inverted.** Cannot be done here: the
+   roost anchor is computed upstream in the delivered `7_migration` table, so it
+   needs the kernel developer to recompute it for nocturnal species (or us to
+   rebuild it from the raw positions), plus a per-species diurnality source,
+   which does not exist in `spillover/` at all. Five species of the July Doñana
+   run are affected.
+
+**Turned into assessments, not decisions** — each is a measurement to make and
+report, after which the row closes: 3.8 (point start vs uniform-within-cell:
+*"the relevance of both options needs to be assessed"* — the day-1 centre cell
+holds 0.894 of the mass for *Tetrax tetrax*), 3.12 (does q90 still fail to
+resolve high-fidelity species, on a current run), 4.6 (is the single-number
+latent/infectious window still a problem, i.e. are quantiles obtainable) and 5.6
+(do the bridge species reach towns at all — now measurable from what 10 writes).
+
+**Two questions came back to us, and are answered in the row, not by a decision**:
+
+* **2.8, "isn't this addressed by including the abundance?" — no.** Abundance is
+  how many birds of a species are at the wetland; the question is that the
+  species' kernel was fitted from three tracked individuals rather than forty.
+  A common species with a one-bird kernel gets a large weight on a shaky
+  distance distribution: the two multiply, they do not cancel. The per-species
+  reliability flag is still to be written.
+* **3.1, "is this not solved by including roosts?" — only half of it.**
+  Return-to-roost is in the model (2.3, 3.10). What remains is directional
+  persistence: direction is drawn uniformly each day and days are independent,
+  so the envelope is circular — too wide across a real heading, too narrow along
+  it. Roost fidelity does not touch that.
+
+**4.3 was not answered but rewritten**, because the user could not read it:
+*"expand, this question is not understandable."* It now says what the quantity
+is (the share of tested birds of that species found WNV-positive), where it
+enters (08, as a multiplier in the `ap` weighting), and what is actually unknown
+(global or regional, and which undocumented numeric code is Spain — the
+`prevalence_region = "10"` in the code was a guess and has never been checked).
+
+## 2026-12-23 — Anne Scharf · check_10 shows the KERNEL ALONE, from a point and from one wetland
+
+Four changes to `check_10_point_vs_wetland.R`, all asked for:
+
+1. **No habitat suitability.** The chain there is now the kernel and nothing
+   else, so that whatever 07 adds on top of it can be attributed to the habitat.
+   This needed more than `weight = FALSE`: `conv_day()` still MASKS its result
+   with the suitability raster, so the species' range polygon and the coastline
+   would have kept shaping the surface and the mass outside them would have been
+   renormalised inward. check_10 therefore has its own `conv_day_kernel()` —
+   convolve, normalise, drop below `min_p`, trim, normalise — and no land mask at
+   all: probability sits on the sea if that is where the kernel puts it. The
+   figures say so in the subtitle, because these surfaces are **not** the
+   model's.
+2. **Only the point and the wetland it sits in.** The `site` mode (every wet
+   cell of the Ramsar site, which is what 07 convolves — at Doñana 209 cells in
+   46 disconnected patches) is no longer run unless it is named. The code is
+   kept, not deleted.
+3. **Containment contours at 50 %, 95 % and 99 %** on every map (solid, dashed,
+   dotted), the highest-density regions fig 1 of 12 draws. Without the habitat
+   they are near-circles, so the spacing between them is the weight of the
+   kernel's tail and nothing else. `dist_q95_km` joins the statistics table;
+   `dist_q90_km` stays, because the zoom row and the comparison with 07 use it.
+4. **A zoom row**: one more row of maps, each day cut to its own 90 % region
+   (`--zoom=`, the wetland by default). The rows above share one window across
+   all days, which is what makes them comparable and also what makes day 1 a dot
+   in the middle of it.
+
+The output files carry `kernelonly` where they carried `hsm{set}_{MM}`, so the
+habitat-weighted maps of earlier runs stay on disk under their own names and
+`redraw` cannot mix the two. Checked on *Tetrax tetrax* (15 km window) and
+*Columba livia* (226 km window, roost fidelity 0.98, whose 90 % region is the
+wetland patch itself).
+
+## 2026-12-22 — Anne Scharf (asked) · check_8 groups only the water inside the outbreak site's Ramsar polygon
+
+*(**Reversed 2026-12-23** by the answer to 1.1 / 1.5 — Ramsar is orientation
+only and any contiguous wet area is a wetland. The restriction survives as
+`--ramsar=active|all` and is no longer the default. See the entry of 2026-12-23
+on the nineteen answers.)*
+
+Asked, hours after the first version: *"in check_8, apply only within ramsar
+polygon in the case for donana"*. The script had grouped every wet cell of the
+region, designated or not. It now masks the water with 03's `ramsar_cover{c}.tif`
+**and** with the Ramsar id of the site this run is about (`site_id` /
+`site_pattern`, the same selection 05–07 use for their start cells), so the cells
+it groups and the cells the model can start from are one set. `--sites=all`
+widens it to every Ramsar site in the region and writes to `..._allsites.*`, so
+the two cannot be confused. The outputs were renamed
+`water_patches*` → `ramsar_water_patches*`.
+
+Why it matters, and it is not cosmetic: of the 1730 wet cells in the Doñana
+region only **209 (12 %) lie inside the Doñana polygon**, and the 570-cell patch
+the first version called "the marismas" was mostly undesignated water. Those 209
+cells are exactly 03's start cells for the site — and they fall into **46
+disconnected patches**, the largest 44 cells (30 km²), 6 of them cut by the site
+boundary with water continuing outside. So "the wetland" and "the site" are two
+different objects at Doñana, and the model starts from the second.
+
+Consequence for check_10, decided with it: it now runs **three** start surfaces,
+not two — `point` (one pixel), `wetland` (the connected patch that pixel sits
+in) and `site` (every wet cell of the Ramsar site, i.e. exactly what 07
+convolves). All three by default. A start point in water just outside the
+polygon now has no wetland patch and the script says so instead of inventing one.
+
+**Still an assistant default**: that a patch is cut by the site boundary rather
+than followed into undesignated water. The flag `touches_site_edge` names the
+patches where that happens (6 at Doñana), so the cost of the rule is visible.
+
+---
+
+## 2026-12-22 — Anne Scharf (asked) · Three new checks: wetlands as patches, four fixed case species, one pixel vs the whole wetland
+
+Asked for, in order to decide the next steps: a raster of wetlands as contiguous
+cells; four species fixed once (high / low roost fidelity, short / long max
+step) and reusable across exercises; and the chain run from a **specific
+starting point**, both from that one pixel and — as the model does it — from the
+whole wetland. Written as `check_8_water_patches.R`, `check_9_case_species.R`
+and `check_10_point_vs_wetland.R`. None of them is a pipeline step and nothing
+downstream reads them.
+
+Four choices in them, all **assistant defaults** unless marked, open to being
+overruled:
+
+1. **A wetland is an 8-neighbour connected group of wet cells** (check_8),
+   *(the "whole region" part of this was **narrowed the same day** — see the entry
+   above: the water is cut to the outbreak site's Ramsar polygon.)*
+   `directions` from `00_settings.R`, with the wet rule taken unchanged from 03
+   (PROBA seasonal + permanent 2019, `wet_min_share_pct`, land only) so the two
+   cannot drift apart. The Ramsar id is attached afterwards as a **label**: a
+   patch may carry none (undesignated water) or several (it bridges two sites).
+   Consequence: two marshes one dry kilometre apart are two wetlands, and a
+   patch cut by the region boundary has an area that is only a lower bound
+   (flagged `on_region_edge`). At Doñana: 402 patches, the marismas one patch of
+   570 cells / 390 km².
+2. **The four cases are chosen once and written to a file** (check_9), because
+   check_5 chose them inside itself and a rerun of 04, a changed `tail_rule` or a
+   changed species list silently moved the choice. check_5 now reads that file
+   too (`--ownpick` to choose its own). "Short / long max step" is the kernel
+   **window** under the current `tail_rule`, not the raw largest observed step.
+3. **A case species must have a suitability defined at the start point**
+   (check_9 `--start=`): with only "has a map for this month", case 1 came out
+   *Tetrao urogallus*, which 07 drops at Doñana for exactly this reason. With the
+   marismas start point the four are *Tetrax tetrax*, *Numenius phaeopus*,
+   *Columba livia*, *Aquila chrysaetos*.
+4. **Both starts are compared on the same ground** (check_10): the same chain
+   (`conv_day()`), the same real monthly suitability map, the same day count per
+   species from 01, distances measured from the **same point** in both runs. The
+   start surface is the only difference. Day 0 is drawn as a panel, because it is
+   that difference.
+   *(**Superseded 2026-12-23**, see the entry at the top of this log: check_10
+   now runs the kernel ALONE — no suitability map, no land mask, its own
+   `conv_day_kernel()` — from the point and the wetland only, with 50/95/99 %
+   contours and a 90 % zoom row. The numbers quoted just below were measured
+   WITH the suitability and are not comparable with what it writes now.)*
+
+What it already says, from the marismas point (−6.0875, 37.2542), 90 % distance
+wetland / point: *Tetrax tetrax* ×14, *Columba livia* ×3.5, *Aquila chrysaetos*
+×0.96. The wider the kernel, the less the shape of the wetland matters — at a
+kernel window of 226 km the single pixel and the 390 km² wetland are the same
+answer. Nothing is decided from it yet.
+
+**One shared-code change**: 07's `one_day()` moved **unchanged** into
+`00_kernel_functions.R` as `conv_day()`, with `rs` and the probability floor as
+arguments; 07 calls it through a one-line wrapper. Two copies of the
+reachable-set normalisation would have been two models.
+
+---
+
+## 2026-12-22 — Anne Scharf (asked) · The seasonal data inventory is a script, `14_data_coverage.R`
+
+Asked for a table saying which species have kernel, habitat suitability,
+abundance and viraemia data between May and October, marked full or partial. It
+is the inventory open question 4.11 needs, so it was written as a numbered
+script rather than a one-off query: `14_data_coverage.R`, outside the per-site
+chain, reading only 01 and the four data folders.
+
+What it says for May–October over the 191 kernel species (suitability set 2025):
+**69 have all four for the whole season**, 13 for part of it and 109 never have
+all four at once. Per source: kernels full 149 / partial 37 / none 5, suitability
+97 / 11 / 83, abundance 103 / – / 88, viraemia 150 / – / 41. It decides nothing —
+4.11 is still open — but it is now a count rather than an impression.
+
+Four choices in it are **assistant defaults**, open to being overruled:
+
+1. **The universe is the 191 species with a kernel folder** (`--universe=all`
+   widens it to all 1692 species named anywhere, for the data inventory only).
+   A species without a kernel cannot be dispersed (decision 2026-12-15).
+2. **A month counts for the kernels when the raw non-migratory steps include it**
+   (`min_steps = 1`). The *fit* is pooled over the year, so a species with a fit
+   has a usable kernel in every month; what is counted is whether the tracking
+   behind it was measured in the season we model. 37 species are partial under
+   this and 5 have a fit but no non-migratory step between May and October at
+   all (*Balearica pavonina*, *Ithaginis cruentus*, *Puffinus yelkouan*,
+   *Rynchops niger*, *Uria aalge*). Nobody has decided what a kernel measured
+   out of season should mean, and the chain uses it today without a word.
+3. **Viraemia is counted as covering every month**, because the delivered table
+   has no month in it; the table carries `viremia_monthly = FALSE` so the column
+   is not read as seasonal.
+4. **A month of abundance is covered when every week starting in it is on disk.**
+   Today a species folder holds all 52 weeks or none, so this only guards against
+   a partial delivery.
+
+## 2026-12-22 — measured, nobody has decided · Four species are dropped from runs by their NAME, not by missing data
+
+Found by 14: the suitability maps, the eBird layers and the WNV table all follow
+the newer checklist, the kernel folders the older one. `kernel_species()` in
+`00_settings.R` matches the kernel spelling against the map names alone, so
+*Larus ridibundus*, *L. melanocephalus*, *L. genei* and *L. audouinii* are left
+out of every run although they have maps (as *Chroicocephalus ridibundus* etc.),
+abundance and viraemia — black-headed gull among them. 01 already bridges these
+names for the epidemiology, with a synonym list; 14 reads that list back and
+applies it to all four sources, which is why the two disagree: for July 2025, 14
+counts 103 kernel species with a suitability map where `kernel_species()` finds
+99, and the difference is exactly these four. **Nothing was changed in the
+pipeline** — this is open question 6.1 and the fix (one synonym bridge in
+`kernel_species()`) would change which species are in every run, so it is for
+Anne Scharf to decide.
+
 ## 2026-12-22 — Anne Scharf (asked) · `stay_km` stays at 500 m, now because it was measured
 
 Asked why `stay_km` is 500 m and what another value would do. Two answers.

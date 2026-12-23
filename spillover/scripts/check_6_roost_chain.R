@@ -50,6 +50,11 @@ suppressPackageStartupMessages({
 })
 
 # species, kernel_dir, fit_id, step_dir, n_days_max, L_km, stay_km: 00_settings.R
+# A check is not a run, and its report is not a cache: every invocation writes
+# into its own folder under spillover/results/checks/kernels/{check}/{stamp}/
+# (00_settings.R, check_dir()). What it READS - 04's tables - stays in
+# step_dir, which is a cache of the kernel set and is meant to be rewritten.
+run_role <- "check"
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
@@ -126,7 +131,9 @@ res[, fit_id := fit_id]
 # zero by the model either, so it is reported but kept out of the verdict
 res[, below_grid := obs_q90_km < stay_km]
 
-fwrite(res, file.path(step_dir, sprintf("roost_chain_check_%s.csv", fit_id)))
+out_check <- check_dir(check = "roost_chain", what = fit_id, site = "kernels")
+cat("writing this check into:", out_check, "\n")
+fwrite(res, file.path(out_check, sprintf("roost_chain_check_%s.csv", fit_id)))
 
 # ---- the verdict -----------------------------------------------------------
 out_of_sample <- res[lag_days >= 2 & !below_grid & is.finite(ratio_q90)]
@@ -174,7 +181,7 @@ p <- ggplot(pl, aes(x = factor(lag_days), y = ratio_q90)) +
   theme(plot.caption = element_text(hjust = 0, colour = "grey30"),
         plot.subtitle = element_text(colour = "grey30"))
 
-png_file <- file.path(step_dir, sprintf("roost_chain_check_%s.png", fit_id))
+png_file <- file.path(out_check, sprintf("roost_chain_check_%s.png", fit_id))
 ggsave(filename = png_file, plot = p, width = 10, height = 6.5, dpi = 200)
 cat("written:", png_file, "\n")
 

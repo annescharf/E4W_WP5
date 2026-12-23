@@ -36,7 +36,7 @@ date and any number of days (see `CLAUDE.md`):
 | `spillover/data/hsm_maps/{set}/` | habitat suitability maps, `{Genus_species}_{MM}.tif`, copied from `hsm/results/maps/` |
 | `spillover/data/grid_template_1km.tif` | the ~1 km grid as geometry only, written from a suitability map by `grid_template()`; 97 kB, so a script that needs the grid alone needs nothing else |
 | `spillover/data/europe/Europe.gpkg` | land polygons, copied from `hsm/data/` |
-| `spillover/results/` | everything the scripts write: `layers/`, `urban/`, `epidemiology/` (the table of 01), `wetness_shares/` (only if the parked Copernicus route is revived), `kernels/step_stats/{step_hash}/` (per species, region-independent) and one folder per model run under `kernels/{region}/{run_hash}/`, each with a `figures/` subfolder from 12 (`simulated/` holds the retired placeholder epidemiology and is read by nothing) |
+| `spillover/results/` | everything the scripts write: `layers/`, `urban/`, `epidemiology/` (the table of 01), `wetness_shares/` (only if the parked Copernicus route is revived), `kernels/step_stats/{step_hash}/` (per species, region-independent), one folder per model RUN under `kernels/{site}/runs/{YYYY-MM-DD_HHMM}_{run_hash}/`, each with a `figures/` subfolder from 12, an index of them in `kernels/{site}/runs_index.csv`, and the check scripts' own folders under `checks/{site}/` (`simulated/` holds the retired placeholder epidemiology and is read by nothing) |
 | `spillover/local/` | only on your own machine: logs, `kernels_test/` (two species, the shape of the delivery) |
 
 The maps and `Europe.gpkg` are copies of HSM products, and the duplication is
@@ -67,8 +67,13 @@ Order: 01, 02 → 03 → 04 → 05, 06 → 07 → 08 → 09 → 10 → 11 → 12
 | 08–09 | what each species is worth in the community, and the community surface per day |
 | 10–13 | when it reaches a town, the run summary, the four presentation figures, and the comparison of the weightings |
 
-Each run writes into `results/kernels/{region}/{run_hash}/`, named after a hash
-of every setting that changes a number, with `run_settings.csv` beside it. The
+**Each run writes into its own folder**, `results/kernels/{site}/runs/{YYYY-MM-DD_HHMM}_{run_hash}/`
+— the moment it started plus a hash of every setting that changes a number, with
+`run_settings.csv` and `run_log.csv` (which script wrote here, when, with which
+arguments) beside the results, and every run of the site listed in
+`runs_index.csv`. Running 07 twice is two folders, never a mix; `--run=ID`
+continues an existing one. The check scripts are not runs and write under
+`results/checks/{site}/{check}/{stamp}_{what}/`, one folder per invocation. The
 script table, the settings, the run folders and the decisions behind them are in
 [`scripts/README.md`](scripts/README.md).
 

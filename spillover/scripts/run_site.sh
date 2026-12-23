@@ -29,6 +29,13 @@
 ###               shared, so a second weighting costs nothing before 09.
 ###     --date=YYYY-MM-DD  run for another outbreak date than the site's own; it
 ###               changes the suitability month and the run folder (00_settings.R)
+###     --run=ID  continue an existing run folder instead of starting one, e.g.
+###               after a step failed. Without it, a call that runs 05 or 07
+###               starts ONE new folder and every step of this call writes into
+###               it; a call that only reads (e.g. --from 11) joins the newest
+###               run with the same settings. The folder is
+###               spillover/results/kernels/{site}/runs/{YYYY-MM-DD_HHMM}_{hash}/
+###               and runs_index.csv beside it lists what is on disk.
 ###
 ###   Examples (from the project folder E4W/):
 ###     # first run of a site: build the starting cells (03 + checks), then 04-13
@@ -142,6 +149,35 @@ STAMP=$(date +%Y%m%d)
 # is printed and written at exit (trap below), so a failed run still shows how
 # far it got and how long that took; timings.tsv collects the rows of all runs.
 RUN_ID=$(date +%Y%m%d_%H%M%S)
+# ONE DRIVER CALL = ONE RUN FOLDER. Every R step below joins the same folder
+# because they all see this variable; without it each step would resolve its own
+# (07 would start a new one, 09-13 would join the newest). The id is the name of
+# the folder under spillover/results/kernels/{site}/runs/ and is built the same
+# way 00_settings.R builds it: start time + the settings hash, which the first
+# step appends by itself. See "ONE RUN = ONE FOLDER" in 00_settings.R.
+# --run=ID on the driver continues an existing folder instead of starting one.
+for a in "$@"; do case "$a" in --run=*) E4W_RUN_ID="${a#--run=}" ;; esac; done
+# Does this call run a step that CREATES a run (05 or 07)? If it starts later -
+# e.g. --from 11, which only summarises - there is no new run to name, and the
+# steps join the newest matching one by themselves. Inventing an id here would
+# make an empty folder and then fail, which is what --from 11 did at first.
+case " ${FROM} " in
+  " 03 "|" c1 "|" c2 "|" c3 "|" 04 "|" 05 "|" 06 "|" 07 ") STARTS_RUN=1 ;;
+  *) STARTS_RUN=0 ;;
+esac
+if [ -z "${E4W_RUN_ID:-}" ] && [ "$STARTS_RUN" -eq 1 ]; then
+  # Ask R for the name, so the folder carries the SETTINGS HASH of this very run
+  # and not just the time: {YYYY-MM-DD_HHMM}_{run_hash}. One extra R start, ~2 s.
+  E4W_RUN_ID=$(Rscript -e 'run_role <- "none"; suppressMessages(source(file.path("spillover","scripts","00_settings.R"))); cat(paste0(format(Sys.time(), "%Y-%m-%d_%H%M"), "_", run_hash))' \
+               "$YEAR" "--site=$SITE" ${DATE:+"$DATE"} 2>/dev/null) || E4W_RUN_ID=""
+  [ -n "$E4W_RUN_ID" ] || E4W_RUN_ID="$(date +%Y-%m-%d_%H%M)_${SITE}"
+fi
+export E4W_RUN_ID
+if [ -n "${E4W_RUN_ID:-}" ]; then
+  echo "run folder: spillover/results/kernels/$SITE/runs/$E4W_RUN_ID"
+else
+  echo "no new run folder: --from $FROM only reads, so each step joins the newest matching run"
+fi
 TIMINGS="$LOGDIR/timings.tsv"
 RUN_TIMINGS="$LOGDIR/${SITE}_timings_${RUN_ID}.tsv"
 TIMING_HEADER=$'run_id\tsite\toutbreak_date\tyear\tweights\tstep\tscript\tweighting\tstart\tend\tseconds\telapsed\tstatus'
