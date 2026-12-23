@@ -73,6 +73,16 @@
 ###   Rscript spillover/scripts/07_species_days.R 2020
 ###   Rscript spillover/scripts/07_species_days.R 2020 --species="Anas platyrhynchos"
 ###
+###   WHERE IT WRITES. Every call of 07 starts a NEW run folder,
+###   spillover/results/kernels/{site}/runs/{YYYY-MM-DD_HHMM}_{run_hash}/, so two
+###   runs can never be mixed (it is printed as the first line of the output and
+###   recorded in that folder's run_log.csv). A --species= run is marked _subNsp
+###   in the folder name, and --label=WORD adds a word of your own.
+###   To add to an existing run instead of starting one - more species, a redraw,
+###   or a step that failed - name it:
+###     Rscript spillover/scripts/07_species_days.R 2020 --run=2026-12-23_0940_r00b900
+###   09-13 join the newest run with the same settings by themselves.
+###
 ###   To redraw the figure from an earlier run without recomputing the surfaces
 ###   (they are on disk, and at the full species count they cost about an hour):
 ###   Rscript spillover/scripts/07_species_days.R 2020 redraw
@@ -94,6 +104,9 @@ yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L
 # species, site_pattern, start_weight, sl_var, nsd_filter, kernel_pick, L_km,
 # tail_rule, use_roost_fidelity, stay_km, step_dir, n_days, min_p, kernel_dir, hsm_dir, hsm_set, hsm_month, days_dir,
 # R_earth_km, out_dir, eu_file: 00_settings.R
+# Which run folder this step writes into: see "ONE RUN = ONE FOLDER" in
+# 00_settings.R. "new" = this step STARTS a run, so a fresh folder is created unless --run= or E4W_RUN_ID names one
+run_role <- "new"
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
@@ -119,6 +132,13 @@ write_run_settings(dir = run_dir, settings = run_settings, hash = run_hash,
                    extra = list(n_species = length(species),
                                 species_hash = hash_of(sort(species)),
                                 species_subset = length(sp_arg) > 0))
+
+# What made this folder, in the folder itself (00_settings.R, "ONE RUN = ONE
+# FOLDER"). After write_run_settings(), so the settings are on disk when the run
+# is written into runs_index.csv, and after --species= has been applied, so the
+# line says how many species this invocation really ran.
+log_run_step("07_species_days.R",
+             note = if (length(sp_arg)) paste("species subset:", paste(species, collapse = "; ")) else "")
 
 # ---- kernels and start surface ---------------------------------------------------------
 st <- step_stats(fit_id = fit_id)                       # 04: tail cut-off and roost fidelity
@@ -195,95 +215,11 @@ dx_km <- rs[1] * pi / 180 * R_earth_km * cos(lat0 * pi / 180)
 start_pts <- vect(as.matrix(cells[, .(lon, lat)]), crs = "EPSG:4326")
 
 # ---- one day: convolve, weight, normalise, trim ------------------------------------------
-# Suitability enters as a CHOICE AMONG REACHABLE CELLS (decided 2026-12-20, after
-# the external review). For an origin cell o the bird picks tonight's roost among
-# the cells its own kernel can reach, each weighted by suitability:
-#
-#     R_n(d) = sum_o R_{n-1}(o) * K(d-o) w(d) / Z(o),   Z(o) = sum_d' K(d'-o) w(d')
-#
-# and because K is symmetric, Z is w convolved with K, read on the ORIGIN grid.
-# Every origin therefore keeps exactly its own mass: the weighting decides where
-# that bird goes, never how much bird there is.
-#
-# Do NOT go back to multiplying by w and renormalising GLOBALLY: that takes mass
-# from a poor neighbourhood and hands it to well-suited cells anywhere on the map,
-# every day. Measured that way (Donana r6751da), the roost surface regressed on
-# log(suitability) gave slope +0.43 at day 2 and +1.93 at day 8 - by day 8 roughly
-# kernel x suitability^2, which a reachability envelope must not do. (That run was
-# 8+ days long under the simulated epidemiology; no current run reaches day 8, so
-# the numbers are the evidence for the rule, not a measurement to repeat.)
-one_day <- function(W, K, hsm, weight = TRUE) {
-  h_r <- (nrow(K) - 1) / 2
-  h_c <- (ncol(K) - 1) / 2
-  A <- as.matrix(W, wide = TRUE)
-  A[is.na(A)] <- 0
-  e <- ext(W)
-  # The destination grid is the origin grid grown by the kernel half-width, which
-  # is exactly what conv_fft returns (nrow(A) + nrow(K) - 1 = nrow(A) + 2*h_r).
-  # Building it up front lets the suitability be read before the convolution, which
-  # is what the normaliser Z needs.
-  dest <- ext(e$xmin - h_c * rs[1], e$xmax + h_c * rs[1],
-              e$ymin - h_r * rs[2], e$ymax + h_r * rs[2])
-  dest_r <- rast(nrows = nrow(A) + 2 * h_r, ncols = ncol(A) + 2 * h_c,
-                 extent = dest, crs = crs(W))
-  suit <- extend(x = crop(x = hsm, y = dest_r, snap = "near"), y = dest_r, snap = "near")
-  suit <- resample(x = suit, y = dest_r, method = "near") / 1000
-
-  if (weight) {
-    S <- as.matrix(suit, wide = TRUE)
-    S[is.na(S)] <- 0                     # undefined suitability is not a roost option
-    Zf <- conv_fft(A = S, K = K)         # w (*) K, on the grid grown a second time
-    Z  <- Zf[(2 * h_r + 1):(2 * h_r + nrow(A)),
-             (2 * h_c + 1):(2 * h_c + ncol(A)), drop = FALSE]   # read at the origins
-    ok <- Z > 0
-    # An origin with no suitable reachable cell has nowhere to roost. Its mass is
-    # dropped and REPORTED rather than silently handed to the rest of the map.
-    mass_unreachable <- if (sum(A) > 0) sum(A[!ok]) / sum(A) else NA_real_
-    # mean suitability of what this species can actually reach, weighted by where
-    # it currently is: the diagnostic that falls when the surface drifts over sea
-    mean_reach_suit <- if (sum(A) > 0) sum(A * Z) / (sum(A) * sum(K)) else NA_real_
-    A2 <- A
-    A2[ok]  <- A[ok] / Z[ok]
-    A2[!ok] <- 0
-    P <- conv_fft(A = A2, K = K)
-  } else {
-    mass_unreachable <- NA_real_
-    mean_reach_suit  <- NA_real_
-    P <- conv_fft(A = A, K = K)
-  }
-  P_r <- rast(P, crs = crs(W), extent = dest)
-  mass_in_window <- sum(P)
-  # Mass landing where there is no suitability value at all (sea, off-map). With
-  # weight = TRUE that is 0 by construction - such cells are never a roost option
-  # and Z never counts them - so it is only informative on the unweighted step.
-  mass_no_suit <- if (weight) NA_real_ else
-    global(x = mask(x = P_r, mask = suit, inverse = TRUE), fun = "sum", na.rm = TRUE)[[1]]
-  wgt  <- if (weight) P_r * suit else mask(x = P_r, mask = suit)
-  wsum <- global(x = wgt, fun = "sum", na.rm = TRUE)[[1]]
-  # No mass survives the suitability mask. This is not a numerical edge case: it
-  # is a species whose HSM range polygon excludes the outbreak site, so every
-  # cell it could reach has an undefined (NA) suitability. The species cannot be
-  # dispersed from here and is dropped by the caller. (Seen with Alopochen
-  # aegyptiaca at Donana, which eBird reports at the site while the 2025 HSM
-  # range mask excludes SW Spain - see open question on species naming/ranges.)
-  if (!is.finite(wsum) || wsum <= 0) return(NULL)
-  Wn <- wgt / wsum
-  Wn[Wn < min_p] <- NA
-  kept <- global(x = Wn, fun = "sum", na.rm = TRUE)[[1]]
-  # every cell fell below min_p: nothing left to trim or to chain from
-  if (!is.finite(kept) || kept <= 0) return(NULL)
-  mass_below_min_p <- 1 - kept
-  Wn <- trim(Wn)
-  Wn <- Wn / global(x = Wn, fun = "sum", na.rm = TRUE)[[1]]
-  list(W = Wn,
-       mass_in_window = mass_in_window,
-       mass_without_suitability = if (weight) NA_real_ else mass_no_suit / mass_in_window,
-       mass_unreachable = mass_unreachable,
-       mass_below_min_p = mass_below_min_p,
-       mean_suit = global(x = Wn * crop(x = suit, y = Wn, snap = "near"),
-                          fun = "sum", na.rm = TRUE)[[1]],
-       mean_reachable_suit = mean_reach_suit)
-}
+# The day step itself is conv_day() in 00_kernel_functions.R (moved there
+# unchanged on 2026-12-22, so that check_10 chains exactly what 07 chains). The
+# reasoning behind the reachable-set normalisation is written down there.
+one_day <- function(W, K, hsm, weight = TRUE)
+  conv_day(W = W, K = K, hsm = hsm, rs = rs, weight = weight)
 
 # Distance (km) to the nearest start cell. The start cells never move, so this
 # surface depends only on the GRID. On a lon/lat raster terra::distance costs
@@ -353,7 +289,7 @@ if (any(!has_suit)) {
   dropped <- kern_tab$species[!has_suit]
   warning(length(dropped), " species have no defined habitat suitability on any start cell ",
           "and cannot be dispersed from this site: ", paste(dropped, collapse = ", "))
-  fwrite(data.table(run_hash = run_hash, species = dropped,
+  fwrite(data.table(run_hash = run_hash, run_id = run_id, species = dropped,
                     reason = "no defined suitability on any start cell"),
          file.path(run_dir, sprintf("species_dropped_%s_hsm%s_%02d.csv",
                                     fit_id, hsm_set, hsm_month)))
@@ -466,7 +402,7 @@ res_list <- lapply(seq_len(nrow(kern_tab)), function(i) {
 })
 stats <- rbindlist(res_list)
 stats[, `:=`(start_site = site_name, hsm = sprintf("%s_%02d", hsm_set, hsm_month),
-             tail_rule = tail_rule, run_hash = run_hash)]
+             tail_rule = tail_rule, run_hash = run_hash, run_id = run_id)]
 # per-species kernel identity: which family, how close the runner-up was, and how
 # much fitted mass the tail cut-off throws away (it is renormalised inward, so it
 # has to travel with the results - see spillover/docs/archive/decisions_due_full_kernel_set.md)
@@ -651,3 +587,8 @@ png_file <- file.path(days_dir, sprintf("conv_days_%s_hsm%s_%02d.png", fit_id, h
 ggsave(png_file, p, width = 20, height = 4.5 * length(map_rows) + 4.5,
        dpi = 150, bg = "white")
 cat("written:", png_file, "\n")
+
+# refresh the index of runs now that this one has its rasters, so
+# {site}/runs_index.csv is true without anyone running anything else
+write_runs_index()
+cat("this run: ", run_dir, "\n", sep = "")

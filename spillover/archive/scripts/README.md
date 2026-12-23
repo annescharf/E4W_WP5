@@ -105,23 +105,26 @@ still possible but is not what the report needs, and belongs on the HPC.
 | Script | What it does | Output (`spillover/results/…`) |
 |---|---|---|
 | `00_settings.R` | the site table, the outbreak date and every shared setting; helpers `list_ramsar()`, `site_extent()`, `abundance_week()`, `day_date()`, `read_epi()`, `epi_days()`, `epi_weights()` | – |
-| `00_kernel_functions.R` | shared kernel functions (sourced by 05–13 and checks 4–6): reading the fits, circular kernel window, site selection, palette | – |
+| `00_kernel_functions.R` | shared kernel functions (sourced by 05–13 and checks 4–10): reading the fits, circular kernel window, **`conv_day()`** — one day of the chain on a raster, the step 07 runs (check_10 has its own habitat-free version) — site selection, palette | – |
 | `01_epi_parameters.R` | WNV infection parameters per species, from the **estimated viraemia curves** in `data/estimated_WNV_infection_parameters/`: probability of reaching infectious viraemia *P*, latent period *L*, infectious duration *D*, AUC above the 6 log₁₀ PFU/mL threshold and the mean infectious intensity *I*. Read by 07, 08, 09 and 10 through `read_epi()`, so it decides how long each species runs and what it contributes on each day | `epidemiology/` |
 | `03_ramsar_wetlands.R YEAR` | Ramsar sites on the ~1 km grid of the suitability maps (`hsm_grid()`), and their wet parts = **starting cells** (`wet_source`: `proba` by default, `esri`, `copernicus`; `--wet=` overrides) | `layers/{region}/ramsar_*` |
 | `02_download_layers.R` | download what the chain does not produce itself: the Ramsar site polygons and the PROBA surface-water layers 03 needs, and GHS-SMOD/GHS-POP for 10, the latter put on the ~1 km grid. No account needed; `--skip=ramsar,proba,ghsl` does part of it, and files already there are left alone. Region-independent: once for all sites, and **before 03** | `data/ramsar/`, `data/ERProbaLLC2019Water/*.tif`, `urban/ghsl_*` |
 | `04_kernel_step_stats.R` | per-species step statistics from the raw tracking data: tail cut-off, roost fidelity, and the observed roost-displacement benchmark | `kernels/step_stats/{step_hash}/` |
-| `05_kernel_day1_surface.R YEAR` | day-1 ROOST surface per species from the wet cells of one Ramsar site (grid convolution), weighted by monthly habitat suitability. Reports distances twice: `*_excursion` (the fitted kernel) and `*_effective` (the kernel mixed with roost fidelity, i.e. what the map actually shows — 63 of 99 species have an effective median of 0 km) | `kernels/{region}/{run_hash}/conv_day1_*` |
-| `06_validate_convolution.R YEAR` | figure for partners: 100 / 1000 random starting points vs. convolution, with error (TVD) over 20 runs for 100–100,000 points; a few species only (`cmp_n`), spanning the range of kernel widths | `kernels/{region}/{run_hash}/compare_points_convolution_*` |
-| `07_species_days.R YEAR` | the reachability envelope per species, day by day, by repeated convolution (kernel → × suitability → renormalise). Each species runs for **its own** latent + infectious window (`use_epi`), 4 or 5 days under the estimated parameters, not a flat number of days | `kernels/{region}/{run_hash}/days/conv_*` |
-| `08_species_weights.R YEAR` | how much each species weighs in the community: weekly eBird **abundance** at the wetland × **prevalence** × the daily epidemiological contribution *W = P·I·f* (01). Writes one weights table per weighting (`step1`, `ap`) plus a per-species terms table and a figure | `kernels/{region}/{run_hash}/community/community_weights_*`, `community_weight_terms_*` |
-| `09_community_surface.R YEAR` | community surface per day = sum of the per-species day surfaces **weighted by each species' daily epidemiological contribution** *P·I·f* (0 while it is still latent) and, with `--weights=ap`, by abundance and prevalence. Writes the **absolute** surface `C_n` (expected infectious birds per cell) and the normalised one, plus envelope and per-species share by distance band | `kernels/{region}/{run_hash}/community/community_{weighting}_*` |
-| `10_urban_arrival.R YEAR` | how much of the community is in urban / suburban / rural areas each day (GHS-SMOD classes 30 / 21–23 / 12–13), when it passes a stated level, which built-up areas first, population exposure | `kernels/{region}/{run_hash}/urban/`, mask in `urban/{region}/` |
-| `11_run_summary.R YEAR` | the whole run in three panels (reach per day, the check against the tracking data, probability in built-up area), read from the result tables of 07 and 10 rather than the rasters | `kernels/{region}/{run_hash}/days/run_summary_*` |
-| `12_result_figures.R YEAR` | the four presentation figures of a finished run, each standalone and captioned for a report or a slide: **fig 1** where the virus could be (map, with the 50 % / 90 % containment outlines, towns and a scale bar; `--days=` picks the days), **fig 2** how fast it moves out and how many species are infectious each day, **fig 3** which species carries it how far, **fig 4** when it reaches a town and which towns. Reads only result tables and the community rasters; a figure whose input is missing is skipped | `kernels/{region}/{run_hash}/figures/fig{1-4}_*` |
-| `13_compare_weighting.R YEAR` | the comparison CLAUDE.md asks for: step 1 against the abundance-weighted community of the **same** run — reach per day, species mix, the maps and where they differ, urban share. Reads only what 09 and 10 wrote | `kernels/{region}/{run_hash}/community/community_compare_*` |
+| `05_kernel_day1_surface.R YEAR` | day-1 ROOST surface per species from the wet cells of one Ramsar site (grid convolution), weighted by monthly habitat suitability. Reports distances twice: `*_excursion` (the fitted kernel) and `*_effective` (the kernel mixed with roost fidelity, i.e. what the map actually shows — 63 of 99 species have an effective median of 0 km) | `kernels/{site}/runs/{run}/conv_day1_*` |
+| `06_validate_convolution.R YEAR` | figure for partners: 100 / 1000 random starting points vs. convolution, with error (TVD) over 20 runs for 100–100,000 points; a few species only (`cmp_n`), spanning the range of kernel widths | `kernels/{site}/runs/{run}/compare_points_convolution_*` |
+| `07_species_days.R YEAR` | the reachability envelope per species, day by day, by repeated convolution (kernel → × suitability → renormalise). Each species runs for **its own** latent + infectious window (`use_epi`), 4 or 5 days under the estimated parameters, not a flat number of days | `kernels/{site}/runs/{run}/days/conv_*` |
+| `08_species_weights.R YEAR` | how much each species weighs in the community: weekly eBird **abundance** at the wetland × **prevalence** × the daily epidemiological contribution *W = P·I·f* (01). Writes one weights table per weighting (`step1`, `ap`) plus a per-species terms table and a figure | `kernels/{site}/runs/{run}/community/community_weights_*`, `community_weight_terms_*` |
+| `09_community_surface.R YEAR` | community surface per day = sum of the per-species day surfaces **weighted by each species' daily epidemiological contribution** *P·I·f* (0 while it is still latent) and, with `--weights=ap`, by abundance and prevalence. Writes the **absolute** surface `C_n` (expected infectious birds per cell) and the normalised one, plus envelope and per-species share by distance band | `kernels/{site}/runs/{run}/community/community_{weighting}_*` |
+| `10_urban_arrival.R YEAR` | how much of the community is in urban / suburban / rural areas each day (GHS-SMOD classes 30 / 21–23 / 12–13), when it passes a stated level, which built-up areas first, population exposure | `kernels/{site}/runs/{run}/urban/`, mask in `urban/{region}/` |
+| `11_run_summary.R YEAR` | the whole run in three panels (reach per day, the check against the tracking data, probability in built-up area), read from the result tables of 07 and 10 rather than the rasters | `kernels/{site}/runs/{run}/days/run_summary_*` |
+| `12_result_figures.R YEAR` | the four presentation figures of a finished run, each standalone and captioned for a report or a slide: **fig 1** where the virus could be (map, with the 50 % / 90 % containment outlines, towns and a scale bar; `--days=` picks the days), **fig 2** how fast it moves out and how many species are infectious each day, **fig 3** which species carries it how far, **fig 4** when it reaches a town and which towns. Reads only result tables and the community rasters; a figure whose input is missing is skipped | `kernels/{site}/runs/{run}/figures/fig{1-4}_*` |
+| `13_compare_weighting.R YEAR` | the comparison CLAUDE.md asks for: step 1 against the abundance-weighted community of the **same** run — reach per day, species mix, the maps and where they differ, urban share. Reads only what 09 and 10 wrote | `kernels/{site}/runs/{run}/community/community_compare_*` |
+| `14_data_coverage.R` | the data inventory behind open question 4.11: one row per species saying, month by month over the transmission season (`--months=5:10`), whether it has a **kernel** (a fit, plus raw non-migratory steps measured in that month), a **suitability map**, the **weekly eBird layers**, and the **WNV infection parameters** — and whether all four hold for the whole season (`overall = full`), for part of it (`partial`) or never (`none`). Decides nothing; it counts, so that 4.11 and 4.1 can be decided on numbers. Not per site and not in `run_site.sh`: it reads no run folder. The three kinds of coverage are not the same — hsm and abundance are genuinely monthly, viraemia is one estimate per species (`viremia_monthly = FALSE`, counted in every month), and the kernel fit is pooled over the year, so its months say when the **tracking data behind it** was collected, not when the kernel is usable. Applies 01's synonym list to all four sources, which `kernel_species()` does not (open question 6.1), and names the species that differ. `--universe=all` widens the table from the 191 kernel species to every species named in any source, `--no-steps` skips the 710 MB of step tables, `--no-figure` the heatmap. Needs 01 | `coverage/species_data_coverage_{set}_{months}.csv`, `..._months_...csv` (long), `....png` |
 | `run_site.sh SITE [YEAR]` | runs the whole chain for one site (`--layers`, `--from NN`, `--date=`, `--weights=LIST`, default `step1,ap`) and times every step | `spillover/local/logs/` (not under `results/`): one log per step, `{site}_timings_{run_id}.tsv` for the run and `timings.tsv` with the rows of all runs |
 
 **Order: 01, 02 → 03 → 04 → 05, 06 → 07 → 08 → 09 → 10 → 11 → 12 → 13.**
+14 is outside that chain (nothing reads its output): it is the data inventory,
+run when a data set is delivered or when 4.11 is discussed, and it needs only 01.
 
 **Practical notes, measured on the 100-species run** (`docs/validation.md` §6):
 
@@ -176,11 +179,37 @@ The numbering says so: `check_N_*` instead of a step number.
 | `check_2_plot_layers.R YEAR` | one map per layer of 03 and check 1 | `layers/{region}/plots/` |
 | `check_3_patch_summary.R YEAR` | number and size of patches per layer | `layers/{region}/patch*_{year}.csv` |
 | `check_4_compare_wet_sources.R YEAR` | compares the wet-part definitions (Esri year, Esri persistence, PROBA) that 03 has written — the evidence behind `wet_source`. Needs 03 run once per source | `layers/{region}/compare_wet_sources*` |
-| `check_5_kernel_cases.R` | the kernel chain, days 1–5, for four contrasting species: small vs large daily step, rarely vs often changes roost. Single point start, blank grid, so the two numbers that drive the spread (kernel window and `stay_share`) can be seen separately. Three steps, each adding one layer: **step 1** the kernel alone, **step 2** + a habitat field applied once a day as in 07, **step 3** + the epidemiology (own day count per species, days drawn at weight × probability, so latent days are blank; the panel titles give the infectious fraction of the day and the weight *W = P·I·f* separately). Steps 2–3 end each row with a panel of the habitat field. Each step is drawn **twice**, six figures in all: once **per case** (`check_kernel_cases*.png`), every row on its own window and colour scale — the only way to see a species whose surface is orders of magnitude smaller than its neighbour's, and carrying the 90 %, 95 % and 99 % circles, whose spacing is the weight of the tail; and once with **all cases on one scale** (`check_kernel_cases_same_scale_{fit}.png`, `..._habitat_same_scale_{fit}.png`, `..._epi_same_scale_{fit}.png`), where one window (the 90 % distance of the widest case on its last day, so the figure is zoomed into the 90 % rather than out to the 99 %), one **cell size** and one colour scale hold for every row. The chain itself cannot run on a common grid — a 1209 km kernel window is not computable at 0.8 km — so the finished surfaces are re-gridded for drawing: a row computed more finely is summed into the common cells, a row computed more coarsely is drawn in blocks of its own cell size, and nothing is interpolated. The second kind is comparable pixel for pixel, at the price of the compact cases being a few cells wide and the widest being visibly blocky; `--sharedzoom=`, `--sharedcells=` and `--shareddecades=` move its window, its grid and its colour range. The field is synthetic and identical for all four species — not a habitat model, and no relation to any species; the real maps enter at 05 and 07. The epidemiology is the estimated, uncalibrated table of 01, so each species runs for its own 4–5 day window. Also **asserts** the kernel machinery against independent references: `conv_fft` vs a direct convolution, a delta kernel, the kernel's total mass vs the analytic truncated CDF, and the kernel matrix vs a Monte Carlo draw. It exits non-zero if any of them disagrees. The CSV carries the radial quantiles of every case and day, `q95_km` among them. Needs 04 and 01 | `kernels/step_stats/{step_hash}/check_kernel_cases*.png`, `check_kernel_cases_{fit}.csv` |
+| `check_5_kernel_cases.R` | the kernel chain, days 1–5, for the four contrasting species of check_9 (its own pick with `--ownpick`, named with `--species=`): small vs large daily step, rarely vs often changes roost. Single point start, blank grid, so the two numbers that drive the spread (kernel window and `stay_share`) can be seen separately. Three steps, each adding one layer: **step 1** the kernel alone, **step 2** + a habitat field applied once a day as in 07, **step 3** + the epidemiology (own day count per species, days drawn at weight × probability, so latent days are blank; the panel titles give the infectious fraction of the day and the weight *W = P·I·f* separately). Steps 2–3 end each row with a panel of the habitat field. Each step is drawn **twice**, six figures in all: once **per case** (`check_kernel_cases*.png`), every row on its own window and colour scale — the only way to see a species whose surface is orders of magnitude smaller than its neighbour's, and carrying the 90 %, 95 % and 99 % circles, whose spacing is the weight of the tail; and once with **all cases on one scale** (`check_kernel_cases_same_scale_{fit}.png`, `..._habitat_same_scale_{fit}.png`, `..._epi_same_scale_{fit}.png`), where one window (the 90 % distance of the widest case on its last day, so the figure is zoomed into the 90 % rather than out to the 99 %), one **cell size** and one colour scale hold for every row. The chain itself cannot run on a common grid — a 1209 km kernel window is not computable at 0.8 km — so the finished surfaces are re-gridded for drawing: a row computed more finely is summed into the common cells, a row computed more coarsely is drawn in blocks of its own cell size, and nothing is interpolated. The second kind is comparable pixel for pixel, at the price of the compact cases being a few cells wide and the widest being visibly blocky; `--sharedzoom=`, `--sharedcells=` and `--shareddecades=` move its window, its grid and its colour range. The field is synthetic and identical for all four species — not a habitat model, and no relation to any species; the real maps enter at 05 and 07. The epidemiology is the estimated, uncalibrated table of 01, so each species runs for its own 4–5 day window. Also **asserts** the kernel machinery against independent references: `conv_fft` vs a direct convolution, a delta kernel, the kernel's total mass vs the analytic truncated CDF, and the kernel matrix vs a Monte Carlo draw. It exits non-zero if any of them disagrees. The CSV carries the radial quantiles of every case and day, `q95_km` among them. Needs 04 and 01 | `kernels/step_stats/{step_hash}/check_kernel_cases*.png`, `check_kernel_cases_{fit}.csv` |
 | `check_6_roost_chain.R` | checks the **chained** roost kernel against the tracking data: Monte-Carlo-chains `K_roost = (1-stay)·K + stay·δ` for lags 1…`n_days_max` and compares its q90 against the roost displacement 04 measured at the same lag. Lag 1 is calibration (`stay_share` is fitted on it); lags ≥ 2 are out of sample. Exits non-zero if the out-of-sample median ratio leaves [0.5, 2.0]. Species whose observed q90 is under one grid cell are flagged `below_grid` and left out of the verdict. Needs 04 | `kernels/step_stats/{step_hash}/roost_chain_check_*` |
 | `check_7_stay_km_sensitivity.R` | asks whether `stay_km` is the right value. The observed roost displacement does not depend on it, so it can be chosen by measurement: for each candidate threshold it recomputes `stay_share` from the raw lag-1 displacements, re-chains as check_6 does, and scores the modelled q90 against the observed one at lags >= 2. Does **not** assert - it is a sweep, not a pass/fail. The value in use is always included in the sweep. `--stay=` a comma-separated list of km, `--draws=`. Needs 04 | `kernels/step_stats/{step_hash}/stay_km_sensitivity_*` |
 
-Checks 1–3 run with `run_site.sh … --layers`; checks 4, 5 and 6 are run by hand.
+| `check_8_water_patches.R YEAR` | wetlands as **contiguous cells**: the wet rule of 03 (PROBA seasonal + permanent 2019, `wet_min_share_pct`, land only) applied to the region, then `terra::patches` with `directions`. **`--ramsar=none` by default** — any wetland counts, designated or not (open questions 1.1 / 1.5, answered 2026-12-23); `--ramsar=active` cuts the water to this run's Ramsar site (as 05–07 select their start cells) and `--ramsar=all` to every site in the region, each writing its own file name so the three cannot be confused. One row per patch — cells, area, wet area, centroid, wettest cell, site label, `touches_site_edge`, `on_region_edge`; `--minarea=` drops small patches. At Doñana: **402 patches** over the region (largest 570 cells / 390 km², the marismas), of which only 209 cells in 46 patches fall inside the Ramsar polygon | `layers/{region}/[ramsar_]water_patches{w}_proba2019.{tif,csv}`, `..._cells.csv`, `plots/` |
+| `check_9_case_species.R` | the **four case species**, chosen once and written down: short / long max step (the kernel window under the current `tail_rule`, not the raw largest step) and high / low roost fidelity (`stay_share`). Eligible = enough steps and individuals, a kernel fit, a suitability map for `hsm_month`, and with `--start=lon,lat` a suitability actually **defined at that point** (without it case 1 was *Tetrao urogallus*, which cannot be dispersed from Doñana at all). Taken greedily in that order, so the four are always distinct. check_5 and check_10 read the file instead of choosing for themselves | `kernels/step_stats/{step_hash}/case_species_{fit}.csv` |
+| `00_start_chain_functions.R` | *(not run)* everything the two start-surface checks must do **identically**: the kernel-only day `conv_day_kernel()` (convolve, normalise, drop below `min_p`, trim, normalise — `conv_day()` cannot be used because it masks with the suitability raster even at `weight = FALSE`), the quantiles and the containment contours, the chain `run_chain()`, and the three figure builders. Sourced by check_10 and check_11, which differ only in their start surface. Contours are **50 % solid, 90 % dashed, 99 % dotted** and the zoom cuts to **90 %** (user, 2026-12-23) | — |
+| `check_10_start_point.R YEAR --start=lon,lat` | the **kernel alone from ONE PIXEL**, for the four species of check_9 on the real grid: the single cell holding the coordinate, probability 1. **No habitat suitability** (user, 2026-12-23) — no weighting, no suitability mask and therefore no land mask, so probability spreads over sea exactly as the fitted kernel says; that is the point, and it is why these surfaces are not the model's. Everything else is 07's (two-level chain, tail cut, the species' own day count from 01). **Two figures per species**: the maps, one row on a shared window with the three contours and a zoom row cutting each day to its own 90 % region; and **where each day starts from** (`*_daystart_*`), rebuilt on 2026-12-23 as **one column per day and three rows**: the roost surfaces roost₀ → roost₁ → roost₂ … (the chain, left to right), under each of them the reach surface that roost produces (`↓ K_move`, marked a dead end), and the roost surfaces again on **one shared zoom window** with the day's reach 90 % ring in cyan on top — which is the only place the two-step day is visible rather than asserted. It answers "if day 1 starts from one pixel, what does day 2 start from?" (the roost surface, *not* the day's map); written out, with the three start surfaces and worked numbers, in [`../docs/start_surfaces.md`](../docs/start_surfaces.md). `--species=`, `--days=`, `redraw` | `checks/{site}/start_point/{stamp}_{point}/` |
+| `check_11_start_wetland.R YEAR --start=lon,lat` | the same chain and the same two figures **from ONE WETLAND**: every cell of the connected check_8 patch the coordinate falls in, weighted as 07 weights its start cells. `--ramsar=none\|active\|all` picks which check_8 layer to read and must match how check_8 was run; `--whole-site` uses 03's wet cells of the Ramsar site instead, which is what 07 actually convolves (at Doñana 209 cells in 46 disconnected patches — a different question, hence not the default). `--compare` prints, day by day, the 90 % distance against check_10's table for the same coordinate: the ratio is what spreading the start over X pixels buys, and it falls to 1 as the kernel outgrows the wetland | `checks/{site}/start_wetland/{stamp}_{point}/` |
+| `check_12_synthetic_kernels.R` | writes a **synthetic kernel set**: four invented species whose true daily-step distribution and true roost fidelity are known — long / short max step × high / low roost fidelity (user, 2026-12-23) — in the shape of `data/kernels`, so the kernel half of the model can be run against a known answer. High fidelity = the roost coordinate never changes (04 measures `stay_share` = 1); low fidelity = the roost moves every night, by a distance drawn from the same excursion kernel conditioned on exceeding `stay_km`, so `stay_share` = 0 exactly. Distances are lognormal (median 25 km / 0.8 km, `sdlog` 0.9) truncated at `L_km`; the five families are refitted to the draws by **maximum likelihood** with an AIC/2 stand-in for `elpd_loo` — not Stan, not LOO — and `synthetic_kernel_truth.csv` puts drawn and recovered parameters side by side. A `stay_share` of 1 is refused by `kernel_matrix()` (`stay` must be < 1), so the high-fidelity cases stop 07 and check_5; `--maxstay=0.999` writes a set that runs the whole way through. `--out=`, `--ind=`, `--cycles=`, `--seed=`. Read by 04, check_5, check_6, check_7 through `--kernels=DIR` | `spillover/local/kernels_synthetic/` (not under `results/`) |
+
+Checks 1–3 run with `run_site.sh … --layers`; checks 4 to 12 are run by hand.
+
+`--kernels=DIR` (00_settings.R) puts another kernel folder of the same shape in
+the place of the delivered one for one run — it exists for check_12's synthetic
+set. Such a set has no suitability maps, so the species list stops requiring one
+(`kernel_require_hsm`), and its folder names change `kernel_set` and therefore
+`step_hash`, so it writes into its own step folder and cannot overwrite the
+statistics of the real kernels. 05 and 07–13 still cannot run on it: there are no
+suitability maps, abundances or WNV parameters for invented species. check_5's two
+step-3 figures are skipped when no case has WNV parameters (every surface would be
+weighted 0, and the log colour scale has no range to draw).
+
+Checks 8–11 are a chain of their own: **check_8 → check_9 → check_10 and
+check_11**, and the last two stop with the command to run if anything upstream
+is missing. check_10 and check_11 are twins — one pixel and one wetland — split
+out of the single `check_10_point_vs_wetland.R` on 2026-12-23 (user) so that each
+start surface has its own script; everything they must do identically lives in
+`00_start_chain_functions.R`, and they take the same `--start=lon,lat`, so
+running both from one coordinate and then `check_11 … --compare` is the
+point-versus-wetland comparison the old script drew as two rows.
 
 `spillover/scripts/reserve/` holds three retired scripts, kept because the record
 is never deleted and read by nothing: the two Copernicus CLMS scripts
@@ -194,26 +223,75 @@ real table — running it used to overwrite the estimates and stop the pipeline.
 
 ## Where a run's output goes
 
-Since 2026-12-19 every model run writes into its own folder:
+**One run is one folder** (changed 2026-12-23, see the decision log). The folder
+is named after the moment the run started and carries the settings hash:
 
 ```
-spillover/results/kernels/step_stats/{step_hash}/     04  (per species, region-independent)
-spillover/results/kernels/{region}/{run_hash}/        05, 06
-                                   .../days/       07, 11
-                                   .../community/  08, 09, 13
-                                   .../urban/      10   (02's layers stay in spillover/results/urban/)
-                                   .../figures/    12
-spillover/results/epidemiology/                       01  (one table for every site)
-spillover/results/wetness_shares/{region}/            reserve/copernicus_wetness_1km.R
+spillover/results/kernels/step_stats/{step_hash}/            04, check_9 (a CACHE of the kernel set, meant to be rewritten)
+spillover/results/kernels/{site}/runs/{stamp}_{run_hash}/    05, 06   stamp = YYYY-MM-DD_HHMM
+                                    .../days/                07, 11
+                                    .../community/           08, 09, 13
+                                    .../urban/               10   (02's layers stay in spillover/results/urban/)
+                                    .../figures/             12
+                                    .../run_settings.csv     the settings behind the hash
+                                    .../run_log.csv          which script wrote here, when, with which arguments
+spillover/results/kernels/{site}/runs_index.csv              every run on disk, newest first
+spillover/results/checks/{site}/{check}/{stamp}_{what}/      check_10, check_11 (a check is NOT a run)
+spillover/results/checks/kernels/{check}/{stamp}_{fit}/      check_5, check_6, check_7
+spillover/results/epidemiology/                              01  (one table for every site)
+spillover/results/wetness_shares/{region}/                   reserve/copernicus_wetness_1km.R
 ```
+
+Why it changed: the folder used to be named after `run_hash` ALONE, i.e. after
+the settings, so *same settings* meant *same folder*. A two-species test, a
+partial rerun, a redraw and the full 99-species run all wrote into one place and
+replaced each other's statistics tables and figures, and since `species` is
+deliberately not hashed a test could not be told from a production run
+(user, 2026-12-23: *"now I have in one folder results of multiple runs and I can
+only assume that they come from a different run because of the timestamp"*).
+The hash still does its job — it is in the name, and a step never joins a run
+built with other settings — but it no longer decides whether two runs share a
+folder.
+
+**A run folder's name** is `{YYYY-MM-DD_HHMM}_{run_hash}`, plus `_subNsp` when
+`--species=` restricted the run and `_{label}` when `--label=` was given, e.g.
+`2026-12-23_0940_r00b900_sub1sp_layouttest`. The folders sort chronologically,
+and two folders whose hash matches are the same model.
+
+**Which folder a script uses** is decided by the role it declares before
+sourcing `00_settings.R` (`run_role`), because only the script knows whether it
+starts a run or joins one:
+
+| role | scripts | what it does |
+|:--|:--|:--|
+| `new` | 05, 07 | creates a folder; 07 run twice is two folders, never a mix |
+| `attach` | 06, 09, 10, 11, 12, 13 | joins the NEWEST run whose settings hash matches, and that holds what it needs (`run_needs`: 09 and 11 need `days/`, 10, 12, 13 need `community/`) |
+| `attach_or_new` | 08 | joins one if there is one, otherwise starts one — 08 reads nothing that 07 writes |
+| `check` | the check scripts | no run folder at all: `check_dir()` gives each invocation its own folder under `results/checks/` |
+| `none` | 01, 02, 03, 04, 14 | `run_dir` and its subfolders are **not defined**, so these cannot write into a run by accident |
+
+Every step prints the folder it is using as its first line of output, and
+appends a row to that folder's `run_log.csv` (time, script, arguments, species
+count), so what a folder contains is written down rather than inferred from file
+timestamps.
+
+Overrides, in this order: `--run=ID` (an id under `runs/`, or one of the old
+hash folders, so earlier results stay reachable) · `E4W_RUN_ID`, which
+`run_site.sh` exports so that one driver call is one folder across its ten R
+processes · `--new-run` to force a fresh folder where the role would join one ·
+`--label=WORD` to name a new folder.
+
+`runs_index.csv` next to the run folders lists every run on disk — id, settings
+hash, site, outbreak date, species count, whether it was a `--species=` test,
+how many day and community rasters it holds — including the pre-2026-12-23
+folders named by hash alone, which are left exactly where they are.
 
 `run_hash` is six characters of a hash over every setting that changes the
 result (`run_settings` in `00_settings.R`), and each folder carries a
-`run_settings.csv` listing them in full. Same settings → same folder, so a rerun
-is a true rerun; change `tail_rule`, `suit_step`, `kernel_pick` or anything else
-in that list and the output lands somewhere new instead of silently overwriting.
-`step_hash` covers only what 04 depends on, so changing e.g. `suit_step` does
-not force it to run again.
+`run_settings.csv` listing them in full. Change `tail_rule`, `suit_step`,
+`kernel_pick` or anything else in that list and no later step will join that
+run by mistake. `step_hash` covers only what 04 depends on, so changing e.g.
+`suit_step` does not force it to run again.
 
 Both hashes changed twice on 2026-12-21: first when the suitability
 normalisation changed and `use_epi`, `n_days_max`, `yr`, the epidemiology
@@ -229,8 +307,9 @@ path changed nothing. The paths are still written into `run_settings.csv`
 For the default Doñana settings `step_hash` is now **rfc291e** and `run_hash`
 **r00b900** (both moved on 2026-12-22 with the epidemiology: the table is hashed
 by content, `epi_missing` is new, and `n_days_max` 14 → 6 is part of the step
-hash). No folder for `r00b900` exists yet. Folders from before are orphaned — still on disk, still valid for
-the settings that made them, but nothing in the current pipeline reads them.
+hash). Folders from before are still on disk and still valid for the settings
+that made them; `runs_index.csv` lists them beside the new ones, and `--run=` can
+still point a step at one of them.
 **Doñana has to be re-run**, 04 included (04 is cheap, about 30 seconds; 07
 onwards at the full species count is the long part).
 
@@ -382,7 +461,7 @@ day 1, always, the shortest latent period being 1.57 days — the absolute surfa
 is zeros, which is the right answer.
 
 **The weighting is not part of `run_hash`.** The per-species surfaces do not
-depend on it, so all weightings share a run folder and every file of 09–12
+depend on it, so all weightings share one run folder and every file of 09–12
 carries the tag instead (`community_ap_…`, `urban_arrival_{fit}_{src}_ap.csv`,
 `run_summary_…_ap.png`). The envelope is now `community_envelope_{tag}_…`, so
 envelopes written before 2026-12-21 are orphans.
@@ -422,7 +501,8 @@ code (`wet_source`, `wet_esri_rule`) and `check_4` re-measures the difference.
 Layer names carry the rule — `esri2020`, `esrimean2017_2023`,
 `esri5of7_2017_2023`, `proba2019`, `copernicus2018` — and `wet_tag()` builds
 them everywhere, so two definitions cannot be mixed. The wet settings are part
-of `run_hash`, so changing them produces a new run folder.
+of `run_hash`, so a run made with other wet settings is never joined by a later
+step.
 
 ## Decisions
 

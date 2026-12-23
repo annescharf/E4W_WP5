@@ -87,7 +87,14 @@ yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L
 
 # species, site_pattern, sl_var, nsd_filter, n_days, hsm_set, hsm_month,
 # days_dir, com_dir, out_dir, eu_file: 00_settings.R
+# Which run folder this step writes into: see "ONE RUN = ONE FOLDER" in
+# 00_settings.R. "attach" = join the newest run with these settings (--run=ID to pick another)
+run_role <- "attach"
+run_needs <- c("days")   # the run must already hold this
 source(file.path("spillover", "scripts", "00_settings.R"))
+# one line in the run folder's run_log.csv: what made it, when, with which
+# arguments (00_settings.R, "ONE RUN = ONE FOLDER")
+log_run_step("09_community_surface.R")
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))   # select_site(), species_palette()
 
 #-------------------------------------------------------------------------------
@@ -125,10 +132,10 @@ dir.create(com_dir, recursive = TRUE, showWarnings = FALSE)
 write_run_settings(dir = run_dir, settings = run_settings, hash = run_hash,
                    extra = list(n_species = length(species),
                                 species_hash = hash_of(sort(species))))
-fwrite(data.table(run_hash = run_hash, species = sort(species)),
+fwrite(data.table(run_hash = run_hash, run_id = run_id, species = sort(species)),
        file.path(com_dir, "community_species.csv"))
 cat(sprintf("run %s: community of %d species (list in %s)\n",
-            run_hash, length(species), file.path(com_dir, "community_species.csv")))
+            run_id, length(species), file.path(com_dir, "community_species.csv")))
 
 # ---- days per species and weights ---------------------------------------------------
 # use_epi: each species runs for its own number of days (until its infectious
@@ -333,7 +340,7 @@ for (dd in seq_len(n_days_run)) {
                             max_reach_km = if (length(ok)) max(d_v[ok]) else NA_real_)
 }
 stats <- rbindlist(stats)
-stats[, `:=`(run_hash = run_hash, weighting = wtag, n_species = length(species),
+stats[, `:=`(run_hash = run_hash, run_id = run_id, weighting = wtag, n_species = length(species),
              species_hash = hash_of(sort(species)))]
 contrib <- rbindlist(contrib)[!is.na(band)]
 fwrite(stats, file.path(com_dir, sprintf("community_%s_stats_%s_hsm%s_%02d.csv", wtag, fit_id, hsm_set, hsm_month)))

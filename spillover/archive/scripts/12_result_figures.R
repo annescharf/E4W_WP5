@@ -105,7 +105,14 @@ arg_val <- function(name, default) {
 # "15 July 2025", for the same run.
 invisible(suppressWarnings(Sys.setlocale("LC_TIME", "C")))
 
+# Which run folder this step writes into: see "ONE RUN = ONE FOLDER" in
+# 00_settings.R. "attach" = join the newest run with these settings (--run=ID to pick another)
+run_role <- "attach"
+run_needs <- c("community")   # the run must already hold this
 source(file.path("spillover", "scripts", "00_settings.R"))
+# one line in the run folder's run_log.csv: what made it, when, with which
+# arguments (00_settings.R, "ONE RUN = ONE FOLDER")
+log_run_step("12_result_figures.R")
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
 # which days get a map in fig 1. Default: three days spread over the run, chosen
@@ -141,7 +148,7 @@ n_sp        <- length(run_species)
 n_days_run  <- max(com$day)
 site_name   <- if ("start_site" %in% names(st)) st$start_site[1] else "the outbreak site"
 cat(sprintf("run %s: %d species, %d days, site %s\n",
-            run_hash, n_sp, n_days_run, site_name))
+            run_id, n_sp, n_days_run, site_name))
 
 com_file <- function(dd) file.path(com_dir, sprintf("community_%s_%s_hsm%s_%02d_day%d.tif",
                                                     wtag, fit_id, hsm_set, hsm_month, dd))
@@ -158,7 +165,9 @@ foot <- paste0(
   # them printed "each species counts equally" on an epi-weighted run
   weight_sentence(), "\n",
   sprintf("Run %s - kernel fit %s, %s, habitat suitability %s month %02d, start cells %s. Day 1 = %s.",
-          run_hash, fit_id, tail_rule_label(), hsm_set, hsm_month, wet_source_label(yr),
+          # the folder name, not the settings hash: a figure must say which run
+          # it came from, and since 2026-12-23 that is a folder per run
+          run_id, fit_id, tail_rule_label(), hsm_set, hsm_month, wet_source_label(yr),
           format(day_date(1), "%d %B %Y")))
 
 theme_fig <- function(base = 12) {
@@ -715,3 +724,8 @@ for (f in figs) {
 }
 if (!length(written)) stop("no figure could be drawn - run 07, 09 (and 10) first")
 cat(sprintf("\n%d figure(s) in %s\n", length(written), fig_dir))
+
+# refresh the index of runs now that this one has its rasters, so
+# {site}/runs_index.csv is true without anyone running anything else
+write_runs_index()
+cat("this run: ", run_dir, "\n", sep = "")

@@ -45,7 +45,14 @@ args <- grep(pattern = "^--", x = commandArgs(trailingOnly = TRUE),
              value = TRUE, invert = TRUE)
 yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L   # same default as 10
 
+# Which run folder this step writes into: see "ONE RUN = ONE FOLDER" in
+# 00_settings.R. "attach" = join the newest run with these settings (--run=ID to pick another)
+run_role <- "attach"
+run_needs <- c("days")   # the run must already hold this
 source(file.path("spillover", "scripts", "00_settings.R"))
+# one line in the run folder's run_log.csv: what made it, when, with which
+# arguments (00_settings.R, "ONE RUN = ONE FOLDER")
+log_run_step("11_run_summary.R")
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
 #-------------------------------------------------------------------------------

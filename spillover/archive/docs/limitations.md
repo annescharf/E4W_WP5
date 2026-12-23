@@ -54,8 +54,14 @@ have **decided to live with**; something still to be decided is an entry in
   tracking is central/eastern European and none Iberian; we assume the movement
   scales transfer (2.9).
 - **Species naming is not reconciled** across suitability maps, abundance tables
-  and kernels; four species have suitability maps under two names and are
-  currently double-counted (6.1).
+  and kernels; four species are **dropped from every run by their spelling
+  alone** — *Larus ridibundus*, *L. melanocephalus*, *L. genei* and
+  *L. audouinii*, which the maps, the abundance tables and the viraemia curves
+  file under *Chroicocephalus* / *Ichthyaetus* (6.1). (Corrected 2026-12-23:
+  this entry said they were double-counted. Checked on the files — no suitability
+  map exists under the *Larus* spelling, so `kernel_species()` never picks them
+  up: 99 of the 191 kernel species have a July 2025 map, 103 would have one with
+  the synonyms applied.)
 
 ## What the movement model leaves out
 

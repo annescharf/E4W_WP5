@@ -154,6 +154,11 @@ suppressPackageStartupMessages({
   library(patchwork)
 })
 
+# A check is not a run, and its report is not a cache: every invocation writes
+# into its own folder under spillover/results/checks/kernels/{check}/{stamp}/
+# (00_settings.R, check_dir()). What it READS - 04's tables - stays in
+# step_dir, which is a cache of the kernel set and is meant to be rewritten.
+run_role <- "check"
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
@@ -213,6 +218,10 @@ if (!surface %in% c("reach", "roost"))
 
 st <- step_stats(fit_id = fit_id)     # 04: window radius input and stay_share
 cat(sprintf("04 table: %d species (%s)\n", nrow(st), step_dir))
+# this invocation's own folder for the figures and the table (changed 2026-12-23:
+# they used to overwrite the previous invocation's inside step_dir)
+out_check <- check_dir(check = "kernel_cases", what = fit_id, site = "kernels")
+cat("writing this check into:", out_check, "\n")
 
 # ---- assertions on the kernel machinery ------------------------------------------
 # Without these, the script would draw whatever kernel_matrix() and conv_fft()
@@ -287,13 +296,33 @@ cat("kernel machinery OK\n\n")
 
 # ---- pick the four cases ---------------------------------------------------------
 sp_arg <- arg_val("species", NA_character_)
+# check_9 writes the four cases down so that every exercise uses the same four
+# (short / long max step, high / low roost fidelity - the same four corners this
+# script used to pick for itself). If that file is there it wins over the
+# selection below, unless --species= names the species outright or --ownpick is
+# passed. Without it nothing changes: the choice is made here as before.
+case_file <- file.path(step_dir, sprintf("case_species_%s.csv", fit_id))
+if (is.na(sp_arg) && file.exists(case_file) && !("--ownpick" %in% args)) {
+  cs <- data.table::fread(case_file)
+  miss <- setdiff(cs$species, st$species)
+  if (length(miss)) {
+    warning("check_9's case species are not all in the 04 table (", paste(miss, collapse = ", "),
+            ") - choosing here instead")
+  } else {
+    sp_arg <- paste(cs$species, collapse = ",")
+    cat("the four cases come from ", case_file, " (check_9); --ownpick ignores it\n", sep = "")
+  }
+}
 if (!is.na(sp_arg)) {
   chosen <- trimws(strsplit(sp_arg, ",")[[1]])
   miss <- setdiff(chosen, st$species)
   if (length(miss))
     stop("not in the 04 table: ", paste(miss, collapse = ", "),
          "\n  (04 only writes the species of `species` in 00_settings.R)")
-  cases <- data.table(case = sprintf("case %d", seq_along(chosen)), species = chosen)
+  cases <- data.table(case = if (exists("cs", inherits = FALSE) &&
+                                 identical(chosen, cs$species)) cs$case else
+                               sprintf("case %d", seq_along(chosen)),
+                      species = chosen)
 } else {
   # the window radius is what the chain actually uses, not max_step_km itself:
   # it is `tail_rule` applied to the observed steps, so it is the honest measure
@@ -570,7 +599,7 @@ runs_epi   <- lapply(seq_len(nrow(cases)), function(i)
 stats <- rbindlist(lapply(c(runs_plain, runs_hsm, runs_epi),
                          function(r) rbindlist(lapply(r, `[[`, "stats"))))
 
-csv_file <- file.path(step_dir, sprintf("check_kernel_cases_%s.csv", fit_id))
+csv_file <- file.path(out_check, sprintf("check_kernel_cases_%s.csv", fit_id))
 fwrite(stats, csv_file)
 cat("\nwritten: ", csv_file, "\n", sep = "")
 print(stats[, .(case, species, day, cell_km = round(cell_km, 3),
@@ -916,8 +945,22 @@ figs <- list(list(runs = runs_plain, hab = FALSE, stp = 1L, tag = "",         sh
              list(runs = runs_plain, hab = FALSE, stp = 1L, tag = "_same_scale",          shared = TRUE),
              list(runs = runs_hsm,   hab = TRUE,  stp = 2L, tag = "_habitat_same_scale",  shared = TRUE),
              list(runs = runs_epi,   hab = TRUE,  stp = 3L, tag = "_epi_same_scale",      shared = TRUE))
+# If NOT ONE of the four species is in the WNV table, every day of step 3 is
+# weighted 0 (epi_missing = "zero") and every step-3 surface is identically
+# zero: there is nothing to draw, and the colour scale - log10 of the values -
+# fails on the empty range rather than on a blank panel. That is the synthetic
+# kernel set of check_12, whose invented species have no epidemiology. Say so
+# and leave the two step-3 figures out, instead of stopping after the first four
+# have been written.
+if (all(stats[step == 3L, epi_weight] %in% c(0, NA_real_))) {
+  cat("\nnone of the cases has WNV infection parameters, so every step-3 surface is\n",
+      "weighted 0: the two epidemiology figures are skipped (steps 1 and 2 are unaffected).\n",
+      sep = "")
+  figs <- Filter(function(f) f$stp != 3L, figs)
+}
+
 for (f in figs) {
-  png_file <- file.path(step_dir, sprintf("check_kernel_cases%s_%s.png", f$tag, fit_id))
+  png_file <- file.path(out_check, sprintf("check_kernel_cases%s_%s.png", f$tag, fit_id))
   n_col <- max(vapply(f$runs, length, integer(1))) + as.integer(f$hab)
   ggsave(filename = png_file, plot = make_fig(f$runs, f$hab, f$stp, shared = f$shared),
          width = 2.6 * n_col + 1.2, height = 3.2 * nrow(cases) + 1.8,

@@ -214,6 +214,9 @@ directions    <- 8L             # 8 = queen (sides or corners), 4 = rook (sides 
 ramsar_min_cover_pct <- 50
 
 # Wet parts = Ramsar cells whose wet share (water + wetland) is >= wet_min_share_pct.
+# The SOURCE below was decided (answered question 1.2); the thresholds here
+# (wet_min_share_pct, ramsar_min_cover_pct, wet_land_only) are assistant defaults
+# nobody confirmed - open question 7.7.
 # These cells are the starting points of the dispersal simulation.
 #   "esri"       : Esri IO LULC shares of HSM 05a, classes wet_esri_classes, year of
 #                  the run. Only for testing: Esri "flooded vegetation" misses most
@@ -279,6 +282,24 @@ wet_land_only        <- TRUE
 #     9_distance_fits_loo_comparison.csv  LOO ranking of the five kernel families
 kernel_dir   <- file.path("spillover", "data", "kernels")
 
+# --kernels=DIR puts another kernel folder of the same shape in its place, for
+# one run. It exists for the SYNTHETIC set of check_12 (four invented species
+# whose true kernel and true roost fidelity are known), so that 04, check_5,
+# check_6 and check_7 can be run against a known answer:
+#   Rscript spillover/scripts/04_kernel_step_stats.R --kernels=spillover/local/kernels_synthetic
+# Such a set has no habitat suitability maps, so the default species list cannot
+# require one (`kernel_require_hsm` below). It is also hashed into `kernel_set`
+# and therefore into `step_hash`, so it writes into its own step folder and
+# cannot overwrite the statistics of the delivered kernels.
+.cli_kern <- grep("^--kernels=", commandArgs(trailingOnly = TRUE), value = TRUE)
+kernel_alt <- length(.cli_kern) > 0
+if (kernel_alt) {
+  kernel_dir <- sub("^--kernels=", "", .cli_kern[1])
+  if (!dir.exists(file.path(kernel_dir, "Studies")))
+    stop("--kernels= names a folder with no Studies/ in it: ", kernel_dir)
+}
+kernel_require_hsm <- !kernel_alt
+
 # Habitat suitability maps, as the HSM pipeline writes them (INT2U 0-1000):
 # hsm_dir/{hsm_set}/{Genus_species}_{MM}.tif. hsm_grid() below makes 03 build its
 # layers on exactly this grid.
@@ -330,7 +351,7 @@ if (!dir.exists(file.path(hsm_dir, hsm_set)))
        ") - available: ", paste(list.dirs(hsm_dir, full.names = FALSE, recursive = FALSE),
                                 collapse = ", "),
        ". Set hsm_set by hand in 00_settings.R to use a run of another year.")
-species      <- kernel_species()
+species      <- kernel_species(require_hsm = kernel_require_hsm)
 
 #-------------------------------------------------------------------------------
 # Weekly abundance (read by 08, which turns it into the weights 09 applies)
@@ -434,6 +455,8 @@ if (!community_weights %in% c("step1", "ap"))
 #   "sum"  the index summed over the distinct abundance cells the wetland covers
 #          (closer to "how many birds are in the wetland", but it mixes the 3 km
 #          eBird cells with the 1 km model grid)
+# "mean" makes A_s an abundance DENSITY, so wetland size drops out of step 2:
+# open question 7.4.
 abundance_stat    <- "mean"
 # v_s, the probability that a bird carries the virus, from All_Species_Merged.xlsx:
 #   "global" global_ratio; "region" the entry of `prevalence_region` in regions_ratios
@@ -492,7 +515,8 @@ n_days_max   <- 6L
 #   "one"  the old fallback: n_days days, fully infectious on each (DANGEROUS -
 #          a bird with no evidence that it amplifies WNV becomes the most
 #          infectious bird in the community)
-# Default chosen by the assistant, nobody having decided it (2026-12-22).
+# Default chosen by the assistant, nobody having decided it (2026-12-22):
+# open question 7.6.
 epi_missing  <- "zero"
 if (!epi_missing %in% c("zero", "one"))
   stop("epi_missing must be 'zero' or 'one', not '", epi_missing, "'")
@@ -664,6 +688,7 @@ use_roost_fidelity <- TRUE
 # apart scores stay_share 0 although it only ever uses two. A threshold scaled to
 # each species' own movement would be defensible and has not been tried.
 # See spillover/docs/roosts.md.
+# ONE global threshold for 191 species, and a pure distance test: open question 7.2.
 stay_km <- 0.5          # a roost move below this counts as "stayed" (~half a cell)
 
 # Which step habitat suitability weights, ONCE per day. The two-level chain of 07
@@ -690,6 +715,9 @@ stay_km <- 0.5          # a roost move below this counts as "stayed" (~half a ce
 # cited slope 1.28 at day 5 as the reason to reject "both"; measured on its own
 # output the chosen setting was compounding harder than the option it rejected.)
 # See the block comment above one_day() in 07_species_days.R.
+# WHICH step suitability weights, and the reachable-set normalisation, are
+# assistant choices (open question 7.3); THAT suitability is the daily weight is
+# answered (3.3, 6.3).
 suit_step <- "roost"
 
 # Species are limited to those with a kernel fitted from real tracking data.
@@ -701,6 +729,7 @@ suit_step <- "roost"
 # for a species missing from the epidemiology table when epi_missing = "one"
 n_days       <- 5L
 # cells below this probability are dropped after each day, to keep the grid finite
+# (the cumulative effect over a 5-day chain has never been measured: question 7.9)
 min_p        <- 1e-12
 
 # (hsm_dir, hsm_set and hsm_month are set at the top of this section, because the
@@ -744,6 +773,8 @@ suburb_min_km2  <- 5                 # built area of a patch to count as a town
 
 # levels of probability reported as "reached" (there is no single arrival date:
 # the model gives a probability, so the level has to be named in every figure)
+# The three levels, and the fact that SMOD 11 and 10 fall into none of the three
+# class sets above (so the shares do not sum to 1), are ours: open question 7.8.
 urban_levels <- c(0.001, 0.01, 0.05)
 
 #-------------------------------------------------------------------------------
@@ -881,12 +912,260 @@ run_settings  <- c(step_settings,
                         step_hash = step_hash))
 run_hash      <- hash_of(run_settings)
 
+# 04's tables are a CACHE, not a run: they are a deterministic function of the
+# kernel delivery and the step settings, so the same step_hash always holds the
+# same numbers and rewriting them changes nothing. check_9's case list lives
+# here for the same reason. Everything that is a RESULT goes into a run folder
+# or a check folder below.
 step_dir    <- file.path("spillover", "results", "kernels", "step_stats", step_hash)  # 04
-run_dir     <- file.path("spillover", "results", "kernels", region_name, run_hash)
-kern_dir    <- run_dir                                                          # 05, 06
-days_dir    <- file.path(run_dir, "days")                                       # 07
-com_dir     <- file.path(run_dir, "community")                                  # 08, 09, 13
-arr_dir     <- file.path(run_dir, "urban")                                      # 10
+
+#-------------------------------------------------------------------------------
+# ONE RUN = ONE FOLDER  (05-13), and checks are not runs (check_*)
+#
+# THE PROBLEM THIS SOLVES (user, 2026-12-23: "the way the results are saved is a
+# mess ... now I have in one folder results of multiple runs and I can only
+# assume that they come from a different run because of the timestamp").
+# Until today the folder was named after `run_hash` alone, i.e. after the
+# SETTINGS. Same settings meant the same folder, so a two-species test, a
+# partial rerun, a redraw and the full 99-species run all wrote into one place
+# and silently replaced each other's statistics tables and figures - and since
+# `species` is deliberately not hashed, a test run could not even be told from a
+# production one. `rc3b151` is the evidence: day-1 surfaces from 00:36, days/
+# from 04:01, community from 10:32, figures from the day before.
+#
+# Now: a run folder is named after the MOMENT THE RUN STARTED and carries the
+# settings hash in its name,
+#
+#   spillover/results/kernels/{site}/runs/{YYYY-MM-DD_HHMM}_{run_hash}[_subNsp][_label]/
+#
+# so the folders sort chronologically, two folders with the same hash are the
+# same model, and a test run with --species= says so in its own name. What is
+# inside is unchanged: days/, community/, urban/, figures/, run_settings.csv.
+#
+# WHICH FOLDER A SCRIPT USES. Each script declares a role before sourcing this
+# file (`run_role <- "..."`), because only the script knows whether it starts a
+# run or joins one:
+#   "new"    07, and 05 when nothing else has started a run: CREATE a folder.
+#   "attach" 06, 09-13: join the NEWEST run whose settings hash matches this
+#            script's own, and say which one at the top of the output. A run
+#            built with other settings is never joined - that is what the hash
+#            was for, and it still holds.
+#   "attach_or_new" 08: join one if there is one, otherwise start one - 08 reads
+#            nothing that 07 writes, so it may be the first step of a run.
+#   "check"  the check scripts: no run folder at all, see check_dir() below.
+#   "none"   01-04, 14: run_dir and its subfolders are NOT DEFINED, so a script
+#            that has no business writing into a run cannot do it by accident.
+# Overrides, in this order, for every role but "none":
+#   --run=ID          use exactly this folder (an id under runs/, or one of the
+#                     old hash folders - so earlier results stay reachable)
+#   E4W_RUN_ID        set by run_site.sh, so one driver call is one folder even
+#                     though it starts ten R processes
+#   --new-run         force a fresh folder even where the role would attach
+#   --label=WORD      append a word of your own to a new folder's name
+# Every script that writes into a run appends one line to run_log.csv there
+# (when, which script, which arguments, how many species), so the folder says
+# what made it instead of leaving you to read file timestamps.
+if (!exists("run_role")) run_role <- "none"
+if (!run_role %in% c("new", "attach", "attach_or_new", "check", "none"))
+  stop("run_role must be new, attach, attach_or_new, check or none, not '", run_role, "'")
+
+runs_root   <- file.path("spillover", "results", "kernels", region_name, "runs")
+# where the folders of before 2026-12-23 are: directly under the site, named by
+# the hash alone. Only read, never written to.
+legacy_root <- file.path("spillover", "results", "kernels", region_name)
+run_stamp   <- format(Sys.time(), "%Y-%m-%d_%H%M")
+
+.arg_value <- function(flag, default = NULL) {
+  a <- grep(sprintf("^%s=", flag), commandArgs(trailingOnly = TRUE), value = TRUE)
+  if (length(a)) sub(sprintf("^%s=", flag), "", a[1]) else default
+}
+.arg_flag <- function(flag) flag %in% commandArgs(trailingOnly = TRUE)
+
+# the settings hash recorded inside a folder ("" when it has no run_settings.csv)
+run_dir_hash <- function(d) {
+  f <- file.path(d, "run_settings.csv")
+  if (!file.exists(f)) return("")
+  tab <- try(utils::read.csv(f, colClasses = "character"), silent = TRUE)
+  if (inherits(tab, "try-error") || !"setting" %in% names(tab)) return("")
+  v <- tab$value[tab$setting == "hash"]
+  if (length(v)) v[1] else ""
+}
+
+# one row per run folder on disk, newest first: the id, where it is, its settings
+# hash, whether it was a --species= test, and what it contains. `list_runs()` is
+# also what the index file and the "which runs do I have?" message are built from.
+list_runs <- function(include_legacy = TRUE) {
+  dirs <- if (dir.exists(runs_root))
+    list.dirs(runs_root, full.names = TRUE, recursive = FALSE) else character(0)
+  if (include_legacy && dir.exists(legacy_root)) {
+    old <- list.dirs(legacy_root, full.names = TRUE, recursive = FALSE)
+    dirs <- c(dirs, old[basename(old) != "runs" &
+                        file.exists(file.path(old, "run_settings.csv"))])
+  }
+  if (!length(dirs)) return(data.frame())
+  one <- function(d) {
+    f <- file.path(d, "run_settings.csv")
+    tab <- try(utils::read.csv(f, colClasses = "character"), silent = TRUE)
+    get <- function(k) if (inherits(tab, "try-error") || !k %in% tab$setting) NA_character_
+                       else tab$value[tab$setting == k][1]
+    n_day <- length(list.files(file.path(d, "days"), pattern = "^conv_.*\\.tif$"))
+    n_com <- length(list.files(file.path(d, "community"), pattern = "^community_.*\\.tif$"))
+    data.frame(run_id = basename(d), path = d,
+               hash = run_dir_hash(d), legacy = dirname(d) != runs_root,
+               modified = format(file.info(d)$mtime, "%Y-%m-%d %H:%M"),
+               site = get("region_name"), outbreak_date = get("outbreak_date"),
+               n_species = get("n_species"), species_subset = get("species_subset"),
+               day_rasters = n_day, community_rasters = n_com,
+               stringsAsFactors = FALSE)
+  }
+  out <- do.call(rbind, lapply(dirs, one))
+  out[order(out$modified, decreasing = TRUE), , drop = FALSE]
+}
+
+# the index file next to the runs, refreshed whenever a run is created or joined,
+# so "which runs do I have, and which settings were they?" is one file and not a
+# tour of the folders
+write_runs_index <- function() {
+  r <- list_runs()
+  if (!nrow(r)) return(invisible(NULL))
+  dir.create(legacy_root, recursive = TRUE, showWarnings = FALSE)
+  utils::write.csv(r, file.path(legacy_root, "runs_index.csv"), row.names = FALSE)
+  invisible(r)
+}
+
+.run_name <- function() {
+  sub_tag <- if (length(grep("^--species=", commandArgs(trailingOnly = TRUE)))) {
+    n <- length(strsplit(.arg_value("--species", ""), ",")[[1]])
+    sprintf("_sub%dsp", n)
+  } else ""
+  lab <- .arg_value("--label", "")
+  lab <- if (nzchar(lab)) paste0("_", gsub("[^A-Za-z0-9-]+", "-", lab)) else ""
+  paste0(run_stamp, "_", run_hash, sub_tag, lab)
+}
+
+# `needs` names subfolders the run must actually contain, so 09 does not attach
+# to a run that holds no day surfaces just because it is the newest one.
+resolve_run <- function(role, needs = character(0)) {
+  # --run= is an INSTRUCTION (a typo must fail loudly); E4W_RUN_ID is the
+  # driver's PROPOSAL for the run it is doing - if that folder does not exist
+  # yet and this step only joins runs, it falls through to the newest matching
+  # one instead of failing (run_site.sh --from 11 did exactly that).
+  asked <- .arg_value("--run", "")
+  given <- if (nzchar(asked)) asked else Sys.getenv("E4W_RUN_ID", "")
+  from_env <- !nzchar(asked) && nzchar(given)
+  if (nzchar(given) && !.arg_flag("--new-run")) {
+    d <- if (dir.exists(file.path(runs_root, given))) file.path(runs_root, given) else
+         if (dir.exists(file.path(legacy_root, given))) file.path(legacy_root, given) else
+         if (dir.exists(given)) given else file.path(runs_root, given)
+    if (!dir.exists(d)) {
+      if (from_env && role == "attach") {
+        message("the run named by E4W_RUN_ID does not exist yet (", given,
+                ") - joining the newest run with these settings instead")
+        given <- ""
+      } else if (role != "new" && role != "attach_or_new")
+        stop("--run names a run that does not exist: ", given,
+             "\n  known runs: ", paste(utils::head(list_runs()$run_id, 10), collapse = ", "))
+      else dir.create(d, recursive = TRUE, showWarnings = FALSE)
+    }
+    if (nzchar(given)) return(d)
+  }
+  if (role == "new" || .arg_flag("--new-run")) {
+    d <- file.path(runs_root, .run_name())
+    dir.create(d, recursive = TRUE, showWarnings = FALSE)
+    return(d)
+  }
+  # attach: the newest run with THIS script's settings that holds what is needed
+  r <- list_runs()
+  ok <- if (!nrow(r)) r else r[r$hash == run_hash, , drop = FALSE]
+  if (nrow(ok) && length(needs))
+    ok <- ok[vapply(ok$path, function(d)
+               all(vapply(needs, function(n)
+                     length(list.files(file.path(d, n))) > 0, TRUE)), TRUE), , drop = FALSE]
+  if (!nrow(ok) && role == "attach_or_new") {
+    # 08 is the case: it needs no output of 07, so it may legitimately be the
+    # first step of a run instead of refusing to work
+    d <- file.path(runs_root, .run_name())
+    dir.create(d, recursive = TRUE, showWarnings = FALSE)
+    return(d)
+  }
+  if (!nrow(ok))
+    stop("no run folder to join: no run under ", runs_root, " has the settings of this script",
+         if (length(needs)) paste0(" and a non-empty ", paste(needs, collapse = "/ ")) else "",
+         " (hash ", run_hash, ").\n  Run 07 first, or name one with --run=ID.",
+         if (nrow(list_runs())) paste0("\n  runs on disk: ",
+             paste(utils::head(list_runs()$run_id, 10), collapse = ", ")) else "")
+  ok$path[1]
+}
+
+if (run_role != "none") {
+  run_needs <- if (exists("run_needs")) run_needs else character(0)
+  run_dir   <- if (run_role == "check") NA_character_ else resolve_run(run_role, run_needs)
+  if (run_role != "check") {
+    run_id   <- basename(run_dir)
+    kern_dir <- run_dir                                                       # 05, 06
+    days_dir <- file.path(run_dir, "days")                                    # 07
+    com_dir  <- file.path(run_dir, "community")                               # 08, 09, 13
+    arr_dir  <- file.path(run_dir, "urban")                                   # 10
+    fig_dir  <- file.path(run_dir, "figures")                                 # 12
+  }
+}
+
+# One line per script that writes into a run: what made this folder, when, and
+# with which arguments. Called by 05-13 right after the settings are sourced.
+log_run_step <- function(script, dir = run_dir, note = "") {
+  if (is.null(dir) || is.na(dir)) return(invisible(NULL))
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  f <- file.path(dir, "run_log.csv")
+  row <- data.frame(time = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), script = script,
+                    args = paste(commandArgs(trailingOnly = TRUE), collapse = " "),
+                    run_hash = run_hash, weighting = community_weights,
+                    n_species = if (exists("species")) length(species) else NA_integer_,
+                    note = note, stringsAsFactors = FALSE)
+  utils::write.csv(if (file.exists(f))
+                     rbind(utils::read.csv(f, colClasses = "character"), row) else row,
+                   f, row.names = FALSE)
+  message("run folder: ", dir, "  (", if (file.exists(f)) nrow(utils::read.csv(f)) else 1,
+          " step(s) logged in run_log.csv)")
+  write_runs_index()
+  invisible(f)
+}
+
+#-------------------------------------------------------------------------------
+# Where a CHECK writes (check_*)
+#
+# A check is not a run: it explores one question, often with arguments of its own
+# (a coordinate, a species, a sweep), and two invocations must not overwrite each
+# other. Each invocation gets its own folder, named after the moment it ran plus
+# whatever it varies, under
+#   spillover/results/checks/{site}/{check}/{YYYY-MM-DD_HHMM}[_{what}]/
+# `what` is the check's own tag (a coordinate for check_10, a species, ...).
+# Checks that belong to the kernel set rather than to a site pass site = "kernels".
+check_dir <- function(check, what = "", site = region_name, create = TRUE) {
+  name <- paste0(run_stamp, if (nzchar(what)) paste0("_", what) else "")
+  d <- file.path("spillover", "results", "checks", site, check, name)
+  if (create) dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  d
+}
+
+# The newest folder of an earlier invocation of `check`, for a check that reads
+# what another one wrote (check_11 --compare reads check_10's table). NA when
+# there is none.
+# `must_have` names a file the folder has to contain: the newest folder can be a
+# run that is still going (another session, or a crashed one), and its table is
+# not written until the end - so "newest" alone would point at a folder without
+# the answer in it. With it, the newest FINISHED invocation is returned.
+last_check_dir <- function(check, what = "", site = region_name, must_have = NULL) {
+  root <- file.path("spillover", "results", "checks", site, check)
+  if (!dir.exists(root)) return(NA_character_)
+  d <- list.dirs(root, full.names = TRUE, recursive = FALSE)
+  # endsWith and not grepl: a point tag like "p-63033_+369445" contains "+",
+  # which as a regular expression matches nothing of the sort
+  if (nzchar(what)) d <- d[endsWith(d, paste0("_", what))]
+  if (length(d) && !is.null(must_have))
+    d <- d[file.exists(file.path(d, must_have))]
+  if (!length(d)) return(NA_character_)
+  d[order(file.info(d)$mtime, decreasing = TRUE)][1]
+}
 
 # Write the settings behind a hash, so a run can always be read back. Called by
 # every script that writes into one.

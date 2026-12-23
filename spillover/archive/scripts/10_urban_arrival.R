@@ -79,7 +79,14 @@ yr <- if (length(args) >= 1) as.integer(args[1]) else 2020L
 # urban_smod, suburb_smod, rural_smod, urban_built_pct, urban_min_km2, suburb_min_km2,
 # urban_levels, ghsl_epoch, directions, days_dir, com_dir, urban_dir, ghsl_dir, lc_dir,
 # out_dir, eu_file: 00_settings.R
+# Which run folder this step writes into: see "ONE RUN = ONE FOLDER" in
+# 00_settings.R. "attach" = join the newest run with these settings (--run=ID to pick another)
+run_role <- "attach"
+run_needs <- c("community")   # the run must already hold this
 source(file.path("spillover", "scripts", "00_settings.R"))
+# one line in the run folder's run_log.csv: what made it, when, with which
+# arguments (00_settings.R, "ONE RUN = ONE FOLDER")
+log_run_step("10_urban_arrival.R")
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))   # select_site(), species_palette()
 
 dir.create(urban_dir, recursive = TRUE, showWarnings = FALSE)   # the derived mask
