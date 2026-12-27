@@ -1,13 +1,14 @@
 ### E4Warning
 ### Spillover
-### 02 - Download the external layers: Ramsar sites, PROBA surface water (03), GHSL (10)
+### 01 - Download the external layers: Ramsar sites, PROBA surface water, GHSL
 ### Authors: Anne K Scharf
 ###
 ### Summary:
 ###   Fetches the three data sets the chain needs but does not produce itself, so
 ###   that spillover/data/ can be rebuilt without anyone downloading by hand.
 ###
-###   A. Ramsar site boundaries (RSIS), the wetlands 03 starts from. RSIS serves
+###   A. Ramsar site boundaries (RSIS). NOTHING IN THE LIVE CHAIN READS THESE:
+###      05 starts from data/sample_areas.gpkg, not from Ramsar. RSIS serves
 ###      them from its GeoServer as a zipped shapefile, which is what the
 ###      "Boundaries" link on rsis.ramsar.org produces; the centroids come with
 ###      it because they are small and make a site easy to find on a map. The
@@ -20,7 +21,7 @@
 ###      reads it. Licence: https://ramsar.org/licence-information
 ###
 ###   B. PROBA / Copernicus surface water (Wint 2024, Zenodo 11164943), the wet
-###      start cells of 03 with wet_source = "proba" (the default). Only the two
+###      candidate start cells of 05 (the wet share). Only the two
 ###      1 km percentage layers are taken - seasonal and permanent water, about
 ###      7 MB together. The record is one 446 MB archive that unpacks to about
 ###      950 MB - 100 m rasters and distance-to-water layers that nothing in the
@@ -68,7 +69,7 @@
 ###           spillover/results/urban/download_log.txt
 ###           spillover/data/ghsl/   (the downloaded zips and their contents)
 ###
-###   Order: 02 comes before 03, which reads the Ramsar polygons and the water
+###   Order: 01 comes before 05, which reads the water
 ###   layers. It is a download step, run once and not per site (run_site.sh does
 ###   not call it).
 ###
@@ -76,8 +77,8 @@
 ###   Run it once; 10 then only reads the two cropped outputs.
 ###
 ### Run from the project folder (e4w):
-###   Rscript spillover/scripts/02_download_layers.R
-###   Rscript spillover/scripts/02_download_layers.R --skip=proba,ghsl
+###   Rscript spillover/scripts/01_download_layers.R
+###   Rscript spillover/scripts/01_download_layers.R --skip=proba,ghsl
 
 suppressPackageStartupMessages({
   library(terra)
@@ -91,7 +92,7 @@ source(file.path("spillover", "scripts", "00_settings.R"))
 
 ghsl_release <- "R2023A"      # JRC release
 # ghsl_epoch comes from 00_settings.R and must NOT be defined again here: a local
-# copy would shadow it, so 02 would download one epoch and 10 look for another.
+# copy would shadow it, so 01 would download one epoch and a reader look for another.
 pop_res      <- "30ss"        # "30ss" (~1 km, ~300 MB) or "3ss" (~100 m, several GB)
 timeout_s    <- 3600          # the global files are large
 
@@ -107,7 +108,7 @@ ramsar_sets  <- c(features_published          = "ramsar_sdi:features_published",
                   features_centroid_published = "ramsar_sdi:features_centroid_published")
 ramsar_dir   <- dirname(dirname(ramsar_file))   # spillover/data/ramsar (00_settings.R)
 
-# PROBA surface water: Zenodo record, and the files 03 reads. The .tfw sidecars
+# PROBA surface water: Zenodo record, and the files 05 reads. The .tfw sidecars
 # are not needed (the GeoTIFFs carry their own CRS and extent) but are small and
 # come with the record, so they are taken when they are there.
 proba_record <- "11164943"
@@ -142,7 +143,7 @@ say <- function(...) {
   cat(msg, "\n", sep = "")
   cat(msg, "\n", file = log_file, sep = "", append = TRUE)
 }
-cat("### 02_download_layers.R  ", format(Sys.time()), "\n", file = log_file)
+cat("### 01_download_layers.R  ", format(Sys.time()), "\n", file = log_file)
 
 manual_links <- function() {
   say("")
@@ -209,7 +210,7 @@ if ("ramsar" %in% skip) {
   say("Ramsar sites, RSIS GeoServer:")
   if (!get_ramsar()) {
     say("")
-    say("Without the site polygons 03 cannot find the outbreak wetland.")
+    say("Ramsar is not read by the live chain; 05 uses data/sample_areas.gpkg.")
     quit(save = "no", status = 1)
   }
 }
@@ -221,7 +222,7 @@ if ("ramsar" %in% skip) {
 #   https://zenodo.org/records/{record}/files/{name}?download=1
 # and answers with 403 to clients it takes for robots, which is what a blocked
 # network looks like as well. Either way the script says which files to put where,
-# rather than leaving 02 to fail later on a missing file.
+# rather than leaving 01 to fail later on a missing file.
 
 proba_manual <- function() {
   say("")

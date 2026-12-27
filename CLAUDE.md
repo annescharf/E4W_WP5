@@ -1,7 +1,9 @@
 #Aim
-- intersect habitat suitability and dispersal kernels and estimate where the birds could be after day 1, 2, 3, etc. So for wetland X we choose 1000 random starting points for species Y and make the kernels for day one, these are weighted by habitat suitability. Than from where species Y would most probably be after day 1, choose random 1000 starting points, apply the kernels, weight them by habitat suitability obtaining the places where it would end up in day 2. Do this for all species present at wetland X, for the appropriate amount of days. Idea is to be able to enter any coordinates and number of days and obtain the results. To obtain the community of birds of a specific place, we probably also have to include date somehow. *(Implemented as grid CONVOLUTION, not random starting points — same quantity without the sampling noise, decided 2026-12-15; `06_validate_convolution.R` measures the gap. "The appropriate amount of days" is now each species' own infectious window, 4 or 5 days, from the epidemiology of 01.)*
-- in a second step we would take into account abundances. This way we can compare both approaches. *(Both steps exist since 2026-12-21: same run, different weights, `--weights=step1|ap`; 13 compares them. A third, `apc`, was removed on 2026-12-22 — host competence is now part of both.)*
-- for the deliverable we can than show examples for the selected hotspots or something like this
+- focus on one pixel of a wetland (we will select 3 or 4 specific places). Our starting point is that this pixel has a monofocal detection of WNV. Birds of the community of this pixel get infected and can spread the virus into the surroundings. At some point it will hit with probability X a urban area.
+- we want to describe the probability of virus arriving in the surrounding pixels, and how this evolves over several days (length depending on species and viremic response)
+- we only include species for which we have data for kernels, HSM, abundance and viremic response
+- we first show the process for selected species that differ in movement and roost fidelity, and than we show what happens if we include the entire community.
+- the kernels will be implemented as a convolution
 - scripts should be written in the spillover/scripts folder
 - the folder structure is described in README.md; all scripts run from the top folder (E4W/)
 

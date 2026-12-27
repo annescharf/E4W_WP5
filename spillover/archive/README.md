@@ -29,11 +29,11 @@ arguments, run folders, hashing, the four report sites, how long each step takes
 
 | Script | What it does |
 |---|---|
-| `00_settings.R` | settings shared by every script: sites, dates, paths, `grid_template()`, run hashing |
+| ~~`00_settings.R`~~ | **moved back into `spillover/scripts/` on 2026-12-25** — it holds `grid_template()`, which writes `data/grid_template_1km.tif`, and the paths `02` needs. No longer here |
 | `00_kernel_functions.R` | the dispersal-kernel functions shared by 05–13, incl. the common probability colour scale |
 | `00_start_chain_functions.R` | shared code for the "what does the kernel alone do to a start surface" checks (10, 11) |
-| `01_epi_parameters.R` | WNV infection parameters per species from the estimated viraemia curves; the daily weight `W(s,d) = P·I·f` |
-| `02_download_layers.R` | downloads the external layers (Ramsar, PROBA surface water, GHSL) |
+| ~~`01_epi_parameters.R`~~ | **moved back into `spillover/scripts/` on 2026-12-25** — the one place that checks the delivered WNV table, holds the synonym list and writes the per-species window; `03` and `04` read it. Reduced on the way: the `has_hsm_*` columns (03 supersedes them) and the `epi_missing` fallback are gone. No longer here |
+| ~~`02_download_layers.R`~~ | **moved back into `spillover/scripts/` on 2026-12-25** — it is the only script that obtains anything in `spillover/data/` (Ramsar, PROBA surface water, GHSL). No longer here |
 | `03_ramsar_wetlands.R` | Ramsar sites and their wet parts on the ~1 km grid: the starting cells |
 | `04_kernel_step_stats.R` | per-species step statistics from the raw tracking data (incl. `stay_share`) |
 | `05_kernel_day1_surface.R` | day-1 roost surface per species from the wet parts of one site |

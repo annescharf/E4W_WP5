@@ -1,6 +1,6 @@
 ### E4Warning
 ### Spillover
-### 01 - WNV infection parameters per species, from the estimated viraemia curves
+### 03 - WNV infection parameters per species, from the estimated viraemia curves
 ### Authors: Anne K Scharf
 ###
 ### Summary:
@@ -44,24 +44,44 @@
 ###
 ###   Day 1 is the interval (0, 1]. L is never below 1.57 days in the delivered
 ###   table and L + D never above 4.42, so no species is infectious on day 1 and
-###   none past day 5 - which is the txt's "no need to model more than 5 days".
+###   none past day 5 - comfortably inside the txt's "maximum of 5 or 6 days
+###   post-infection", of which n_days_max takes the upper, 6.
 ###
 ###   NAMES. The source follows a newer checklist than the kernel folders, so 49
-###   of the 191 kernel species do not match on the name alone. `synonyms` below
-###   lists the ones that are the same bird under a changed genus; they are
-###   applied, written into the `epi_species` column and printed. The rest are
+###   of the 191 kernel species do not match on the name alone. The translation
+###   comes from spillover/results/species_names/species_names.csv
+###   (02_species_names.R), not from a list in this file, and is written into the
+###   `epi_species` column and printed. The rest are
 ###   species the delivered table does not cover - non-European birds, mostly
 ###   Neotropical and Nearctic, with some African and Asian hornbills and
-###   vultures - and they are written with NA parameters: 00_settings.R
-###   decides what happens to them (`epi_missing`), this script only reports.
+###   vultures - and they are written with NA parameters. They are simply not
+###   modelled (05 drops them), so this script only reports them.
 ###   Of the 99 species of the July 2025 Donana run, exactly one needed a
 ###   synonym (Ixobrychus minutus = Botaurus minutus) and none is left uncovered.
+###
+###   REDUCED 2026-12-25, when it came out of the archive into spillover/scripts/
+###   (user). Two things of the first build are NOT carried over:
+###     * has_hsm_month / has_hsm_all_months - "does a map file exist". The gate
+###       is now 05_start_pixels.R, which asks the sharper question: does this
+###       species have a suitability VALUE AT THE START PIXEL in the modelled
+###       week? File existence cannot answer that and would read as a second,
+###       looser species list.
+###     * the `epi_missing` fallback - under the one-pixel aim a species without
+###       all four data sets is not modelled at all, so there is nothing to
+###       configure about what a species with no parameters is worth.
+###   What it is FOR, now: it is the one place that (a) checks the delivery, (b)
+###   names the species as the WNV table does, (c) turns L and D into the window
+###   the chain reads.
+###   The curves are uncalibrated and WILL be redelivered; a redelivery should
+###   break this script loudly rather than change numbers quietly in two others.
 ###
 ###   Columns written (in this order):
 ###     species                "Genus species", as the kernel folders spell it
 ###     sp_tag                 "Genus_species", the join key to the HSM file names
-###     epi_species            the name the source table uses (differs for synonyms)
-###     name_match             "exact", "synonym" or "none"
+###     species_ebird_2024     the accepted eBird 2024 name, from the crosswalk
+###     epi_species            the name the WNV table uses (differs where the
+###                            checklists do)
+###     name_match             "exact", "crosswalk" or "none"
 ###     threshold_log10        6
 ###     prob_exceedance        P(s)
 ###     latent_period_days     L(s)
@@ -71,34 +91,27 @@
 ###     auc_excess             AUC above the threshold over the whole window
 ###     infectious_intensity   I(s) = auc_excess / D(s)
 ###     has_kernel_fit         a fitted dispersal kernel exists
-###     has_hsm_month          a suitability map for hsm_month exists - THIS is the
-###                            rule the pipeline selects on (kernel_species())
-###     has_hsm_all_months     all 12 monthly maps exist; information only
 ###     source                 the file the numbers come from
 ###
-###   Input : spillover/data/estimated_WNV_infection_parameters/*.xlsx
+###   Input : spillover/results/species_names/species_names.csv          (02)
+###           spillover/data/estimated_WNV_infection_parameters/*.xlsx
 ###           spillover/data/kernels/Studies/{Genus_species}/   (folder names = the species)
-###           spillover/data/hsm_maps/{hsm_set}/      (for the two has_hsm* columns)
 ###   Output: spillover/results/epidemiology/wnv_epi_parameters_kernel_species.csv
+###           Read by 05_start_pixels.R and by
+###           06_species_spread.R, through epi_weights() in 00_settings.R.
 ###
-###   The simulated placeholder this replaces is still on disk, in
-###   spillover/results/simulated/epidemiology/, and nothing reads it. Do not mix
-###   the two: the placeholder's `incubation_days + transmission_days` is not the
-###   latent period of this table.
 ###
 ### HPC: No. Seconds.
 ###
 ### Run from the project folder (e4w):
-###   Rscript spillover/scripts/01_epi_parameters.R
+###   Rscript spillover/scripts/03_epi_parameters.R
 
 suppressPackageStartupMessages({
   library(data.table)
   library(readxl)
 })
 
-# kernel_dir, hsm_dir, hsm_set, hsm_month, epi_file, epi_source_file: 00_settings.R
-# (sourcing the settings evaluates kernel_species(), which needs the HSM maps; this
-#  script does not use `species` itself and builds its own list from the folders)
+# kernel_dir, epi_file, epi_source_file, n_days_max: 00_settings.R
 source(file.path("spillover", "scripts", "00_settings.R"))
 
 #-------------------------------------------------------------------------------
@@ -106,19 +119,6 @@ source(file.path("spillover", "scripts", "00_settings.R"))
 
 kernel_studies <- file.path(kernel_dir, "Studies")
 
-# Kernel-folder name -> name in the delivered table. Only genus changes of the
-# same bird, each one a standard split or transfer; the epithet is unchanged in
-# every case, which is what makes them safe to apply automatically. Anything not
-# listed here and not matching exactly is reported as uncovered, never guessed.
-synonyms <- c(
-  "Accipiter gularis"    = "Tachyspiza gularis",       # Japanese sparrowhawk
-  "Anthropoides virgo"   = "Grus virgo",               # demoiselle crane
-  "Grus vipio"           = "Antigone vipio",           # white-naped crane
-  "Ixobrychus minutus"   = "Botaurus minutus",         # little bittern
-  "Larus audouinii"      = "Ichthyaetus audouinii",    # Audouin's gull
-  "Larus genei"          = "Chroicocephalus genei",    # slender-billed gull
-  "Larus melanocephalus" = "Ichthyaetus melanocephalus", # Mediterranean gull
-  "Larus ridibundus"     = "Chroicocephalus ridibundus") # black-headed gull
 
 #-------------------------------------------------------------------------------
 # The delivered parameters
@@ -181,15 +181,24 @@ epi <- data.table(species = gsub(pattern = "_", replacement = " ", x = sp_tag),
                   sp_tag = sp_tag, has_kernel_fit = has_fit)
 setorder(epi, species)
 
-# exact first, then the synonym list; anything left over is uncovered
-epi[, epi_species := fifelse(species %in% src$species, species,
-                             unname(synonyms[species]))]
-epi[, name_match := fifelse(species %in% src$species, "exact",
-                    fifelse(!is.na(epi_species), "synonym", "none"))]
-bad_syn <- epi[name_match == "synonym" & !epi_species %in% src$species]
-if (nrow(bad_syn))
-  stop("`synonyms` maps to names the WNV table does not have: ",
-       paste(sprintf("%s -> %s", bad_syn$species, bad_syn$epi_species), collapse = ", "))
+# The name this species has in the WNV table, from the crosswalk
+# (02_species_names.R). This script used to carry an eight-entry synonym list of
+# its own; it was built kernels -> WNV table and then applied, by 05, to the
+# maps and the eBird layers too, which it had never been checked against. It
+# missed Clanga pomarina = Aquila pomarina on the map side. The list is gone:
+# the crosswalk resolves all four deliveries against the eBird 2024 taxonomy and
+# is the only place a name is translated (decision 2026-12-26).
+nm_tab <- read_names()
+epi[, species_ebird_2024 := unname(nm_tab$species_ebird_2024[
+      match(name_key(x = species, names_tab = nm_tab), nm_tab$code)])]
+epi[, epi_species := unname(name_as(x = species, source = "viremia", names_tab = nm_tab))]
+epi[, name_match := fifelse(is.na(epi_species), "none",
+                    fifelse(epi_species == species, "exact", "crosswalk"))]
+no_key <- epi[is.na(species_ebird_2024), species]
+if (length(no_key))
+  stop(length(no_key), " kernel species are not in the crosswalk - it was built ",
+       "from a different kernel delivery. Re-run 02_species_names.R.\n  ",
+       paste(head(no_key, 5), collapse = ", "))
 
 epi <- merge(epi, src[, .(epi_species = species, threshold_log10,
                           prob_exceedance,
@@ -204,24 +213,13 @@ epi <- merge(epi, src[, .(epi_species = species, threshold_log10,
 epi[, infectious_from_day := round(latent_period_days, 6)]
 epi[, infectious_to_day   := round(latent_period_days + infectious_duration_days, 6)]
 
-#-------------------------------------------------------------------------------
-# Habitat suitability maps. TWO flags, because the pipeline and "complete data"
-# are not the same rule: kernel_species() in 00_settings.R selects on hsm_month
-# alone (99 of 191 species in July 2025), while all 12 months is a stricter 82.
-
-hsm_files <- list.files(path = file.path(hsm_dir, hsm_set), pattern = "_[0-9]{2}\\.tif$")
-hsm_all12 <- data.table(tag = sub(pattern = "_[0-9]{2}\\.tif$", replacement = "",
-                                  x = hsm_files))[, .N, by = tag][N == 12L, tag]
-epi[, has_hsm_month := file.exists(file.path(hsm_dir, hsm_set,
-                                             sprintf("%s_%02d.tif", sp_tag, hsm_month)))]
-epi[, has_hsm_all_months := sp_tag %in% hsm_all12]
 epi[, source := basename(epi_source_file)]
 
-setcolorder(epi, c("species", "sp_tag", "epi_species", "name_match", "threshold_log10",
+setcolorder(epi, c("species", "sp_tag", "species_ebird_2024", "epi_species",
+                   "name_match", "threshold_log10",
                    "prob_exceedance", "latent_period_days", "infectious_duration_days",
                    "infectious_from_day", "infectious_to_day", "auc_excess",
-                   "infectious_intensity", "has_kernel_fit", "has_hsm_month",
-                   "has_hsm_all_months", "source"))
+                   "infectious_intensity", "has_kernel_fit", "source"))
 setorder(epi, species)
 dir.create(dirname(epi_file), recursive = TRUE, showWarnings = FALSE)
 fwrite(epi, epi_file)
@@ -229,28 +227,23 @@ fwrite(epi, epi_file)
 #-------------------------------------------------------------------------------
 # What was matched, what was not, and whether it matters for the run
 
-cat(sprintf("\nwritten: %s (%d species; %d matched by name, %d by synonym, %d not covered)\n",
+cat(sprintf("\nwritten: %s (%d species; %d matched by name, %d through the crosswalk, %d not covered)\n",
             epi_file, nrow(epi), sum(epi$name_match == "exact"),
-            sum(epi$name_match == "synonym"), sum(epi$name_match == "none")))
-if (any(epi$name_match == "synonym")) {
-  cat("synonyms applied:\n")
-  print(epi[name_match == "synonym", .(species, epi_species)])
+            sum(epi$name_match == "crosswalk"), sum(epi$name_match == "none")))
+if (any(epi$name_match == "crosswalk")) {
+  cat("names translated by the crosswalk:\n")
+  print(epi[name_match == "crosswalk", .(species, species_ebird_2024, epi_species)])
 }
-miss_run <- epi[name_match == "none" & has_hsm_month == TRUE]
-if (nrow(miss_run))
-  warning(nrow(miss_run), " species of the current run (kernel + map for month ", hsm_month,
-          ") have NO entry in the WNV parameter table: ",
-          paste(miss_run$species, collapse = ", "),
-          " - `epi_missing` in 00_settings.R decides what they are worth")
-cat(sprintf("not covered, but in the run for month %02d: %d of %d\n",
-            hsm_month, nrow(miss_run), sum(epi$has_hsm_month)))
-if (sum(epi$name_match == "none"))
-  cat("not covered at all (no kernel species of this month among them unless warned above):\n  ",
-      paste(epi[name_match == "none"]$species, collapse = ", "), "\n")
+uncovered <- epi[name_match == "none"]
+if (nrow(uncovered))
+  cat(sprintf("not covered by the WNV table: %d of %d species with a kernel folder
+  %s
+",
+              nrow(uncovered), nrow(epi), paste(uncovered$species, collapse = ", ")))
 
 ok <- epi[!is.na(prob_exceedance)]
 print(head(ok[, .(species, prob_exceedance, latent_period_days, infectious_duration_days,
-                  infectious_intensity, infectious_to_day, has_hsm_month)], 5))
+                  infectious_intensity, infectious_to_day)], 5))
 cat(sprintf("\nranges over the %d covered species: P %.3f-%.3f, latent %.2f-%.2f d, infectious %.2f-%.2f d, intensity %.2f-%.2f\n",
             nrow(ok), min(ok$prob_exceedance), max(ok$prob_exceedance),
             min(ok$latent_period_days), max(ok$latent_period_days),

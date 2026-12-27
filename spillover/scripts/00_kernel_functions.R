@@ -1,56 +1,45 @@
 ### E4Warning
 ### Spillover
-### 00 - Dispersal-kernel functions shared by 05-13
+### 00 - The kernel maths: distance families, the 2-D kernel matrix, the FFT
+###      convolution, and the shared probability colour scale
 ### Authors: Anne K Scharf
 ###
-### Summary:
-###   The fitted daily-distance kernels of spillover/data/kernels are 1-D distributions of the
-###   distance a bird moves in a day, truncated below at L km (steps under 50 m were
-###   not fitted). This file turns them into what the dispersal model needs.
+### Sourced, never run. It defines functions and nothing else: no settings, no
+### paths, no globals. Every function takes what it needs as a named argument,
+### so this file can be sourced before 00_settings.R exists and cannot be bent
+### by a later settings change.
 ###
-###   Parameterisation as in R (and as fitted in Stan): exponential rate = lambda,
-###   gamma shape = alpha / rate = beta, weibull shape = alpha / scale = sigma,
-###   half-Cauchy scale = sigma, lognormal meanlog = mu / sdlog = sigma.
+### Carried over from the first build (archive/scripts/00_kernel_functions.R)
+### with three changes, each marked at the line:
+###   1. `stay = 1` is allowed - see WHAT CHANGED below;
+###   2. the settings globals the old file reached for (tail_rule, tail_quant,
+###      kernel_quant, min_p, prob_floor_log10, fit_key, kernel_dir, ...) are
+###      arguments now;
+###   3. select_site() and the weighting-comparison helpers are gone with the
+###      wetland start and the second weighting.
 ###
-###   read_fits                      : the delivered per-species fit CSVs -> one row per
-###                                    species (kernel family, parameters, LOO)
-###   kernel_d / kernel_p / kernel_q : density, CDF and quantile of the fitted kernel
-###   f_trunc / F_trunc / q_trunc    : the same, truncated to distances > L
-###   parse_pars                     : "mu=-0.017, sigma=1.25" -> named numeric vector
-###   step_stats / kernel_radius /   : the per-species tail cut-off and roost-fidelity
-###   kernel_stay                      mass measured by 04
-###   kernel_matrix                  : the 2-D kernel K, i.e. the probability mass per
-###                                    grid cell for a bird starting at the centre cell,
-###                                    optionally mixed with a "stayed put" point mass
-###   conv_fft                       : 2-D convolution of a surface with K (FFT)
-###
-###   WHAT THE FITTED DISTANCE IS: the largest (or median) distance from the night
-###   roost to a daytime position within one day cycle - an excursion radius, not a
-###   net displacement (kernel developer, 2026-12-16). A bird that commutes 20 km to
-###   feed and flies home is recorded as a 20 km step but has not moved. Chaining it
-###   therefore gives a REACHABILITY ENVELOPE, not a location. The `stay` argument
-###   compensates for part of this: with probability `stay` the bird keeps its roost,
-###   so K becomes (1 - stay) * K + stay * delta(0). 04 measures `stay` per species
-###   from the tracking data. See spillover/docs/kernels/audit.md.
-###
-###   kernel_matrix: direction is uniform, so the 2-D position density at distance r
-###   is g(r) = f(r) / (2 pi r). The mass of a cell is the integral of g over it,
-###   computed by sub-sampling the cell (finely near the centre, where g is steep,
-###   coarsely far out). Cells whose centre lies beyond radius_km are set to 0, so the
-###   window is a circle: a square window leaves visible square edges in the surfaces.
-###   K therefore sums to slightly less than 1 (the mass within radius_km); 05 checks
-###   this against the radial CDF and the callers report what is dropped.
-###   dx_km / dy_km are the planar cell sizes, so K assumes a constant cell size
-###   around the site (see README.md "Open points": projection).
-###
-###   conv_fft returns the full convolution, which is larger than the input surface by
-###   (nrow(K)-1) x (ncol(K)-1): output row i corresponds to input row i - h_r with
-###   h_r = (nrow(K)-1)/2, so the callers extend the raster extent by h_r rows and
-###   h_c columns on every side. Verified: a point source stays exactly in its cell.
-###
-### HPC: No — function definitions, not run directly.
-###
-### Sourced after 00_settings.R by 05-13 and check_4, check_5, check_6.
+### WHAT CHANGED, and why it matters (decided 2026-12-23):
+###   A bird that always returns to the same roost has stay_share = 1, and then
+###   K_roost is a point mass: its roost never moves, so every day's reach map
+###   is the same single excursion around the start cell. That is a perfectly
+###   well defined chain and the cleanest check of the convolution there is.
+###   The old code could not run it. kernel_matrix() refused stay >= 1, and the
+###   chain recovered the excursion kernel as
+###       K_move = (K_roost - stay * delta_0) / (1 - stay)
+###   which divides by zero at stay = 1. Both are fixed here: the guard now
+###   refuses only stay > 1, and the excursion kernel is built DIRECTLY with
+###   stay = 0 (kernel_pair()) instead of being subtracted back out. Building it
+###   twice costs one more matrix; for the widest species that is the more
+###   expensive option, which is why the old code subtracted - but it is the
+###   only one that is correct at stay = 1, and correctness wins.
+
+suppressPackageStartupMessages({
+  library(data.table)
+  library(terra)
+})
+
+#-------------------------------------------------------------------------------
+# the five distance families, as the fits deliver them
 
 kernel_d <- function(x, kernel, p) {
   switch(kernel,
@@ -58,7 +47,8 @@ kernel_d <- function(x, kernel, p) {
     gamma       = dgamma(x, shape = p["alpha"], rate = p["beta"]),
     weibull     = dweibull(x, shape = p["alpha"], scale = p["sigma"]),
     hcauchy     = dcauchy(x, location = 0, scale = p["sigma"]),
-    lognormal   = dlnorm(x, meanlog = p["mu"], sdlog = p["sigma"]))
+    lognormal   = dlnorm(x, meanlog = p["mu"], sdlog = p["sigma"]),
+    stop("unknown kernel family: ", kernel))
 }
 kernel_p <- function(x, kernel, p) {
   switch(kernel,
@@ -66,7 +56,8 @@ kernel_p <- function(x, kernel, p) {
     gamma       = pgamma(x, shape = p["alpha"], rate = p["beta"]),
     weibull     = pweibull(x, shape = p["alpha"], scale = p["sigma"]),
     hcauchy     = pcauchy(x, location = 0, scale = p["sigma"]),
-    lognormal   = plnorm(x, meanlog = p["mu"], sdlog = p["sigma"]))
+    lognormal   = plnorm(x, meanlog = p["mu"], sdlog = p["sigma"]),
+    stop("unknown kernel family: ", kernel))
 }
 kernel_q <- function(u, kernel, p) {
   switch(kernel,
@@ -74,9 +65,11 @@ kernel_q <- function(u, kernel, p) {
     gamma       = qgamma(u, shape = p["alpha"], rate = p["beta"]),
     weibull     = qweibull(u, shape = p["alpha"], scale = p["sigma"]),
     hcauchy     = qcauchy(u, location = 0, scale = p["sigma"]),
-    lognormal   = qlnorm(u, meanlog = p["mu"], sdlog = p["sigma"]))
+    lognormal   = qlnorm(u, meanlog = p["mu"], sdlog = p["sigma"]),
+    stop("unknown kernel family: ", kernel))
 }
-# truncated (r > L) distance density, CDF and quantile
+
+# the fits are truncated below at L: steps under ~50 m were not fitted
 f_trunc <- function(r, kernel, p, L) {
   ifelse(r > L, kernel_d(x = r, kernel = kernel, p = p) /
            (1 - kernel_p(x = L, kernel = kernel, p = p)), 0)
@@ -89,57 +82,68 @@ q_trunc <- function(u, kernel, p, L) {
   FL <- kernel_p(x = L, kernel = kernel, p = p)
   kernel_q(u = FL + u * (1 - FL), kernel = kernel, p = p)
 }
+
+# "mu=-0.017, sigma=1.25" -> c(mu = -0.017, sigma = 1.25)
 parse_pars <- function(s) {
-  kv <- strsplit(trimws(strsplit(s, ",")[[1]]), "=")
-  setNames(as.numeric(sapply(kv, `[`, 2)), sapply(kv, `[`, 1))
+  kv <- strsplit(strsplit(s, ",\\s*")[[1]], "=")
+  setNames(as.numeric(vapply(kv, `[`, "", 2)), trimws(vapply(kv, `[`, "", 1)))
 }
 
-# 2-D kernel matrix: probability mass per grid cell for a bird starting at the
-# CENTRE of the centre cell (not at a uniformly random position within it). This
-# overstates how much mass stays in the start cell: for the mallard kernel the
-# centre cell holds 0.266 with a point start against 0.213 with a uniform start,
-# i.e. day-1 self-retention is about 25 % too high. See
-# spillover/docs/open_questions.md (3.x).
+#-------------------------------------------------------------------------------
+# the 2-D kernel: probability mass per grid cell
 #
-# ii is a row offset and is used as +y (north) below, while terra's row index
-# increases southwards. This is harmless because K is exactly symmetric in rows
-# and columns (isotropic kernel, symmetric offsets and sub-samples), so the
-# convolution is the same either way - but an anisotropic kernel (wind,
-# directional persistence) would have to flip the sign of ii.
+# The fitted distribution is over DISTANCE. Spreading it uniformly over
+# direction gives the 2-D density g(r) = f(r) / (2 pi r), which is integrated
+# over each cell. Cells are integrated by sub-sampling, finely near the centre
+# because g has a 1/r singularity as r -> L: at n = 100 the centre cell came out
+# ~0.3 % high and the matrix could sum to slightly MORE than 1 (measured against
+# a 200 x 200 reference). n = 200 costs nothing - that tier holds 25 cells.
+#
+# KNOWN BIAS, carried over: the bird sits at the CENTRE of the centre cell, not
+# at a uniform point within it, which overstates how much probability stays in
+# the start cell on day 1 (mallard 0.27 against 0.21). Harmless when the start
+# is spread over hundreds of wet cells; load-bearing when the start is ONE
+# pixel, which it now is. Open question 3.8.
+
 kernel_matrix <- function(kernel, p, L, radius_km, dx_km, dy_km, stay = 0) {
-  if (!is.finite(stay) || stay < 0 || stay >= 1)
-    stop("stay must be a probability in [0, 1): ", stay)
+  # CHANGED 2026-12-23: was `stay >= 1`. A point mass at the origin is the
+  # honest kernel of a bird that never relocates its roost, not an error.
+  if (!is.finite(stay) || stay < 0 || stay > 1)
+    stop("stay must be a probability in [0, 1]: ", stay)
+  # stay == 1 IS the point mass at the origin, exactly. Returning it as a 1 x 1
+  # matrix rather than a full window of zeros is not only cheaper: convolving
+  # with it leaves the surface and its extent untouched, which is what "the
+  # roost never moves" means. A full window would grow the grid by the kernel
+  # half-width and then trim it all back as below-min_p zeros.
+  if (stay == 1) return(matrix(1, nrow = 1, ncol = 1))
   h_c <- ceiling(radius_km / dx_km)
   h_r <- ceiling(radius_km / dy_km)
   ii <- rep(-h_r:h_r, times = 2 * h_c + 1)      # row offsets (column-major)
   jj <- rep(-h_c:h_c, each = 2 * h_r + 1)       # col offsets
   ring <- pmax(abs(ii), abs(jj))
   mass <- numeric(length(ii))
-  # sub-sampling per cell: fine near the centre (1/r singularity at r -> L)
-  # The innermost cells carry 20-30 % of the mass and g(r) is steep there, so
-  # they are integrated finely: at n = 100 the centre cell came out ~0.3 % high
-  # and the matrix could sum to slightly MORE than 1 (measured against a
-  # 200 x 200 reference). n = 200 costs nothing - the tier holds 25 cells.
-  tiers <- list(list(sel = ring <= 2, n = 200),
-                list(sel = ring > 2 & ring <= 15, n = 20),
-                list(sel = ring > 15, n = 4))
-  for (tr in tiers) {
-    idx <- which(tr$sel)
-    if (!length(idx)) next
-    u <- ((seq_len(tr$n)) - 0.5) / tr$n - 0.5
-    sub <- expand.grid(a = u, b = u)
-    chunks <- split(idx, ceiling(seq_along(idx) / max(1, floor(2e7 / nrow(sub)))))
-    for (ch in chunks) {
-      x <- outer(jj[ch] * dx_km, sub$a * dx_km, "+")
-      y <- outer(ii[ch] * dy_km, sub$b * dy_km, "+")
-      r <- sqrt(x^2 + y^2)
-      g <- f_trunc(r = r, kernel = kernel, p = p, L = L) / (2 * pi * pmax(r, L))
-      mass[ch] <- rowMeans(g) * dx_km * dy_km
+  {
+    tiers <- list(list(sel = ring <= 2, n = 200),
+                  list(sel = ring > 2 & ring <= 15, n = 20),
+                  list(sel = ring > 15, n = 4))
+    for (tr in tiers) {
+      idx <- which(tr$sel)
+      if (!length(idx)) next
+      u <- ((seq_len(tr$n)) - 0.5) / tr$n - 0.5
+      sub <- expand.grid(a = u, b = u)
+      chunks <- split(idx, ceiling(seq_along(idx) / max(1, floor(2e7 / nrow(sub)))))
+      for (ch in chunks) {
+        x <- outer(jj[ch] * dx_km, sub$a * dx_km, "+")
+        y <- outer(ii[ch] * dy_km, sub$b * dy_km, "+")
+        r <- sqrt(x^2 + y^2)
+        g <- f_trunc(r = r, kernel = kernel, p = p, L = L) / (2 * pi * pmax(r, L))
+        mass[ch] <- rowMeans(g) * dx_km * dy_km
+      }
     }
+    # circular window: drop cells whose centre lies beyond radius_km (a square
+    # window leaves visible square edges in the surfaces)
+    mass[sqrt((ii * dy_km)^2 + (jj * dx_km)^2) > radius_km] <- 0
   }
-  # circular window: drop cells whose centre lies beyond radius_km (a square
-  # window leaves visible square edges in the surfaces)
-  mass[sqrt((ii * dy_km)^2 + (jj * dx_km)^2) > radius_km] <- 0
   # roost fidelity: with probability `stay` the bird does not move its roost at
   # all, so scale the moving part and put that mass on the centre cell
   if (stay > 0) {
@@ -149,133 +153,52 @@ kernel_matrix <- function(kernel, p, L, radius_km, dx_km, dy_km, stay = 0) {
   matrix(mass, nrow = 2 * h_r + 1, ncol = 2 * h_c + 1)
 }
 
-# ---- the delivered kernel fits ---------------------------------------------------
-# spillover/data/kernels/Studies/{Genus_species}/9_distance_fits/ holds two CSVs per species:
-#   9_distance_fits_parameters.csv      one row per kernel family and parameter
-#                                       (mean, median, sd, q5, q95, rhat, ess, n_divergent)
-#   9_distance_fits_loo_comparison.csv  one row per kernel family (elpd_loo, looic,
-#                                       delta_looic, rank)
-# There is no project-wide summary file any more, so read_fits() collects the species
-# it is given. It reduces the two tables to ONE ROW PER SPECIES: the posterior MEDIANS
-# of the chosen family, collapsed into the "mu=..., sigma=..." string that parse_pars()
-# and the figure captions expect, plus the LOO numbers and the worst convergence
-# diagnostics of that fit. `fit` is the delivered fit id (fit_key of 00_settings.R,
-# e.g. 3_active_moves_cleaned_filter_nsd_sl_max); `tag` is our own short file tag.
-# A species without the requested fit is warned about and dropped, so the callers
-# must check which species came back.
-read_fits <- function(sp_list, fit = fit_key, dir = kernel_dir, pick = kernel_pick,
-                      tag = fit_id) {
-  out <- lapply(sp_list, function(sp) {
-    d <- file.path(dir, "Studies", gsub(" ", "_", sp), "9_distance_fits")
-    f_par <- file.path(d, "9_distance_fits_parameters.csv")
-    f_loo <- file.path(d, "9_distance_fits_loo_comparison.csv")
-    if (!file.exists(f_par) || !file.exists(f_loo)) {
-      warning("no kernel fits for ", sp, " in ", d)
-      return(NULL)
-    }
-    par <- data.table::fread(f_par)[fit_id == fit]
-    loo <- data.table::fread(f_loo)[fit_id == fit]
-    if (!nrow(par) || !nrow(loo)) {
-      warning("no fit ", fit, " for ", sp)
-      return(NULL)
-    }
-    # one row per kernel family: parameter string and diagnostics
-    k <- par[, .(parameters = paste(sprintf("%s=%s", variable, median), collapse = ", "),
-                 max_rhat   = max(rhat, na.rm = TRUE),
-                 n_divergent = max(n_divergent, na.rm = TRUE)), by = kernel]
-    k <- merge(k, loo[, .(kernel, elpd_loo, looic, delta_looic)], by = "kernel")
-    # the runner-up and how far behind it is. For 9 of the 99 run species the
-    # second family is within 4 LOOIC - the delivered file flags exactly those
-    # with diag_diff "|elpd_diff| < 4" - and the choice moves the 99 % distance
-    # by a factor of 2-4 (Turdus iliacus: 23 km hcauchy vs 5 km lognormal). The
-    # pick stays "lowest LOOIC"; the margin is carried so a coin flip is visible
-    # in the statistics instead of invisible in a default.
-    ord <- k[order(looic)]
-    runner <- if (nrow(ord) >= 2) ord[2] else NULL
-    k <- if (pick == "best") k[which.min(looic)] else k[kernel == pick]
-    if (nrow(k) != 1) {
-      warning("no kernel '", pick, "' for ", sp, " / ", fit)
-      return(NULL)
-    }
-    # The delivered medians are rounded to 4 decimals, which can round a scale
-    # parameter to 0 (Crex_crex weibull sigma = 0). dweibull(scale = 0) is NaN
-    # and would turn a whole kernel matrix into NaN without an error anywhere,
-    # so a non-positive scale or shape is refused here rather than propagated.
-    # `mu` is the lognormal MEANLOG and is negative for most species (the
-    # mallard's is -0.071), so it is the one parameter exempt from the test.
-    pv <- parse_pars(k$parameters)
-    pos <- pv[setdiff(names(pv), "mu")]
-    if (anyNA(pv) || (length(pos) && any(pos <= 0))) {
-      warning("non-positive or unreadable parameter for ", sp, " / ", k$kernel,
-              " (", k$parameters, ") - species dropped")
-      return(NULL)
-    }
-    data.table::data.table(species = sp, fit_id = tag, fit_key = fit, k,
-                           second_kernel     = if (is.null(runner)) NA_character_ else runner$kernel,
-                           delta_looic_second = if (is.null(runner)) NA_real_ else runner$looic - k$looic)
-  })
-  out <- data.table::rbindlist(out)
-  if (!nrow(out)) stop("no species had a kernel fit for ", fit, " in ", dir)
-  out[]
+# The two kernels of a day, built as a pair.
+#   K_roost  the fitted excursion mixed with a point mass at the origin: where
+#            the bird SLEEPS tomorrow. This is the one that carries state.
+#   K_move   the plain excursion: where it could GET TO during the day. A
+#            read-out - nothing is ever convolved from the surface it makes.
+# CHANGED 2026-12-23: K_move is built directly with stay = 0 instead of being
+# recovered as (K_roost - stay*delta_0)/(1 - stay), which is undefined at
+# stay = 1. See the header.
+# NOTE the two are NOT the same size when stay == 1: K_roost is then the 1 x 1
+# point mass and K_move the full excursion window. Nothing requires them to
+# match - they are convolved separately, on different surfaces.
+kernel_pair <- function(kernel, p, L, radius_km, dx_km, dy_km, stay) {
+  list(roost = kernel_matrix(kernel = kernel, p = p, L = L, radius_km = radius_km,
+                             dx_km = dx_km, dy_km = dy_km, stay = stay),
+       move  = kernel_matrix(kernel = kernel, p = p, L = L, radius_km = radius_km,
+                             dx_km = dx_km, dy_km = dy_km, stay = 0))
 }
 
-# ---- per-species inputs from 04 ------------------------------------------------
-# These read the settings tail_rule, kernel_quant, use_roost_fidelity and step_dir
-# from 00_settings.R, which every caller sources first. Column lookups use $ and
-# not data.table's [ ]: inside [ ] the name `species` resolves to the COLUMN, so
-# `st[species == sp]` with a local variable called species silently matches
-# everything (this has bitten 07 and 09 before).
-step_stats <- function(fit_id) {
-  f <- file.path(step_dir, sprintf("kernel_step_stats_%s.csv", fit_id))
-  if (!file.exists(f))
-    stop("run 04 first - missing ", f)
-  data.table::fread(f)
-}
-
-# where to cut the fitted kernel's tail, for one species
-kernel_radius <- function(sp, kernel, p, L, dx_km, st) {
-  if (!tail_rule %in% c("max_observed", "quantile_obs", "quantile"))
-    stop("unknown tail_rule '", tail_rule,
-         "' - one of max_observed, quantile_obs, quantile (00_settings.R)")
-  col <- switch(tail_rule,
-                max_observed = "max_step_km",
-                quantile_obs = sprintf("q%s_step_km", sub("^0\\.", "", format(tail_quant))),
-                quantile     = NULL)
-  r <- if (is.null(col)) {
-    q_trunc(u = kernel_quant, kernel = kernel, p = p, L = L)   # quantile of the FIT
-  } else {
-    if (!col %in% names(st))
-      stop("04 wrote no column ", col, " - rerun 04 after changing tail_quant")
-    v <- st[[col]][st$species == sp]
-    if (length(v) != 1 || !is.finite(v))
-      stop("no ", col, " for ", sp, " in the 04 table - rerun 04")
-    v
-  }
+# where to cut the fitted tail. "quantile_obs" (the default since the full
+# kernel set arrived) cuts at an empirical quantile of the OBSERVED steps, so a
+# single absurd draw from a half-Cauchy cannot set the window; "max_observed"
+# cuts at the largest observed step; "quantile" cuts at a quantile of the FIT,
+# which for a half-Cauchy is thousands of km. Never smaller than 3 cells.
+# Truncated mass is renormalised INWARD - open question 2.2.
+kernel_radius <- function(kernel, p, L, dx_km,
+                          rule = c("quantile_obs", "max_observed", "quantile"),
+                          obs_quantile_km = NA_real_, obs_max_km = NA_real_,
+                          fit_quantile = 0.99) {
+  rule <- match.arg(rule)
+  r <- switch(rule,
+    quantile_obs = obs_quantile_km,
+    max_observed = obs_max_km,
+    quantile     = q_trunc(u = fit_quantile, kernel = kernel, p = p, L = L))
+  if (length(r) != 1 || !is.finite(r))
+    stop("kernel_radius: no finite radius under rule '", rule, "'")
   max(r, 3 * dx_km)
 }
 
-# How the tail was cut, in words, for figure captions and reports, so that a
-# changed tail_rule cannot leave a figure claiming a rule it did not use.
-tail_rule_label <- function() {
-  switch(tail_rule,
-         max_observed = "cut at the largest observed non-migratory step",
-         quantile_obs = sprintf("cut at the %s %% quantile of the observed steps",
-                                format(100 * tail_quant)),
-         quantile     = sprintf("cut at the %s %% quantile of the fitted kernel",
-                                format(100 * kernel_quant)),
-         stop("unknown tail_rule '", tail_rule, "'"))
-}
+#-------------------------------------------------------------------------------
+# the convolution
+#
+# Zero-padded 2-D FFT product. Output row i corresponds to input row i - h_r,
+# i.e. the result is the full convolution and is (nrow(A)+nrow(K)-1) tall: the
+# grid GROWS by the kernel half-width on each side, every day. Verified on a
+# point source: a single cell of mass 1 convolved with K reproduces K exactly.
 
-# the "kept its roost" probability for one species
-kernel_stay <- function(sp, st) {
-  if (!use_roost_fidelity) return(0)
-  v <- st$stay_share[st$species == sp]
-  if (length(v) != 1 || !is.finite(v))
-    stop("no stay_share for ", sp, " in the 04 table - rerun 04")
-  v
-}
-
-# full 2-D convolution via FFT; output row i <-> A row i - h_r (h_r = (nrow(K)-1)/2)
 conv_fft <- function(A, K) {
   nr <- nrow(A) + nrow(K) - 1
   nc <- ncol(A) + ncol(K) - 1
@@ -284,111 +207,165 @@ conv_fft <- function(A, K) {
   Ap <- matrix(0, NR, NC); Ap[seq_len(nrow(A)), seq_len(ncol(A))] <- A
   Kp <- matrix(0, NR, NC); Kp[seq_len(nrow(K)), seq_len(ncol(K))] <- K
   out <- Re(fft(fft(Ap) * fft(Kp), inverse = TRUE)) / (NR * NC)
-  out <- out[seq_len(nr), seq_len(nc)]
-  out[out < 1e-14] <- 0
+  # drop = FALSE matters: a 1 x 1 surface convolved with the 1 x 1 point-mass
+  # kernel of a stay = 1 species would otherwise come back as a bare scalar and
+  # the caller would build a raster with NULL dimensions. The old code could
+  # not reach this case because it refused stay = 1.
+  out <- out[seq_len(nr), seq_len(nc), drop = FALSE]
+  out[out < 1e-14] <- 0     # FFT round-off, not probability
   out
 }
 
-# ---- shared helpers used by 05-13 ---------------------------------------------------
-# Start cells of ONE outbreak site. `site_pattern` is a regular expression on the
-# site name, which at European scale silently merges sites whose names share a
-# substring; `site_id` (a Ramsar id, 00_settings.R) is exact and should be used
-# wherever more than one site could match.
-select_site <- function(cells, id = NULL, pattern = NULL) {
-  out <- if (!is.null(id)) cells[ramsarid %in% id] else cells[grepl(pattern, site)]
-  if (!nrow(out))
-    stop("no wet cells for site ",
-         if (!is.null(id)) paste(id, collapse = ", ") else pattern,
-         " - check site_id / site_pattern in 00_settings.R")
-  s <- unique(out$site)
-  if (length(s) > 1)
-    warning("the site selection matches ", length(s), " sites (",
-            paste(s, collapse = " | "), ") - set site_id to pick one by Ramsar id")
-  out
+# One day WITHOUT habitat: grow the grid by the kernel half-width, convolve,
+# normalise to 1, drop cells below min_prob, trim, normalise again.
+# This is the kernel alone. The habitat-weighted day is conv_day(), below.
+conv_day_kernel <- function(W, K, min_prob = 1e-12) {
+  rs   <- terra::res(W)
+  h_r  <- (nrow(K) - 1) / 2
+  h_c  <- (ncol(K) - 1) / 2
+  e    <- terra::ext(W)
+  dest <- terra::ext(e$xmin - h_c * rs[1], e$xmax + h_c * rs[1],
+                     e$ymin - h_r * rs[2], e$ymax + h_r * rs[2])
+  A <- terra::as.matrix(W, wide = TRUE); A[is.na(A)] <- 0
+  P <- conv_fft(A = A, K = K)
+  out <- terra::rast(nrows = nrow(P), ncols = ncol(P), extent = dest,
+                     crs = terra::crs(W), vals = as.vector(t(P)))
+  tot <- terra::global(out, "sum", na.rm = TRUE)[[1]]
+  if (!is.finite(tot) || tot <= 0) return(NULL)
+  mass_in_window <- tot
+  out <- out / tot
+  below <- terra::global(terra::ifel(out < min_prob, out, 0), "sum", na.rm = TRUE)[[1]]
+  out[out < min_prob] <- NA
+  out <- terra::trim(out)
+  out <- out / terra::global(out, "sum", na.rm = TRUE)[[1]]
+  list(W = out, mass_in_window = mass_in_window, mass_below_min_p = below)
 }
 
-# How the species are weighted in the community sum, in one sentence, for figure
-# captions. There is one of these because there was not: 09, 10 and 11 all printed
-# "each species counts equally" on figures of a run that weighted them by the
-# infectiousness windows (use_epi has been TRUE by default since 2026-12-20, and
-# the windows have been the estimated WNV parameters of 01 since 2026-12-22),
-# while 11 printed the truth. Three figures of one run disagreeing
-# about what they show is worse than any of them being hard to read, so the
-# sentence now comes from one place and follows the setting.
-# `wrap` is the line width in characters: a subtitle long enough to say this
-# properly is long enough to run off the right edge of a panel, so the caller
-# says how wide its panel is rather than silently losing the end of the sentence.
-weight_sentence <- function(epi = use_epi, wrap = NULL, w = community_weights) {
-  s <- if (epi)
-    paste0("Each species carries its daily epidemiological contribution ",
-           "P x I x f from the estimated WNV infection parameters (01): the ",
-           "probability of reaching infectious viraemia, the mean viraemia above ",
-           "the 6 log10 PFU/mL threshold, and the fraction of the day it is ",
-           "infectious. The curves are imputed and uncalibrated. ")
-  else
-    paste0("Every species counts equally (no infectiousness weighting). ")
-  s <- paste0(s, switch(w,
-    step1 = paste0("Abundance and prevalence are NOT in the weights: ",
-                   "this is the potential reach of the community, not how many infectious birds there are."),
-    ap    = paste0("On top of that each species is weighted by its weekly eBird abundance index at the ",
-                   "outbreak wetland and by its WNV prevalence (08). Host competence is not a separate ",
-                   "term: it is the P x I above."),
-    w))
-  if (is.null(wrap)) s else paste(strwrap(x = s, width = wrap), collapse = "\n")
+# One day WITH the habitat. Carried over from the first build
+# (archive/scripts/00_kernel_functions.R) on 2026-12-25, when the first script
+# needed it again; the settings globals it reached for are arguments here, and
+# the comment below is the one the rebuild plan asks to be kept verbatim.
+#
+# THE NORMALISATION IS THE WHOLE POINT (decided 2026-12-21). Suitability is a
+# CHOICE AMONG THE CELLS THE BIRD CAN REACH, not a filter applied to the world:
+#
+#     P(x) = sum_y  W(y) * K(x - y) * s(x) / Z(y),   Z(y) = sum_x K(x - y) s(x)
+#
+# so each origin y spreads exactly its own mass over the suitable cells WITHIN
+# ITS OWN REACH. Dividing by Z BEFORE the convolution (A2 = A / Z) is what makes
+# that true. Renormalising the finished surface globally instead -
+# (W (*) K) * s / sum - is NOT the same operation: it lets a far-away suitable
+# cell drain mass from origins that could never have reached it, and the error
+# is worst exactly when the start sits on few cells, which is the case the model
+# now runs. Do not "simplify" this into a global divide.
+#
+#   hsm      the suitability map, 0-1000 as the HSM pipeline writes it
+#   weight   TRUE: suitability chooses among reachable cells (the model).
+#            FALSE: no weighting, but the surface is still MASKED by the map, so
+#            the species' range and the coastline still shape it.
+# Returns NULL when nothing survives - the caller drops that species.
+conv_day <- function(W, K, hsm, min_prob = 1e-12, weight = TRUE) {
+  rs  <- terra::res(W)
+  h_r <- (nrow(K) - 1) / 2
+  h_c <- (ncol(K) - 1) / 2
+  A <- terra::as.matrix(W, wide = TRUE); A[is.na(A)] <- 0
+  e <- terra::ext(W)
+  # the destination grid is the origin grid grown by the kernel half-width, which
+  # is exactly what conv_fft returns. Building it up front lets the suitability
+  # be read BEFORE the convolution, which is what the normaliser Z needs.
+  dest <- terra::ext(e$xmin - h_c * rs[1], e$xmax + h_c * rs[1],
+                     e$ymin - h_r * rs[2], e$ymax + h_r * rs[2])
+  dest_r <- terra::rast(nrows = nrow(A) + 2 * h_r, ncols = ncol(A) + 2 * h_c,
+                        extent = dest, crs = terra::crs(W))
+  suit <- terra::extend(x = terra::crop(x = hsm, y = dest_r, snap = "near"),
+                        y = dest_r, snap = "near")
+  suit <- terra::resample(x = suit, y = dest_r, method = "near") / 1000
+
+  if (weight) {
+    S <- terra::as.matrix(suit, wide = TRUE)
+    S[is.na(S)] <- 0                     # undefined suitability is not a roost option
+    Zf <- conv_fft(A = S, K = K)         # w (*) K, on the grid grown a second time
+    Z  <- Zf[(2 * h_r + 1):(2 * h_r + nrow(A)),
+             (2 * h_c + 1):(2 * h_c + ncol(A)), drop = FALSE]   # read at the origins
+    ok <- Z > 0
+    # An origin with no suitable reachable cell has nowhere to roost. Its mass is
+    # dropped and REPORTED rather than silently handed to the rest of the map.
+    mass_unreachable <- if (sum(A) > 0) sum(A[!ok]) / sum(A) else NA_real_
+    mean_reach_suit  <- if (sum(A) > 0) sum(A * Z) / (sum(A) * sum(K)) else NA_real_
+    A2 <- A
+    A2[ok]  <- A[ok] / Z[ok]
+    A2[!ok] <- 0
+    P <- conv_fft(A = A2, K = K)
+  } else {
+    mass_unreachable <- NA_real_
+    mean_reach_suit  <- NA_real_
+    P <- conv_fft(A = A, K = K)
+  }
+  P_r <- terra::rast(P, crs = terra::crs(W), extent = dest)
+  mass_in_window <- sum(P)
+  wgt  <- if (weight) P_r * suit else terra::mask(x = P_r, mask = suit)
+  wsum <- terra::global(x = wgt, fun = "sum", na.rm = TRUE)[[1]]
+  # No mass survives: a species whose range mask excludes everything it could
+  # reach. Not a numerical edge case - the caller drops the species.
+  if (!is.finite(wsum) || wsum <= 0) return(NULL)
+  Wn <- wgt / wsum
+  Wn[Wn < min_prob] <- NA
+  kept <- terra::global(x = Wn, fun = "sum", na.rm = TRUE)[[1]]
+  if (!is.finite(kept) || kept <= 0) return(NULL)
+  Wn <- terra::trim(Wn)
+  Wn <- Wn / terra::global(x = Wn, fun = "sum", na.rm = TRUE)[[1]]
+  list(W = Wn, mass_in_window = mass_in_window,
+       mass_below_min_p = 1 - kept,
+       mass_unreachable = mass_unreachable,
+       mean_suit = terra::global(x = Wn * terra::crop(x = suit, y = Wn, snap = "near"),
+                                 fun = "sum", na.rm = TRUE)[[1]],
+       mean_reachable_suit = mean_reach_suit)
 }
 
-# The weighting in words, for figure titles and console messages. File names use
-# weight_tag() instead, so the name of a file and the name on its face cannot drift.
-weight_label <- function(w = community_weights)
-  switch(w,
-         step1 = "step 1: epidemiology only, no abundance",
-         ap    = "step 2: abundance x prevalence",
-         w)
+#-------------------------------------------------------------------------------
+# the one probability colour scale
+#
+# A fixed floor at 1 in 10 million per cell, so two days, two species or two
+# places are comparable by colour. A data-driven floor spent the palette on a
+# tail nobody acts on (decided 2026-12-21). It lives here and NOT in the
+# settings, so that changing how a map looks can never change a run hash.
 
-# A colour per species (or per legend entry) for ANY number of them: a fixed
-# palette is recycled by name only up to its length, beyond that hcl.colors.
-species_palette <- function(x) {
-  base <- c("#257de0", "#f47230", "#1a1a1a", "#2ca25f", "#8856a7", "#d95f0e")
-  cols <- if (length(x) <= length(base)) base[seq_along(x)]
-          else grDevices::hcl.colors(n = length(x), palette = "Dark 3")
-  stats::setNames(cols, x)
-}
+prob_floor_log10 <- -7
 
-# ---- the probability colour scale, in one place --------------------------------
-# Every map of a probability surface in this pipeline (05, 06, 07, 09, 10, 12 and
-# check_5) used to be drawn on a raw log10 scale: a legend reading -4, -6, -8,
-# -10, -12 that the reader has to translate, with the colour range running down
-# to the floor of the data (a 1-2 % quantile of the cell values). Two problems,
-# both fixed here:
-#   1. the labels. `label_one_in()` writes the same number as "1 in 100K", i.e.
-#      the chance that the surface puts the bird (or the virus it carries) in
-#      that one 1 km cell. Nothing about the data or the colours changes.
-#   2. the range. A surface of this kind spans ten or more orders of magnitude,
-#      almost all of it in a tail no one will ever act on, so a data-driven floor
-#      spends most of the palette there and the informative part of the map comes
-#      out as one flat mid-tone. The floor is therefore FIXED at `prob_floor_log10`
-#      and everything rarer is squished onto the palest colour. Fixed, not
-#      data-driven, is the point: two days, two species or two sites are only
-#      comparable by colour if the colour means the same thing in both.
-# Chosen 2026-12-21 (option D of spillover/docs/legend_options_demo.R).
-# This is a DISPLAY setting: it is in this file and not in 00_settings.R because
-# it changes no result and must not move run_hash.
-prob_floor_log10 <- -7     # colours stop at 1 in 10 million per cell
-
-# "chance the virus\nis in this 1 km cell" and its variants, so the wording of
-# the legend title cannot drift between scripts either.
 prob_fill_name <- function(what = "the virus", cell_km = 1, note = NULL) {
-  unit <- if (isTRUE(all.equal(cell_km, 1))) "1 km cell" else sprintf("%.2f km cell", cell_km)
-  paste0("chance ", what, "\nis in this ", unit, if (is.null(note)) "" else paste0("\n", note))
+  paste0("chance ", what, " is in this ", cell_km, " km cell",
+         if (is.null(note)) "" else paste0("\n", note))
 }
 
-# log10 limits for the scale: the fixed floor and the data's own maximum.
-# `floor_log10` is an argument because check_5 compares kernels drawn on grids of
-# different cell sizes, where a fixed per-cell floor would mean a different thing
-# in each row; it passes a window of decades below the peak instead.
-# The guard: if the whole surface sits at or below the floor (a kernel so wide
-# that no cell reaches 1 in 10 million), a fixed floor would paint it uniformly
-# blank, so the scale falls back to three decades below that surface's maximum.
+# THE FIXED LIMITS (Anne Scharf, 2026-12-27). The floor above made two maps
+# share a BOTTOM; the top was still each figure's own maximum, so a panel of
+# Donana and a panel of Haringvliet, or row 1 and row 3 of one figure, painted
+# different numbers the same colour. Every day surface is now drawn on a fixed
+# pair of limits, and anything outside is squished into the end colour by
+# scale_fill_prob()'s oob = scales::squish. Figures made before this date were
+# stretched to their own range and must NOT be compared with ones made after it.
+#
+# TWO PAIRS, not one (Anne Scharf, 2026-12-27): one surface per species and one
+# summed over a community are not the same kind of picture, and a range wide
+# enough for both leaves each of them flat. Fitted to what the written rasters
+# actually hold:
+#
+#   06, one species    panel maxima  10^-5.28 .. 10^-0.48
+#                      95 % of a panel's mass lies above 10^-8.39 .. 10^-4.41
+#   07, the community  panel maxima  10^-1.34 .. 10^-0.68
+#                      95 % of a panel's mass lies above 10^-5.93 .. 10^-3.89
+#
+# so the top is 1 for both - the whole probability in one cell, the ceiling no
+# surface can pass - and the floor is set where 95 % of the mass of even the
+# faintest panel of that script is still inside the palette. A community surface
+# is spread over millions of cells and so never reaches as far down as a single
+# species' day-5 viraemic surface does; giving it the deeper floor was what made
+# 07's first two rows a flat sheet of pale yellow.
+prob_lims_species   <- c(-8, 0)      # 06: 1 in 100M or rarer ... 1 in 1
+prob_lims_community <- c(-6, 0)      # 07: 1 in 1M or rarer ... 1 in 1
+
+# the older, data-driven version: still used by the side checks, where a single
+# surface is being looked at on its own rather than against another
 prob_lims <- function(v, floor_log10 = prob_floor_log10) {
   floor_log10 <- floor(floor_log10)   # whole decades, so the floor label is round
   v <- v[is.finite(v) & v > 0]
@@ -397,11 +374,8 @@ prob_lims <- function(v, floor_log10 = prob_floor_log10) {
   if (top <= floor_log10 + 1) c(floor(top) - 3, top) else c(floor_log10, top)
 }
 
-# breaks: whole decades inside the range, plus the bottom of the range itself,
-# which is the one break that needs the "or rarer" label. Whole decades and not
-# pretty(): a half-decade step labels as "1 in 316B", and a break within a
-# fraction of a decade of the floor labels identically to it. If the range is so
-# narrow that fewer than two decades fall inside it, the two ends are the breaks.
+# whole decades inside the range, plus the bottom of the range itself, which is
+# the one break that needs the "or rarer" label
 prob_breaks <- function(lims) {
   b <- seq(from = ceiling(lims[1]), to = floor(lims[2]), by = 1)
   b <- b[b >= lims[1] + 0.3 & b <= lims[2]]
@@ -410,16 +384,15 @@ prob_breaks <- function(lims) {
   sort(c(lims[1], b))
 }
 
-# "1 in 100K", "1 in 10M", "1 in 1B". Written from the exponent rather than with
-# scales::label_number(scale_cut = ): the breaks are whole decades, and the short
-# scale renders 1e9 as "1 000M". Past a thousand trillion no suffix helps, so
-# those few labels fall back to a power of ten.
+# "1 in 100K", "1 in 10M". Written from the exponent rather than with
+# scales::label_number(scale_cut =): the breaks are whole decades, and the short
+# scale renders 1e9 as "1 000M".
 label_one_in <- function(x, floor_log10 = NULL) {
-  e <- -x                                   # 1 in 10^e cells
-  i <- pmin(floor(e / 3), 4)                # "", K, M, B, T
+  e    <- -x                                # 1 in 10^e cells
+  i    <- pmin(floor(e / 3), 4)             # "", K, M, B, T
   mant <- 10^(e - 3 * i)
-  lab <- paste0("1 in ", formatC(x = round(mant), format = "d", big.mark = " "),
-                c("", "K", "M", "B", "T")[i + 1])
+  lab  <- paste0("1 in ", formatC(x = round(mant), format = "d", big.mark = " "),
+                 c("", "K", "M", "B", "T")[i + 1])
   huge <- e > 15
   lab[huge] <- paste0("1 in 10^", format(round(e[huge], 1), trim = TRUE))
   if (!is.null(floor_log10)) {
@@ -429,11 +402,163 @@ label_one_in <- function(x, floor_log10 = NULL) {
   lab
 }
 
-# the scale itself. `lims` comes from prob_lims(); the raster still carries
-# log10(p), only the labels and the floor are this function's business.
 scale_fill_prob <- function(lims, name = prob_fill_name(), option = "magma") {
   ggplot2::scale_fill_viridis_c(
-    option = option, direction = -1, na.value = NA,
-    limits = lims, oob = scales::squish, breaks = prob_breaks(lims),
-    labels = function(x) label_one_in(x, floor_log10 = lims[1]), name = name)
+    option = option, direction = -1, limits = lims, oob = scales::squish,
+    breaks = prob_breaks(lims),
+    labels = function(b) label_one_in(x = b, floor_log10 = lims[1]),
+    name = name)
+}
+
+#-------------------------------------------------------------------------------
+# reading the delivered fits
+#
+# One row per species: the family with the lowest LOOIC, its posterior-median
+# parameters as a string, and how far behind the runner-up is. For 9 of the 99
+# species run in the first build the second family was within 4 LOOIC and the
+# choice moved the 99 % distance by a factor of 2-4, so the margin is carried
+# rather than hidden in a default.
+
+read_fits <- function(species, kernel_dir, fit_key, pick = "best") {
+  out <- lapply(species, function(sp) {
+    d     <- file.path(kernel_dir, "Studies", gsub(" ", "_", sp), "9_distance_fits")
+    f_par <- file.path(d, "9_distance_fits_parameters.csv")
+    f_loo <- file.path(d, "9_distance_fits_loo_comparison.csv")
+    if (!file.exists(f_par) || !file.exists(f_loo)) {
+      warning("no kernel fits for ", sp, " in ", d); return(NULL)
+    }
+    par <- data.table::fread(f_par)[fit_id == fit_key]
+    loo <- data.table::fread(f_loo)[fit_id == fit_key]
+    if (!nrow(par) || !nrow(loo)) { warning("no fit ", fit_key, " for ", sp); return(NULL) }
+    k <- par[, .(parameters  = paste(sprintf("%s=%s", variable, median), collapse = ", "),
+                 max_rhat    = max(rhat, na.rm = TRUE),
+                 n_divergent = max(n_divergent, na.rm = TRUE)), by = kernel]
+    k <- merge(k, loo[, .(kernel, elpd_loo, looic, delta_looic)], by = "kernel")
+    ord    <- k[order(looic)]
+    runner <- if (nrow(ord) >= 2) ord[2] else NULL
+    k <- if (pick == "best") k[which.min(looic)] else k[kernel == pick]
+    if (nrow(k) != 1) { warning("no kernel '", pick, "' for ", sp); return(NULL) }
+    # A delivered median rounded to 4 decimals can round a scale parameter to 0.
+    # dweibull(scale = 0) is NaN and would turn a kernel matrix into NaN without
+    # an error anywhere, so a non-positive scale is refused here. `mu` is the
+    # lognormal MEANLOG and is negative for most species, so it is exempt.
+    pv  <- parse_pars(k$parameters)
+    pos <- pv[setdiff(names(pv), "mu")]
+    if (anyNA(pv) || (length(pos) && any(pos <= 0))) {
+      warning("non-positive or unreadable parameter for ", sp, " / ", k$kernel,
+              " (", k$parameters, ") - species dropped")
+      return(NULL)
+    }
+    data.table::data.table(species = sp, fit_key = fit_key, k,
+                           second_kernel      = if (is.null(runner)) NA_character_ else runner$kernel,
+                           delta_looic_second = if (is.null(runner)) NA_real_ else runner$looic - k$looic)
+  })
+  out <- data.table::rbindlist(out)
+  if (!nrow(out)) stop("no species had a kernel fit for ", fit_key, " in ", kernel_dir)
+  out[]
+}
+
+#-------------------------------------------------------------------------------
+# MEASURING A SURFACE
+#
+# Shared by 06 (one species) and 07 (the community), so that "90 % of the
+# probability is within X km" means the same arithmetic in both. Two different
+# questions, deliberately: dist_q* is how FAR (cells ordered by distance from
+# the start), area_q* is how CONCENTRATED (cells ordered by probability, which
+# is the smallest area holding that share and ignores where it is).
+#
+# `centre_xy` is the start pixel, and distances are great-circle, so these are
+# true kilometres at any latitude - unlike the cell counts behind them.
+
+stat_names_for <- function(qs)
+  c(sprintf("dist_q%g_km", qs * 100), sprintf("area_q%g_km2", qs * 100),
+    "max_dist_km", "n_cells")
+
+spread_stats <- function(W, centre_xy, qs) {
+  v <- terra::values(W, mat = FALSE)
+  k <- which(is.finite(v) & v > 0)
+  if (!length(k)) return(NULL)
+  p  <- v[k] / sum(v[k])
+  d  <- terra::distance(x = terra::xyFromCell(W, k), y = matrix(centre_xy, ncol = 2),
+                        lonlat = TRUE, pairwise = FALSE)[, 1] / 1000
+  o  <- order(d)                       # by distance: how far
+  dq <- d[o][pmin(findInterval(qs, cumsum(p[o])) + 1L, length(o))]
+  o2 <- order(p, decreasing = TRUE)    # by probability: how concentrated
+  nc <- pmin(findInterval(qs, cumsum(p[o2])) + 1L, length(o2))
+  ca <- terra::values(terra::cellSize(W, unit = "km"), mat = FALSE)[k]
+  aq <- vapply(nc, function(n) sum(ca[o2][seq_len(n)]), numeric(1))
+  out <- as.list(c(dq, aq, max(d), length(k)))
+  names(out) <- stat_names_for(qs)
+  out
+}
+
+# A surface with no positive cell still gets a ROW, with empty measurements: on
+# the days before a species is infectious W(s,d) is 0, so the viraemic variants'
+# surfaces are all zeros. Dropping the row would silently shorten the table and
+# make the columns of the remaining rows disagree.
+na_stats <- function(qs)
+  stats::setNames(as.list(rep(NA_real_, length(stat_names_for(qs)))), stat_names_for(qs))
+
+# The cell size in km at a given latitude, for a lat-lon grid of resolution `rs`
+# (degrees). East-west cells shrink towards the poles; north-south cells do not.
+# One kernel matrix is built per species at the START pixel's latitude, so a
+# surface reaching far north is drawn with cells that are a little wider than
+# the real ones there - open question 6.4, and the runs record it.
+R_earth_km <- 6371.0088
+cell_km <- function(rs, lat) {
+  # unname first: a `lat` that still carries the name "y" (as it does straight
+  # out of xyFromCell) would make the result's names "x.y" and "y", and every
+  # ckm[["x"]] downstream would fail with "subscript out of bounds"
+  rs <- unname(rs); lat <- unname(lat)
+  c(x = rs[1] * pi / 180 * R_earth_km * cos(lat * pi / 180),
+    y = rs[2] * pi / 180 * R_earth_km)
+}
+
+#-------------------------------------------------------------------------------
+# CONTAINMENT REGIONS, and the windows drawn from them
+
+hdr_polys <- function(r, qs) {
+  if (ncell(r) > 2.5e5) r <- aggregate(r, fact = ceiling(sqrt(ncell(r) / 2.5e5)),
+                                       fun = "sum", na.rm = TRUE)
+  v  <- values(r, mat = FALSE)
+  ok <- is.finite(v) & v > 0
+  if (!any(ok)) return(vector("list", length(qs)))
+  sv <- sort(v[ok], decreasing = TRUE)
+  cs <- cumsum(sv) / sum(sv)
+  lapply(qs, function(q) {
+    i <- which(cs >= q)[1]
+    if (is.na(i)) return(NULL)
+    m <- r >= sv[i]; m[m < 1] <- NA
+    pp <- tryCatch(as.polygons(m, dissolve = TRUE), error = function(e) NULL)
+    if (is.null(pp) || !nrow(pp)) NULL else pp
+  })
+}
+
+# Grow `w` until it has the shape of `like`, keeping its centre. The rows of a
+# figure are given equal height, so a zoom window of a different shape would
+# come out larger than the rows above it and look like a different kind of map.
+fit_aspect <- function(w, like) {
+  if (is.null(w)) return(NULL)
+  r <- (ymax(like) - ymin(like)) / (xmax(like) - xmin(like))
+  dx <- xmax(w) - xmin(w); dy <- ymax(w) - ymin(w)
+  if (dy / dx < r) dy <- dx * r else dx <- dy / r
+  cx <- (xmax(w) + xmin(w)) / 2; cy <- (ymax(w) + ymin(w)) / 2
+  ext(cx - dx / 2, cx + dx / 2, cy - dy / 2, cy + dy / 2)
+}
+
+# The box around the smallest set of cells holding `q` of a surface - the window
+# of the zoom row. The full window of the figure is set by the kernel-only
+# variant, which throws a thin skin of probability out to the tail cut; at that
+# zoom the structure of the habitat variant near the source is a few pixels
+# wide. This answers "where is the virus, ignoring the rarest 1 %".
+hdr_window <- function(rl, q) {
+  rl <- Filter(Negate(is.null), rl)
+  if (!length(rl)) return(NULL)
+  w <- NULL
+  for (r in rl) {
+    pp <- hdr_polys(r, q)[[1]]
+    if (is.null(pp)) next
+    w <- if (is.null(w)) ext(pp) else union(w, ext(pp))
+  }
+  w
 }

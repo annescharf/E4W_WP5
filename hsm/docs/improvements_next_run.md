@@ -46,3 +46,42 @@ GBM, the `mod_ens_min` Boyce threshold).
   on part of the data only, and a community sum over species (spillover) counts these
   birds twice. Found on 2026-12-16 while listing the species with maps
   (`../../spillover/docs/hsm_species_list.csv`).
+
+- **Check the species list against an accepted checklist BEFORE modelling, and fit one
+  model per species rather than one per name** (2026-12-26). The point above found the
+  duplicates by eye, four of them. A full cross-check of the 489 map names against the
+  eBird 2024 taxonomy (`../../spillover/data/abundance/eBird_taxonomy_v2024.xlsx`, which
+  carries every species with a stable `SPECIES_CODE`, plus the subspecies and forms with
+  the parent species in `REPORT_AS`) finds **seven** names that collapse onto a species
+  already modelled under another name — the four above and three more:
+
+  | modelled twice as | one species | why |
+  |:--|:--|:--|
+  | `Microcarbo pygmeus` / `Microcarbo pygmaeus` | *Microcarbo pygmaeus* | spelling |
+  | `Parus montanus` / `Poecile montanus` | *Poecile montanus* | genus moved |
+  | `Sylvia cantillans` / `Curruca cantillans` | *Curruca cantillans* | genus moved |
+  | `Sylvia melanocephala` / `Curruca melanocephala` | *Curruca melanocephala* | genus moved |
+  | `Acanthis hornemanni` / `Acanthis flammea` | *Acanthis flammea* | lumped by eBird 2024 |
+  | `Anas carolinensis` / `Anas crecca` | *Anas crecca* | subspecies modelled as a species |
+  | `Muscicapa tyrrhenica` / `Muscicapa striata` | *Muscicapa striata* | lumped by eBird 2024 |
+
+  The last three are not spelling variants: they are a lump and a subspecies, so merging
+  the records is a taxonomic decision and not only a cleanup. Decide each one
+  deliberately — but decide it, because today each pair is two models on split records
+  and a community sum counts the bird twice.
+
+  Twenty-two further map names are not eBird 2024 names but are the *only* name under
+  which that species is modelled, so they produce no duplicate — they only have to be
+  translated whenever the maps are joined to anything else (`Aquila pomarina` =
+  *Clanga pomarina*, `Ixobrychus minutus` = *Botaurus minutus*, `Bubulcus ibis` =
+  *Ardea ibis*, `Charadrius dubius` = *Thinornis dubius*, the remaining `Sylvia` and
+  `Porzana` species, and so on). The full list, with how each name was resolved, is
+  `../../spillover/results/species_names/species_names_review.csv`.
+
+  **The practical rule for the next run:** resolve every name to an accepted checklist
+  (the eBird code, not the name) at the point the species list is built — 04b — and
+  model the *code*. Then a name change upstream cannot create a second model, and the
+  maps can be joined to the tracking, abundance and viraemia data without a hand-made
+  synonym list. The cross-check that produced this note is
+  `../../spillover/scripts/00_species_names.R`; it runs in seconds and places every one
+  of the 2032 names used by the four spillover data sets.
