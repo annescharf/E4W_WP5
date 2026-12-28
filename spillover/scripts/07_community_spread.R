@@ -50,7 +50,7 @@
 ###   from a 3 km cell, not a count of birds in a 1 km pixel, and it is open
 ###   question 4.2 whether it is comparable BETWEEN species at all - the whole
 ###   weighting rests on that. Prevalence (the share of birds of that species
-###   carrying WNV) is NOT in the weight: open question 4.3, which is now void
+###   carrying WNV) is NOT in the weight: question 4.3, which is now void
 ###   (nothing reads a prevalence value), and the
 ###   delivered values are global ratios. So variant 5 is "weighted by how many
 ###   birds of each kind are there", not "the expected number of infected
@@ -211,14 +211,14 @@ eu_file     <- file.path("spillover", "data", "europe", "Europe.gpkg")
   hit <- grep(sprintf("^--%s=", name), .args, value = TRUE)
   if (length(hit)) sub(sprintf("^--%s=", name), "", hit[length(hit)]) else default
 }
-# THE ABUNDANCE SENSITIVITY KNOB (2026-12-28, open question 7.19, decided by
+# THE ABUNDANCE SENSITIVITY KNOB (2026-12-28, question 7.19, decided by
 # Anne Scharf: keep the power form, state the caveat, and add a sensitivity
 # run). Variant 5 raises the survival to the power A(s), which is the chance
 # that none of A(s) independent birds is infectious and here - so A(s) is being
 # read as a HEAD COUNT. It is not: it is eBird Status & Trends relative
 # abundance, "the median expected value for a standard 2 km, 1 hour eBird
 # Traveling Count by an expert observer" (ebirdst manual, confirmed 2026-12-28,
-# open question 4.2). The exponent therefore has no units and variant 5's
+# question 4.2). The exponent therefore has no units and variant 5's
 # ABSOLUTE level is not calibrated; only the ordering of species is.
 # --abund-scale= multiplies every A(s) by a constant, so running 0.5, 1 and 2
 # shows how far the level moves for a factor of four in the assumed density.
@@ -371,7 +371,7 @@ mult_into <- function(acc, v, w, pow = 1) {
 # It is the per-species term the envelope takes the maximum of, and the exact
 # complement of the factor mult_into() multiplies into the survival product -
 # the two must stay in step, so they are written from the same two lines
-# (2026-12-28, open question 7.18).
+# (2026-12-28, question 7.18).
 one_minus_surv <- function(v, w, pow = 1) {
   q <- v * w
   q[is.na(q)] <- 0
@@ -506,8 +506,9 @@ for (s in if (redraw) character() else chosen$site) {
   pac <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
                   variants$variant)
   env <- list(kernel = vector("list", nd), hsm = vector("list", nd))
-  # the per-variant envelope on the q scale: the lower Frechet bound that goes
-  # with pac's upper one (2026-12-28, open question 7.18). The unweighted `env`
+  # the per-variant envelope on the q scale: the comonotone lower bound that
+  # goes with pac's independence estimate (2026-12-28, question 7.18; named
+  # correctly 2026-12-28 after a review). The unweighted `env`
   # above stays as it was - it is on the per-species share scale and is NOT
   # comparable with a prob surface, which is how it was being misread.
   env_q <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
@@ -523,7 +524,7 @@ for (s in if (redraw) character() else chosen$site) {
       next
     }
     n_in <- n_in + 1L
-    # --abund-scale= (2026-12-28, open question 7.19): the sensitivity knob on
+    # --abund-scale= (2026-12-28, question 7.19): the sensitivity knob on
     # the uncalibrated relative index. 1 is the delivered value.
     a_s  <- com$abundance[k] * abund_scale
     for (d in seq_len(nd)) {
@@ -549,13 +550,17 @@ for (s in if (redraw) character() else chosen$site) {
         # costs no accuracy and saves an extend
         if (w_p > 0 && pw > 0) {
           pac[[vr]][[d]] <- mult_into(pac[[vr]][[d]], v, w_p, pw)
-          # THE OTHER FRECHET BOUND (2026-12-28, open questions 7.18 and 4.9,
-          # decided by Anne Scharf: report both). pac holds
+          # THE OTHER SIDE OF THE BRACKET (2026-12-28, questions 7.18
+          # and 4.9, decided by Anne Scharf: report both). pac holds
           # 1 - prod_s (1 - q_s), the chance at least one species is infectious
-          # and here IF THE SPECIES ARE INDEPENDENT - an UPPER bound, because
-          # they share the start pixel, the suitability map and the weather.
-          # The matching LOWER bound is the envelope, max_s of each species'
-          # own contribution, which is what you get if they move in lockstep.
+          # and here IF THE SPECIES ARE INDEPENDENT. That is an ESTIMATE, not a
+          # bound: the Frechet upper bound is min(1, sum_s q_s) and the product
+          # lies strictly inside it (corrected 2026-12-28 after a review). It
+          # exceeds the truth only under POSITIVE dependence, which is what we
+          # expect here - shared start pixel, shared suitability map, shared
+          # weather - but have not established.
+          # The envelope, max_s of each species' own contribution, is what you
+          # get if they move in lockstep, and IS a genuine lower bound.
           # The truth is between the two, and the gap is NOT small: measured at
           # Doñana on the kernel+habitat chain the lower bound is 0.31 of the
           # upper (10-90 % 0.23-0.43) on every day, and in no cell do they come
@@ -727,7 +732,7 @@ for (s in if (redraw) character() else chosen$site) {
         # the highest arrival probability anywhere on that day's map: the one
         # number that says how far from certainty the drawn surface is
         prob_max = p_max,
-        # THE DEPENDENCE BRACKET (2026-12-28, open question 7.18). The map is
+        # THE DEPENDENCE BRACKET (2026-12-28, question 7.18). The map is
         # the independence product, an UPPER bound; the envelope beside it is
         # the lockstep LOWER bound. These are the 10th, 50th and 90th
         # percentiles of lower/upper over the cells the day reaches: 1 would

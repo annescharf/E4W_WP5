@@ -76,7 +76,7 @@ There are **no run folders and no run hashes** in this build; each script writes
 | Folder | Content |
 |---|---|
 | `spillover/scripts/` | the pipeline, one step per script, plus the sourced `00_*` files and the `side_*` checks. [`README.md`](scripts/README.md) is the reference |
-| `spillover/docs/` | `open_questions.md` (what is undecided, and what the code assumes meanwhile) and `answered_questions.md` (what is decided — the rows move there when answered, 2026-12-28), `question_species_dependence.md` (a briefing on open question 7.18 for people outside the project), `rebuild_plan.md`, the synthetic-species documents, `kernels/` |
+| `spillover/docs/` | `open_questions.md` (what is undecided, and what the code assumes meanwhile) and `answered_questions.md` (what is decided — the rows move there when answered, 2026-12-28), `question_species_dependence.md` (a briefing on question 7.18 for people outside the project), `rebuild_plan.md`, the synthetic-species documents, `kernels/` |
 | `spillover/data/` | every input the chain reads — one folder per source, and the folder that goes to Globus. [`data/README.md`](data/README.md) lists each with its size, origin and reader |
 | `spillover/data/kernels/Studies/{Genus_species}/` | fitted daily-distance kernels and the raw daily steps, 191 species (delivered 2026-12-17) |
 | `spillover/data/abundance/` | weekly eBird abundance index per species (`All_Species_Merged.xlsx` holds prevalence; its `AUC_above_PFU6` column is no longer read, and prevalence is **not** in the weight) |
@@ -104,7 +104,7 @@ deliberate: only `spillover/` then has to go to Globus, and a default run reads
   (2026-12-28): Doñana 27 species of 42, Valle Averto 27 of 43, Haringvliet 20
   of 38. Every species left out was dropped by that cap alone, so the three are
   comparable with each other and each is a community of residents and
-  short-distance movers — see open question 7.10.
+  short-distance movers — see question 7.10.
 - **The epidemiology is real but uncalibrated.** `W = P·I·f` per species per
   day, from the imputed viraemia curves at 6 log₁₀ PFU/mL. The curves are
   uncalibrated, so the **ordering** of species is usable and the absolute level
@@ -112,36 +112,45 @@ deliberate: only `spillover/` then has to go to Globus, and a default run reads
 - **The surfaces are a reachability envelope, not a location.** The fitted
   kernels are excursion distances from the night roost.
 - **The community is capped, for now.** `--max-tail-km=500` drops every species
-  whose 99.9 % step exceeds it — 15 of 42 at Doñana. A community run under the
+  whose 99.9 % step exceeds it — 15 of 42 at Doñana, 16 of 43 at Valle Averto,
+  18 of 38 at Haringvliet. A community run under the
   default cap is a community of residents and short-distance movers, and must be
   read as one. **Anne Scharf settled on 2026-12-28 that the cap is for local
   work only and the final run goes to an HPC with no cap** (open questions 7.10
   and 6.7), so this is a temporary state and not a modelling choice.
-- **The community map is a range, not a number** (2026-12-28, open question
-  7.18). `1 − ∏_s (1 − q_s)` assumes the species move independently of one
-  another — they share the start pixel, the suitability map and the day's
-  weather — so it is an **upper** bound. 07 now writes the lower one beside it,
-  `max_s q_s`. At Doñana the lower bound is about **0.31** of the upper, and the
-  two never come within 10 % of each other, so the dependence assumption moves
-  the answer by a factor of three.
-- **About 40 % of the probability has leaked out by day 5** (2026-12-28, open
-  question 7.11). Each day's surface is renormalised to 1, so the loss is
-  invisible day to day; `mass_kept_cum` in `spread_stats.csv` compounds it.
-  For *Ciconia nigra* at Doñana the chain still accounts for 60.5 % of the
-  original probability on day 5, and almost all of the leak is mass landing
-  where the suitability map has no value — sea, or outside the species' range.
+- **The community map is a range, not a number** (2026-12-28, question 7.18;
+  wording corrected the same day after an external review). `1 − ∏_s (1 − q_s)`
+  assumes the species move independently of one another — they share the start
+  pixel, the suitability map and the day's weather — so it is the
+  **independence estimate**, not a bound: the Fréchet upper bound on a union is
+  `min(1, Σ_s q_s)`, which with 27 species saturates at 1 over most reached
+  cells and brackets nothing, so it is deliberately not used. 07 writes the
+  genuine **comonotone lower bound** `max_s q_s` beside it. At Doñana the lower
+  side is about **0.45** of the upper on the mapped
+  `kernel_hsm_viremia_abund` chain (days 2–4), so the dependence assumption
+  moves the answer by about a factor of two.
+- **About 40 % of the probability has been MOVED by day 5 — and almost none of
+  it lost** (2026-12-28, question 7.11; corrected the same day after an external
+  review). Mass landing where the suitability map has no value, or beyond the
+  maps' extent, is handed back to the reachable suitable cells: the day's
+  surface still sums to 1. `mass_redistributed_cum` in `spread_stats.csv` is the
+  share relocated at least once — about 40 % by day 5 for *Ciconia nigra* at
+  Doñana — and `mass_kept_cum` is what is genuinely left, which is ~1, the only
+  leaks being origins with nowhere suitable to go and the 1e-12 floor.
 - **Europe is the scope; birds reaching the edge are pushed back inland**
-  (2026-12-28, open question 7.14). The maps stop at latitude 35 °N, and what
+  (2026-12-28, question 7.14). The maps stop at latitude 35 °N, and what
   lies south of that line is Morocco, not sea — Doñana sits 210 km from it. The
-  size of that loss is now reported as `mass_off_map` (0.27 % a day at Doñana)
-  rather than absorbed silently.
+  size of that redistribution is now reported as `mass_off_map` (0.27 % a day at
+  Doñana) rather than absorbed silently.
 - **Only species with a kernel from real tracking data are modelled.** No
   surrogate kernels, so a species without tracking data drops out — including
   most of the bridge species that would matter for spillover into a city.
 - **No mosquitoes and no migration.** A bird surface is not a risk map, and
   migratory steps are filtered out by design.
 - **A bird in a town is not an outbreak.** That needs a competent mosquito and a
-  susceptible host there (`docs/open_questions.md` 5.2).
+  susceptible host there — 5.2, answered and now in
+  `docs/answered_questions.md`, with its livestock-layer residue under "Loose
+  ends" in `docs/open_questions.md`.
 - **Software:** R with data.table, terra, sf, ggplot2, patchwork, tidyterra,
   ggspatial, ggrepel, readxl.
 

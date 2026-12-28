@@ -47,7 +47,7 @@
 ###   archived 14_data_coverage.R. A week that straddles the turn of a month
 ###   therefore uses the earlier month's suitability map.
 ###
-###   NAMES. The four sources follow two checklists (open question 6.1): the
+###   NAMES. The four sources follow two checklists (question 6.1): the
 ###   kernel folders use the older names, the maps, the eBird layers and the WNV
 ###   table the newer ones (Larus ridibundus = Chroicocephalus ridibundus). The
 ###   Every name is resolved by the crosswalk 02_species_names.R writes, against
@@ -60,7 +60,7 @@
 ###   polygon and whose PROBA water share (seasonal + permanent, 2019) is at
 ###   least wet_min_share_pct - "one pixel of a wetland", the rule the archived
 ###   03_ramsar_wetlands.R used (user, 2026-12-25). The threshold itself is still
-###   open question 7.7b; --wet=0 turns the test off and counts every pixel of the
+###   question 7.7b; --wet=0 turns the test off and counts every pixel of the
 ###   polygon.
 ###
 ###   THE CHOICE IS ONE SHARED WEEK (user, 2026-12-25): all three sites use the
@@ -123,7 +123,7 @@
 ###     --seed=1          the tie-break seed. When two pixels are still level
 ###                       after the species count and the water share, the
 ###                       winner is drawn AT RANDOM from this seed (2026-12-28,
-###                       open question 7.17 - it used to be the lowest cell
+###                       question 7.17 - it used to be the lowest cell
 ###                       number, a grid artefact). The seed and the number of
 ###                       pixels that were tied are columns of
 ###                       start_pixels_chosen.csv, so any published pixel can be
@@ -211,7 +211,7 @@ ab_sets <- abundance_sets(abundance_year)
 read_steps <- "--kernel-months" %in% .args
 make_fig   <- !"--no-figure" %in% .args
 
-# TIE-BREAK SEED (2026-12-28, open question 7.17, decided by Anne Scharf: "if
+# TIE-BREAK SEED (2026-12-28, question 7.17, decided by Anne Scharf: "if
 # there is a tie, a random choice should be made"). pick() used to fall through
 # to the LOWEST CELL NUMBER, which is a property of the grid and not of the
 # place. It now draws uniformly among the pixels still tied, from this seed, so
@@ -500,12 +500,14 @@ if (nrow(shared) > 1 && shared$total[2] == shared$total[1])
 
 # One pixel per site and rule. Ties: the wetter pixel, then AT RANDOM.
 #
-# TIES (changed 2026-12-28, open question 7.17). `pick()` chooses over all weeks
+# TIES (changed 2026-12-28, question 7.17). `pick()` chooses over all weeks
 # at once, so when two weeks give the same species count the winner is decided
 # by the next rule in line: first the wetter pixel, and then - until today - the
-# LOWEST CELL NUMBER, which is a property of the grid and not of the place. It
-# bit at Haringvliet, which ties at 38 species, so one of the three worked
-# examples rested on a grid artefact. Anne Scharf decided the remaining tie is
+# LOWEST CELL NUMBER, which is a property of the grid and not of the place.
+# (Corrected 2026-12-28: this comment used to say the tie "bit at Haringvliet,
+# which ties at 38 species". That was the row's wrong premise, fixed in the
+# decision log and in 7.17 but not here. The Haringvliet tie is between WEEKS;
+# the pixel tie is at DONANA, two adjacent cells, n_tied = 2.) Anne Scharf decided the remaining tie is
 # to be broken AT RANDOM. It is drawn from `tie_seed` (--seed=, default 1) so
 # the run is still reproducible, and `n_tied` below records how many pixels were
 # tied at that last step, so a tie can never again pass unnoticed: `lost = own -

@@ -5,9 +5,12 @@ from a clean slate for the single-pixel aim.
 
 **The settled rows moved out on 2026-12-28**, to
 [`answered_questions.md`](answered_questions.md) — 41 of them, with their
-numbers, their full text and their measurements intact. Nothing was deleted and
-nothing was shortened; they had simply grown to two thirds of this file and were
-burying the rows that still need work. **If a number is quoted in the code, in
+numbers and their measurements. They had grown to two thirds of this file and
+were burying the rows that still need work. Nothing was deleted, but **twelve
+rows were shortened in the move** (two of them, 7.15 and 7.20, are still in this
+file): the header here claimed otherwise until an external review measured it
+the same day, and the full pre-move text of all twelve is now in the appendix of
+`answered_questions.md`. **If a number is quoted in the code, in
 the scripts' README or in the decision log and is not here, it is there.**
 
 **Numbers are carried over from the first build** so that nothing loses its
@@ -103,11 +106,15 @@ first build's versions are in the archive.
 
 ## Loose ends of answered questions
 
-These rows are **answered** and live in
-[`answered_questions.md`](answered_questions.md). Each left behind a smaller
-question that outlived it, and this is the only place those are collected, so
-that closing a row never quietly closes its residue too. None of them blocks
-anything.
+Each of these left behind a smaller question that outlived it, and this is the
+only place those are collected, so that closing a row never quietly closes its
+residue too. **Most of the rows they came from are answered and live in
+[`answered_questions.md`](answered_questions.md); the last two are still open
+and are in this file** — a residue can belong to a row that is itself
+unfinished, and sending a reader to the wrong file for it is how it gets lost
+(the preamble said all of them were answered until 2026-12-28, when an external
+review found 7.20 listed here and open four lines further up). None of them
+blocks anything.
 
 | from | what is left | who it is waiting on |
 |:--|:--|:--|
@@ -116,7 +123,11 @@ anything.
 | **5.2** | the livestock half: `exposure = Σ P(cell) × people(cell)` is now a figure, but **no horse or poultry layer exists**, and for WNV those are arguably the exposure that matters | a data source |
 | **6.1** | the 13 curated name entries in the taxonomy crosswalk are assistant judgements, checked against nothing published; the maps also ship seven species under two names each | a reviewer |
 | **7.12** | **naming** the town patches. Splitting them on urban centres is done; putting a name on each needs a settlement-names layer (GHS-UCDB) we do not hold | a small download, if wanted |
-| **7.20** | whether the cumulative figure row, now added, **stays**. It is listed in section 7 above as well, because the decision itself is still open | Anne Scharf, after looking at it |
+| **7.20** *(row still open, in this file)* | whether the cumulative figure row, now added, **stays**. It is listed in section 7 above as well, because the decision itself is still open | Anne Scharf, after looking at it |
+| **7.11** | the loss/redistribution columns exist for the single-species chain only: `community_stats.csv` still carries none of them, so for the **community** chain neither the genuine loss nor the redistributed share is reported. Flagged in bold in 7.11's own row and missed when the residues were collected | whoever next edits 07 |
+| **6.2 / 6.6** | the answer rests on a suitability set **that does not exist yet**: `hsm_set = "2025"` is the only one on disk, and 6.6's "yes, it may be called a 2023 run" holds *only* with the 2023 set. Until it lands, every result is a 2025-suitability run and must not be labelled 2023 | the HSM delivery |
+| **7.18** | the shared-latent-field alternative (Option D) is still uncosted — and, per the 2026-12-28 review, the claim that *no* data could estimate the dependence is too strong: `data/kernels` holds daily co-movement for 191 species and nobody has looked | a half-day check, if wanted |
+| **7.19** | variant 5's level cannot be calibrated without birds per km², which the abundance delivery does not give. The same shape of gap as 5.2 | a data source |
 
 ## What is still open, in one list
 
@@ -125,7 +136,10 @@ anything.
 - **3.11** — eBird and the suitability maps disagree about who is present.
 - **3.14** — check whether any species at the three pixels is nocturnal.
 - **7.15** — the full three-site rerun, owed because five decisions of
-  2026-12-28 changed numbers.
+  2026-12-28 changed numbers. **Now also owed because of the 2026-12-28
+  corrections** (`mass_kept_day`, and `write_keyed` having overwritten two of
+  the three sites out of `community_stats.csv`): the run was interrupted by a
+  crash and the shared community tables currently hold one site.
 
 **🟠 changes the results**
 
@@ -134,7 +148,8 @@ anything.
 - **3.12** — a guard, not a known defect.
 - **4.6** — no quantiles on the latent period and infectious duration.
 - **5.6** — answered for these three sites, open for the bridge species that
-  have no kernel at all.
+  have no kernel at all. *(Marked 🔴 in its own row above; listed here under 🟠.
+  The row's status is the one to trust.)*
 - **6.7** — what hardware exists, and the compute/plot split for the HPC.
 - **7.10** — the tail cap, until the uncapped run exists.
 - **7.20** — whether the cumulative row stays in the figures.

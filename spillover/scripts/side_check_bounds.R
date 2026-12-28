@@ -1,7 +1,7 @@
 ### E4Warning
 ### Spillover
 ### side - THE TWO BOUNDS on the community surface: does the independence
-###        assumption matter, and by how much? (open question 7.18)
+###        assumption matter, and by how much? (question 7.18)
 ### Authors: Anne K Scharf
 ###
 ### NOT THE PIPELINE. Nothing downstream reads what this writes. It redraws a
@@ -11,11 +11,26 @@
 ### WHAT IT IS FOR. 07 combines the species of a pixel into one arrival
 ### probability with 1 - prod_s (1 - q_s), which assumes the species move
 ### INDEPENDENTLY of one another. They do not: they share the start pixel, the
-### suitability map that steers every step, and the day's weather. That formula
-### is therefore the UPPER Frechet bound, and 07 writes the LOWER one beside it
-### as envelope_{variant}_prob_day{d}.tif = max_s q_s. This script draws the two
-### side by side with their ratio, which is the only way to see that two maps
-### that look identical on a log scale are a factor of two apart.
+### suitability map that steers every step, and the day's weather. 07 writes
+### max_s q_s beside it as envelope_{variant}_prob_day{d}.tif. This script draws
+### the two side by side with their ratio, which is the only way to see that two
+### maps that look identical on a log scale are a factor of two apart.
+###
+### WHAT THE TWO SURFACES ARE, EXACTLY (corrected 2026-12-28 after an external
+### review; they used to be called "the two Frechet bounds", which is wrong for
+### one of them):
+###   max_s q_s            the COMONOTONE LOWER BOUND. This one IS the Frechet
+###                        lower bound on a union: the truth cannot be below it,
+###                        whatever the dependence.
+###   1 - prod (1 - q_s)   the INDEPENDENCE ESTIMATE. NOT a bound. The Frechet
+###                        upper bound is min(1, sum_s q_s), and the product
+###                        sits strictly inside it - two mutually exclusive
+###                        species at q = 0.4 give a union of 0.8 against the
+###                        product's 0.64. The product bounds the truth from
+###                        above only if the species are POSITIVELY dependent,
+###                        which we argue but have not established.
+### min(1, sum_s q_s) is deliberately not drawn: with 27 species it saturates at
+### 1 over most reached cells and brackets nothing.
 ###
 ### THE COLOURS ARE 07's, not this script's (2026-12-28). The two bound maps are
 ### community probability surfaces, so they take prob_lims_community (10^-6 .. 1)
@@ -80,8 +95,20 @@ if (!all(file.exists(need)))
   stop("no envelope rasters for variant '", VR, "' at ", site,
        " - run 07 again (they exist only from 2026-12-28)")
 
-png(file.path(out, sprintf("envelope_bounds_%s.png", gsub("[^A-Za-z0-9]+", "_", site))), width = 1800, height = 1740, res = 130)
-layout(matrix(c(1:9, 10, 10, 10), nrow = 4, byrow = TRUE), heights = c(1, 1, 1, 0.9))
+# THE VARIANT IS IN THE FILENAME (fixed 2026-12-28 after an external review).
+# Until today both outputs were named envelope_bounds_{site} alone, so a run
+# with --variant=kernel_hsm overwrote the kernel_hsm_viremia_abund one and only
+# the last run survived. The 0.31 ratio quoted for the kernel+habitat chain in
+# three documents had been overwritten this way and could not be checked.
+stem <- sprintf("envelope_bounds_%s__%s", gsub("[^A-Za-z0-9]+", "_", site), VR)
+# THE LAYOUT FOLLOWS --days= (fixed 2026-12-28). It used to be hard-wired to a
+# 3x3 grid plus a strip, so --days=2,3 put the density panel in a map slot and a
+# fourth day fell off the figure altogether, while the option was advertised.
+nd_p <- length(DAYS)
+png(file.path(out, paste0(stem, ".png")),
+    width = 1800, height = 580 * nd_p + 180, res = 130)
+layout(matrix(c(seq_len(3 * nd_p), rep(3 * nd_p + 1, 3)), nrow = nd_p + 1,
+              byrow = TRUE), heights = c(rep(1, nd_p), 0.9))
 par(mar = c(1, 1, 3.6, 4.5), oma = c(0, 0, 7.5, 0))
 
 tab <- data.table(); rat <- list()
@@ -101,13 +128,20 @@ for (day in DAYS) {
   rat[[as.character(day)]] <- vl[ok] / vh[ok]
   tab <- rbind(tab, data.table(day = day, cells = sum(ok),
     A_upper_max = round(max(vh[ok]), 4), B_lower_max = round(max(vl[ok]), 4),
+    # ratio_min and ratio_max are recorded because the QUANTILES cannot
+    # support a statement about the extremes, and one was being made from them:
+    # "there is not one cell where the two come within 10 % of each other" is a
+    # claim about the MAXIMUM, which was never written out (added 2026-12-28
+    # after an external review). With these, that sentence is checkable.
+    ratio_min = round(min(vl[ok]/vh[ok]), 3),
     ratio_q10 = round(quantile(vl[ok]/vh[ok], .10), 3),
     ratio_median = round(median(vl[ok]/vh[ok]), 3),
-    ratio_q90 = round(quantile(vl[ok]/vh[ok], .90), 3)))
+    ratio_q90 = round(quantile(vl[ok]/vh[ok], .90), 3),
+    ratio_max = round(max(vl[ok]/vh[ok]), 3)))
   for (p in 1:3) {
     x   <- if (p < 3) log10(list(hi, lo)[[p]]) else r
-    ttl <- c(sprintf("OPTION A - independence\n1 - prod(1 - q_s), day %d  [what we draw now]", day),
-             sprintf("OPTION B - lockstep\nmax_s q_s (the envelope), day %d", day),
+    ttl <- c(sprintf("OPTION A - independence ESTIMATE, not a bound\n1 - prod(1 - q_s), day %d  [what we draw now]", day),
+             sprintf("OPTION B - lockstep, a true LOWER BOUND\nmax_s q_s (the envelope), day %d", day),
              sprintf("B / A    1 = the choice does not matter\nday %d", day))[p]
     plot(x, main = ttl, cex.main = 0.95, axes = FALSE, mar = c(1, 1, 3.6, 4.5),
          col = if (p < 3) prob_cols else ratio_cols,
@@ -120,10 +154,12 @@ par(mar = c(4.2, 4.5, 3, 2))
 plot(NA, xlim = c(0, 1), ylim = c(0, 7),
      xlab = "B / A  -  how much of the upper bound the lower one keeps",
      ylab = "density", main = "OPTION C: report the range. How wide it is, over every reached cell")
+day_cols <- if (nd_p <= 3) c("#1b9e77", "#d95f02", "#7570b3")[seq_len(nd_p)] else
+            hcl.colors(nd_p, "Dark 3")
 for (i in seq_along(rat)) lines(density(rat[[i]], from = 0, to = 1),
-                                col = c("#1b9e77", "#d95f02", "#7570b3")[i], lwd = 2.5)
+                                col = day_cols[i], lwd = 2.5)
 legend("topleft", legend = paste("day", names(rat)), bty = "n", lwd = 2.5,
-       col = c("#1b9e77", "#d95f02", "#7570b3"))
+       col = day_cols)
 abline(v = 1, lty = 2, col = "grey40")
 mtext(paste0(site, ", ", n_sp, " species, variant ", VR, ": do the species move INDEPENDENTLY of one another?\n",
              "A and B are the two extreme answers. The maps look alike on a log scale; the ratio says they are not.\n",
@@ -131,5 +167,5 @@ mtext(paste0(site, ", ", n_sp, " species, variant ", VR, ": do the species move 
       outer = TRUE, cex = 1.0, font = 2, line = 1.0, adj = 0.5)
 dev.off()
 tab[, `:=`(site = site, variant = VR)]
-fwrite(tab, file.path(out, sprintf("envelope_bounds_%s.csv", gsub("[^A-Za-z0-9]+", "_", site))))
+fwrite(tab, file.path(out, paste0(stem, ".csv")))
 print(tab)

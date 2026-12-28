@@ -152,7 +152,7 @@
 ###   THE LATITUDE CAVEAT: one kernel matrix is built per species, for the cell
 ###   size at the START pixel's latitude. On a lat/lon grid cells narrow towards
 ###   the north, so a surface reaching far north is convolved at a slightly wrong
-###   scale (open question 6.4). It is written into run_settings.csv.
+###   scale (question 6.4). It is written into run_settings.csv.
 ###
 ###   Input : spillover/results/species_names/species_names.csv              (02)
 ###           spillover/results/epidemiology/wnv_epi_parameters_kernel_species.csv (03)
@@ -641,19 +641,24 @@ run_one <- function(i, cs) {
         mass_unreachable_roost = if (hab && !is.null(oh)) oh$mass_unreachable else NA_real_,
         mass_unreachable_reach = if (hab && !is.null(eh)) eh$mass_unreachable else NA_real_,
         # WHERE THE LOST MASS WENT, and the COMPOUNDED total (2026-12-28,
-        # open questions 7.11 and 7.14). mass_off_map is the share of the day's
+        # questions 7.11 and 7.14). mass_off_map is the share of the day's
         # mass that landed beyond the EXTENT of the suitability maps - for
         # Doñana that edge is Morocco, 210 km south, not sea - and
         # mass_no_suit the share that landed inside the modelled area on a cell
         # with no suitability value (sea, or out of this species' range).
         # Both are pushed back inland by the renormalisation; now they are
-        # visible. mass_kept_cum is the product of the per-day survivals up to
-        # and including this day: the fraction of the original probability the
-        # chain still accounts for, which nobody had ever been shown.
+        # visible. Being pushed back inland is NOT a loss - the day's surface
+        # still sums to 1 - so their sum is reported as
+        # mass_redistributed_day, and mass_kept_day counts only the two real
+        # leaks (nowhere suitable to go, and the numerical floor). Corrected
+        # 2026-12-28 after an external review; see 00_kernel_functions.R.
         mass_off_map  = if (hab) (if (is.null(eh)) NA_real_ else eh$mass_off_map)
                         else re$mass_off_map,
         mass_no_suit  = if (hab) (if (is.null(eh)) NA_real_ else eh$mass_no_suit)
                         else re$mass_no_suit,
+        mass_redistributed_day = if (hab) (if (is.null(eh)) NA_real_
+                                           else eh$mass_redistributed_day)
+                        else re$mass_redistributed_day,
         mass_kept_day = if (hab) (if (is.null(eh)) NA_real_ else eh$mass_kept_day)
                         else re$mass_kept_day,
         mean_reachable_suit    = if (hab && !is.null(oh)) oh$mean_reachable_suit else NA_real_,
@@ -702,7 +707,7 @@ run_one <- function(i, cs) {
     writeRaster(acc, cum_file(i, vr), overwrite = TRUE)
 
     # THE CUMULATIVE **PROBABILITY**, for the figure row Anne Scharf asked for
-    # on 2026-12-28 (open question 7.20). The layer above is the one this
+    # on 2026-12-28 (question 7.20). The layer above is the one this
     # script has always written, and for a viraemic variant it is a SUM of
     # bird-days, which cannot be drawn beside a probability map. This one is
     # 1 - prod_d (1 - p_d * P * f): the chance the cell held an infectious bird
@@ -970,7 +975,7 @@ figure_maps <- function(i, cs, sti) {
   rows[["zoom"]] <- row_of("kernel_hsm_viremia", cm$lims, zoom_win,
                            "5 kernel + habitat + viraemia,\nzoomed to the 99 %")
 
-  # THE CUMULATIVE ROW (2026-12-28, open question 7.20, asked for by Anne
+  # THE CUMULATIVE ROW (2026-12-28, question 7.20, asked for by Anne
   # Scharf: "add it, and then we decide if we keep it").
   #
   # Why it is here. The rows above colour the chance on day d, so the LAST
@@ -1134,13 +1139,33 @@ if (redraw) {
   }
   stats <- rbindlist(all_stats, fill = TRUE)
   if (!nrow(stats)) stop("no species could be dispersed from any start pixel")
-  # COMPOUND the per-day survival across the chain (2026-12-28, open question
-  # 7.11). Each day's surface is renormalised to 1, so every day's loss is
-  # invisible in the next day's numbers; this is the only column that says how
-  # much of the original probability the chain still accounts for by day d.
+  # COMPOUND the per-day numbers across the chain (2026-12-28, open question
+  # 7.11). Each day's surface is renormalised to 1, so neither of these is
+  # visible in the next day's numbers.
+  #
+  # mass_kept_cum        what the chain still accounts for by day d. Now that
+  #                      redistribution is out of mass_kept_day (corrected
+  #                      2026-12-28 after an external review) this sits at
+  #                      essentially 1: the only leaks are origins with nowhere
+  #                      suitable to go and the 1e-12 floor. A value far below
+  #                      1 means a real leak and is worth looking at.
+  # mass_redistributed_cum  the share of the original probability that was
+  #                      moved AT LEAST ONCE - off the maps' extent, or onto a
+  #                      cell with no suitability value - and handed back to
+  #                      the reachable suitable cells. It compounds as
+  #                      1 - prod(1 - d) because a bird relocated on day 2 can
+  #                      be relocated again on day 3, and we want the share
+  #                      touched at any point, not the sum of the daily shares.
+  #                      THIS is the quantity the 60.5 % at Doñana belonged to;
+  #                      until today it was written into mass_kept_cum and read
+  #                      as loss.
   setorder(stats, site, species, variant, day)
   stats[, mass_kept_cum := cumprod(fifelse(is.finite(mass_kept_day),
                                            mass_kept_day, 1)),
+        by = .(site, species, variant)]
+  stats[, mass_redistributed_cum :=
+          1 - cumprod(1 - fifelse(is.finite(mass_redistributed_day),
+                                  mass_redistributed_day, 0)),
         by = .(site, species, variant)]
   # a run with --sites= or --species= updates ITS rows and leaves the others
   # standing (2026-12-27): this table used to be rewritten whole, so a one-species
@@ -1176,7 +1201,7 @@ if (redraw) {
       fit_key = fit_key, kernel_pick = kernel_pick, tail_rule = tail_rule,
       L_km = L_km, min_p = min_p, n_days_max = n_days_max,
       latitude_caveat = paste("one kernel matrix per species, built for the cell",
-                              "size at the start pixel's latitude (open question 6.4)"),
+                              "size at the start pixel's latitude (question 6.4)"),
       cumulative_caveat = paste("1 - prod(1 - p_d) treats the days as independent;",
                                 "it is an upper bound, tight while p_d are small")),
       file.path(site_dir(i), "run_settings.csv"))

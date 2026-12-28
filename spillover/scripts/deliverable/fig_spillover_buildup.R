@@ -38,6 +38,8 @@
 ###     fig_buildup_community_curves.pdf   the same, for the communities
 ###     fig_buildup_abundance_mixture.pdf  which species the weight sits on,
 ###                                        with and without abundance
+###     fig_sites.pdf                      where the three start pixels are
+###                                        (section 6; it runs by default too)
 ###
 ###   THE PANELS OF ONE COLUMN SHARE A WINDOW, and the window is the box
 ###   holding 99 % of that column's KERNEL-ONLY surface on the drawn day. So
@@ -129,17 +131,38 @@ tag  <- function(s) gsub(" ", "_", s)
 stag <- function(lon, lat) sprintf("p%+06.0f_%+06.0f", lon * 10000, lat * 10000)
 
 chosen <- fread(file.path(pix_dir, "start_pixels_chosen.csv"))
+# ONE ROW PER SITE, and say so if not (2026-12-28, external review). 05 can in
+# principle write a second rule beside "shared week"; if it ever does, cs$lon
+# becomes length 2, stag() returns a vector and the `if (file.exists(f))` in
+# read_surface() errors on a length-2 condition. side_check_bounds.R already
+# filters this way, so the two scripts now agree about what they are reading.
+if ("rule" %in% names(chosen)) chosen <- chosen[rule == "shared week"]
+if (anyDuplicated(chosen$site))
+  stop("start_pixels_chosen.csv has more than one 'shared week' row for a site")
 eu <- if (file.exists(eu_file)) vect(eu_file) else NULL
 
 #-------------------------------------------------------------------------------
 # One panel: a surface, log10, on the fixed scale, inside a given window
 
-panel <- function(r, title, lims, win, centre = NULL, strip = NULL) {
+# WHAT THE COLOUR IS, and it is not one quantity (2026-12-28, external review).
+# Rows 1-2 (kernel, kernel + habitat) colour p_d: the chance the BIRD is in the
+# cell, no P and no f. Rows 3-5 colour p_d * P * f: the chance a bird is there
+# AND infectious. The label used to assert the second over both rows, and the
+# figure deliberately carries no panel titles, so nothing in the image said
+# otherwise. One bar is kept - `guides = "collect"` needs the name to match
+# across panels, and two bars for one colour scale would be worse - so the bar
+# names both quantities and the rows are numbered to match the row labels.
+fill_name_both <- paste0("probability per 1 km cell\n",
+                         "rows 1-2: the bird is here\n",
+                         "rows 3-5: an infectious bird is here")
+
+panel <- function(r, title, lims, win, centre = NULL, strip = NULL,
+                  fill_name = fill_name_both) {
   p <- ggplot()
   if (!is.null(r))
     p <- p + geom_spatraster(data = log10(ifel(r <= 0, NA, r)), maxcell = 2.5e5)
   p <- p + scale_fill_prob(lims = lims,
-                           name = "probability of the virus\nbeing in this 1 km cell")
+                           name = fill_name)
   if (!is.null(eu))
     p <- p + geom_spatvector(data = eu, fill = NA, colour = "grey40",
                              linewidth = 0.15)
@@ -208,8 +231,15 @@ if (want("species_maps")) {
       # rows, so that habitat shrinking the surface shows up as shrinking
       r99 <- st[site == s & species == sp_focus & variant == "kernel" &
                   day == day_map, dist_q99_km]
-      win <- win_around(lon = cs$lon, lat = cs$lat,
-                        r_km = if (length(r99)) r99 * 1.05 else 200)
+      # STOP rather than fall back (2026-12-28, after an external review). A
+      # silent `else 200` drew the column in a window that is not the 99 % box
+      # the caption promises, and said nothing. It fires whenever
+      # spread_stats.csv is missing this site - which it was for two of three
+      # sites on 2026-12-28, after write_keyed() overwrote the table.
+      if (!length(r99) || !is.finite(r99[1]))
+        stop("no kernel dist_q99_km for ", s, " / ", sp_focus, " day ", day_map,
+             " in spread_stats.csv - run 06 for this site before drawing")
+      win <- win_around(lon = cs$lon, lat = cs$lat, r_km = r99[1] * 1.05)
       f   <- file.path(dir, sprintf("%s_%s_day%d.tif", v,
                                     if (grepl("viremia", v)) "prob" else "reach",
                                     day_map))
@@ -319,12 +349,25 @@ if (want("community_maps")) {
       cs  <- chosen[site == s]
       dir <- file.path(comm_dir, sprintf("%s__%s", tag(s), stag(cs$lon, cs$lat)))
       r99 <- st[site == s & variant == "kernel" & day == day_map, dist_q99_km]
-      win <- win_around(lon = cs$lon, lat = cs$lat,
-                        r_km = if (length(r99)) r99 * 1.05 else 200)
+      if (!length(r99) || !is.finite(r99[1]))
+        stop("no kernel dist_q99_km for ", s, " day ", day_map, " in ",
+             "community_stats.csv - run 07 for this site before drawing")
+      win <- win_around(lon = cs$lon, lat = cs$lat, r_km = r99[1] * 1.05)
       f   <- file.path(dir, sprintf("%s_prob_day%d.tif", v, day_map))
       ns  <- st[site == s & variant == v & day == day_map]
+      # the species count comes from the site's OWN community_species.csv, not
+      # from the shared table: it is written by the run that made these rasters
+      # and cannot go stale or vanish under a column change. It used to render
+      # "NA species" into a deliverable figure when the shared table lost the
+      # site (2026-12-28, external review).
+      n_sp <- if (nrow(ns) && is.finite(ns$n_species[1])) ns$n_species[1] else {
+        fsp <- file.path(dir, "community_species.csv")
+        if (file.exists(fsp)) nrow(fread(fsp)) else
+          stop("no species count for ", s, ": neither community_stats.csv",
+               " nor ", fsp, " has one")
+      }
       ttl <- if (v == names(vlab)[1])
-        sprintf("%s\n%d species", site_label[[s]], ns$n_species[1]) else ""
+        sprintf("%s\n%d species", site_label[[s]], n_sp) else ""
       cells[[length(cells) + 1]] <-
         panel(r = read_surface(f), title = ttl, lims = prob_lims_community,
               win = win, centre = c(cs$lon, cs$lat))
@@ -405,7 +448,7 @@ if (want("community_curves")) {
 #
 #    Variant 4 weights every species by its viraemia alone; variant 5 multiplies
 #    that by how many birds of it are at the pixel. This is the figure that says
-#    whether that changes the answer, and it is where open question 4.2 - is the
+#    whether that changes the answer, and it is where question 4.2 - is the
 #    eBird index comparable between species - does its damage if it is wrong.
 
 if (want("abundance_mixture")) {
@@ -418,11 +461,18 @@ if (want("abundance_mixture")) {
     d <- d[is.na(reason_out) | reason_out == ""]
     # the weight each species carries ON THE DAY THE MAPS ARE DRAWN FOR, taken
     # from the same helper the pipeline weights with, so this figure cannot
-    # drift from what 07 computed: variant 4 is W = P I f, variant 5 is A times
-    # that. Variant 4 is NOT "every species alike" - P and I differ by species
-    # keyed on the KERNEL spelling, which is what the epidemiology table is
-    # keyed on; `species_ebird_2024` is the label a reader sees
-    w <- epi_weights(sp = d$species)[day == day_map, .(species, W = weight)]
+    # drift from what 07 computed. Variant 4 is NOT "every species alike" - P
+    # and f differ by species, keyed on the KERNEL spelling, which is what the
+    # epidemiology table is keyed on; `species_ebird_2024` is the label a
+    # reader sees.
+    #
+    # `weight_prob` = P f, NOT `weight` = P I f (corrected 2026-12-28 after an
+    # external review). The maps this panel sits beside are the _prob_
+    # surfaces, which 07 builds from weight_prob (07:535); weighting the
+    # mixture by P I f described the _abs_ expected-bird-days surface instead,
+    # so the bars and the maps were two different mixtures under one caption.
+    # That is the same confusion question 7.21 closed in 09.
+    w <- epi_weights(sp = d$species)[day == day_map, .(species, W = weight_prob)]
     d <- merge(d, w, by = "species", all.x = TRUE)
     d[is.na(W), W := 0]
     d[, `:=`(site = s, w_vir = W, w_ab = W * abundance)]
@@ -467,6 +517,10 @@ if (want("abundance_mixture")) {
 #    the dot says which place, not which cell.
 
 if (want("sites")) {
+  # this is the one figure that cannot degrade without Europe.gpkg - it IS the
+  # outline - so say so rather than failing inside crop() (2026-12-28)
+  if (is.null(eu))
+    stop("the sites map needs ", eu_file, " - run 01 to download it")
   cs <- copy(chosen)
   cs[, lab := sprintf("%s\n%d species at the pixel", site_label[site], n_species)]
   box <- ext(-11, 22, 34, 58)

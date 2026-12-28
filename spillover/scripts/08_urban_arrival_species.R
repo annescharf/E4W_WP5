@@ -46,7 +46,7 @@
 ###       blackbird, magpie), and only some of them have a fitted kernel
 ###       (decision 2026-12-15: no surrogate kernels).
 ###     - a bird in a city is not an outbreak. That needs a competent mosquito
-###       and a susceptible host there (open question 5.2; 5.1 was answered
+###       and a susceptible host there (question 5.2; 5.1 was answered
 ###       and is in the archive).
 ###
 ###   Input : spillover/results/spread/{site}__{pixel}/run_settings.csv   (06,

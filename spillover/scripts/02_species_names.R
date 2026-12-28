@@ -25,7 +25,7 @@
 ###
 ###   Written 2026-12-26, after an external review found Clanga pomarina
 ###   (kernels, WNV table) and Aquila_pomarina (maps) going unmatched - a
-###   species lost to a spelling, which is exactly what open question 6.1 is
+###   species lost to a spelling, which is exactly what question 6.1 is
 ###   about. The hand-made 8-entry synonym list in 03_epi_parameters.R was built
 ###   kernels -> WNV table and was then applied to all four sources; it was
 ###   never checked against the maps or the eBird layers.

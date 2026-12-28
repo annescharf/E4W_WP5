@@ -15,6 +15,10 @@ Two pools are searched:
    (Ramsar site 234, 1 116 km², `spillover/data/ramsar/`) — the species that
    could actually enter a Doñana community run.
 
+**Section 3 is the practical answer**: two Doñana species for each of the six
+movement types (long / medium step and heavy tail, each with a loose and a
+faithful roost).
+
 Nothing here is a decision and nothing in the chain changes. It is a reading of
 tables that already exist.
 
@@ -242,6 +246,92 @@ Useful as the real stand-ins when a Doñana run needs a "fast", a "slow" and a
 
 ---
 
+## 3 — Two species per movement type for Doñana
+
+The practical question: for a Doñana run, which **real** species play the six
+roles of the synthetic design — long / medium step and heavy tail, each with a
+loose and a faithful roost? Candidates are the 53 species of section 2.
+
+**The rule.** Each species is put in one class, then the two with the **lowest**
+and the two with the **highest** `stay_share` of that class are taken:
+
+| class | definition | how many of the 53 |
+|:--|:--|--:|
+| heavy tail | `spread_q999_q50` ≥ 250 (the top ~28 %), whatever the step | 16 |
+| long step | `step_q50` ≥ 10 km and not heavy-tailed | 10 |
+| medium step | `step_q50` 2–5 km (the pool median is 2.8 km, the median of all 191 is 3.24 km) and not heavy-tailed | 11 |
+
+The tail class is tested first, because a heavy tail is the trait that is
+defined on the *rare* day and would otherwise be hidden by the ordinary one.
+The remaining 16 species are slow and not tailed, and fill no role here.
+
+### The six pairs
+
+| role | pick 1 | pick 2 | fidelity | step q50 | spread | ind. / steps |
+|:--|:--|:--|--:|--:|--:|:--|
+| **long step, low fidelity** | ***Gyps fulvus*** | | **0.234** | 20.2 km | 14.8 | 582 / 389 167 |
+| | | ***Larus melanocephalus*** | 0.412 | 11.2 km | 31.8 | 32 / 16 956 |
+| **long step, high fidelity** | ***Larus audouinii*** | | 0.721 | 29.7 km | 4.1 | **4 / 162** |
+| | | ***Gelochelidon nilotica*** | 0.640 | 18.6 km | 47.2 | 10 / 4 909 |
+| **medium step, low fidelity** | ***Turdus merula*** | | **0.273** | 2.5 km | 17.5 | 14 / 1 567 |
+| | | ***Circus cyaneus*** | 0.429 | 3.2 km | 125.8 | 11 / 3 257 |
+| **medium step, high fidelity** | ***Ardea alba*** | | 0.701 | 3.6 km | 60.1 | 12 / 4 310 |
+| | | ***Circus aeruginosus*** | 0.640 | 3.9 km | 126.5 | 31 / 16 332 |
+| **heavy tail, low fidelity** | ***Pernis apivorus*** | | **0.291** | 2.2 km | 257.9 | 77 / 15 171 |
+| | | ***Calidris canutus*** | 0.347 | 3.8 km | 251.3 | 12 / 2 006 |
+| **heavy tail, high fidelity** | ***Fulica atra*** | | **0.951** | 0.2 km | 481.0 | **1 / 164** |
+| | | ***Ardeola ralloides*** | 0.767 | 1.6 km | 305.7 | 21 / 2 330 |
+
+All six roles are filled — but two of them only in name, and one pick in each of
+those two rests on a very thin kernel.
+
+### Where the pairs are honest and where they are not
+
+- **long step, low fidelity** — the strongest cell in the table. *Gyps fulvus*
+  is 582 individuals and 389 167 steps, the best-tracked species in the whole
+  delivery, and at 0.234 it is also the loosest roost in Doñana. Take it.
+- **heavy tail, low fidelity** — also genuine. *Pernis apivorus* has a q90 of
+  **196 km** against a median day of 2.2 km, which is the heavy tail in one
+  line, and 77 birds behind it.
+- **long step, high fidelity** — **the weak cell.** This is the empty corner of
+  section 1 (no real *S. longifidelis*) showing up again: no Doñana species
+  both ranges far and is truly faithful. *Larus audouinii* is the most faithful
+  long-stepper at 0.721, and it is **4 birds and 162 steps** — the thinnest
+  kernel of the twelve. If the pair has to carry weight, use
+  ***Hydroprogne caspia*** (0.621, 20.9 km, 76 birds / 26 143 steps) in its
+  place and accept a mid fidelity.
+- **medium step, high fidelity** — fine, but note the ceiling: 0.701 is as
+  faithful as a medium-stepper in Doñana gets. ***Anser anser*** (0.636,
+  2.5 km, 57 / 28 223) is a data-rich third if a better-tracked pair is wanted.
+- **medium step, low fidelity** — *Turdus merula* at 0.273 is a real contrast
+  to *Ardea alba*, and its spread of 17.5 is the cleanest "plain step, no tail"
+  in the pool, but both picks are ~12 birds. ***Ciconia ciconia*** (0.451,
+  4.9 km, 802 birds / 270 838 steps) is the data-rich alternative, at the cost
+  of a less extreme fidelity.
+- **heavy tail, high fidelity** — *Fulica atra* is **one tracked bird**. It is
+  the most extreme cell of the six (0.951 with a spread of 481) and the least
+  supported. ***Gallinago gallinago*** — the heaviest tail of all 191 species
+  (spread **1 926**), fidelity 0.738, 10 birds / 910 steps — is the pick to
+  prefer if the tail matters more than the fidelity extreme.
+
+### The same twelve, as a plain list
+
+| role | the two |
+|:--|:--|
+| long step, low fidelity | *Gyps fulvus*, *Larus melanocephalus* |
+| long step, high fidelity | *Larus audouinii*, *Gelochelidon nilotica* — thin; consider *Hydroprogne caspia* |
+| medium step, low fidelity | *Turdus merula*, *Circus cyaneus* — consider *Ciconia ciconia* |
+| medium step, high fidelity | *Ardea alba*, *Circus aeruginosus* |
+| heavy tail, low fidelity | *Pernis apivorus*, *Calidris canutus* |
+| heavy tail, high fidelity | *Fulica atra*, *Ardeola ralloides* — thin; consider *Gallinago gallinago* |
+
+Scaled to the synthetic set, Doñana's "long step" is 20–30 km a day and not
+150, and its "low fidelity" is 0.23–0.41 and not 0. The contrasts in the table
+are therefore real but **milder than the synthetic ones**: expect smaller
+differences between the six maps than between the eight *Synthavis* maps.
+
+---
+
 ## Things to know before quoting any of this
 
 1. **This is a kernel-trait match, nothing more.** Two species at distance 0.07
@@ -266,6 +356,11 @@ Useful as the real stand-ins when a Doñana run needs a "fast", a "slow" and a
    weekly abundance layer for it there.
 6. **The Ramsar polygon is not the polygon the chain runs on** — see the note
    in section 2.
+7. **The class thresholds of section 3 are this document's, not the
+   project's.** Spread ≥ 250, step ≥ 10 km and the 2–5 km band were chosen to
+   cut the 53 into readable groups; shifting them swaps the borderline species
+   (*Ciconia ciconia* between the medium and the long class, *Calidris
+   canutus* between medium and tail), not the extreme picks.
 
 ---
 

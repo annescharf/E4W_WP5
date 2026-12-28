@@ -50,8 +50,16 @@ annotate rather than rewrite somebody's notes.
 | Something you tried that did not work | `decision_log.md`, as a decision against it | so nobody tries it twice |
 
 **Nothing is removed from the record.** A decision that is reversed gets a new
-entry that says so and a line added to the old one; the old entry stays.
-Open questions are closed by changing their status, never by deleting the row.
+entry that says so and a line added to the old one; the old entry stays. An
+answered question is closed by **moving** its row to `answered_questions.md`
+with its status changed (the rule changed on 2026-12-28) — never by deleting it
+and never by shortening it.
+
+**If you do shorten one, say so where the row now lives.** This happened on
+2026-12-28: twelve rows lost text in the move while three headers said none
+had, which an external review caught the same day. The remedy used — and the
+one to use again — is to reproduce the row's previous text verbatim rather than
+to rewrite it from memory: see the appendix of `answered_questions.md`.
 
 ## 3. What an AI assistant must do
 

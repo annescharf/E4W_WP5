@@ -24,11 +24,11 @@ The number is the whole convention:
 | 02 | `02_species_names.R` | resolves every species name the four deliveries use against the eBird 2024 taxonomy: one row per species, one column per delivery | `data/abundance/eBird_taxonomy_v2024.xlsx`, the four deliveries | `results/species_names/species_names.csv` (+ `_review`, `_unresolved`) |
 | 03 | `03_epi_parameters.R` | checks the delivered WNV table and turns *L* and *D* into the viraemic window each species is flown for | 02, `data/estimated_WNV_infection_parameters/`, `data/kernels/Studies/` (the folder names are the species list) | `results/epidemiology/wnv_epi_parameters_kernel_species.csv` |
 | 04 | `04_kernel_steps.R` | what the delivered tracking steps actually look like, per species: the quantiles the tail is cut at and the roost-fidelity share | `data/kernels/` (02, for the accepted names) | `results/kernels/kernels_ranges.csv` |
-| 05 | `05_start_pixels.R` | picks **one 1 km start pixel per site** and the week: the pixel where the most species have all four data sets, in one week shared by the three sites. A tie is broken **at random** from `--seed=` (default 1), not by cell number (2026-12-28, open question 7.17); `n_tied` and `tie_seed` are columns of `start_pixels_chosen.csv`, and the default seed reproduces the three published pixels | 02, 03, 04 is not needed; `data/sample_areas.gpkg`, water, maps, abundance | `results/start_pixels/` (the chosen pixels, the species at each, `start_pixels.png` and `start_pixels_overview.png` — the three sites on one map of Europe) |
-| 06 | `06_species_spread.R` | the chain: from that pixel outwards, day by day, in four variants (kernel / + habitat / + viraemia / + both), for two species per site — one medium-stepping, one long-stepping | 02, 03, **04**, 05 | `results/spread/` (rasters per species, `spread_stats.csv`, `chain_checks.csv`, figures). Since 2026-12-28 it also writes `{variant}_cumulative_prob.tif` — `1 − ∏_d (1 − p_d·P·f)`, drawn as the figure's **cumulative row** (open question 7.20) — and `spread_stats.csv` carries the mass accounting of 7.11: `mass_off_map`, `mass_no_suit`, `mass_kept_day` and the **compounded** `mass_kept_cum` |
-| 07 | `07_community_spread.R` | the same chain for **every species at the pixel that passes the tail cap**, summed into one surface per day, in five variants — the fifth adds abundance. `--max-tail-km=500` is a machine limit and it is severe: 15 of 42 species dropped at Doñana, leaving 27; 18 of 38 at Haringvliet, leaving 20 — every long-distance migrant among them, so a default run is a community of residents and short-distance movers. Needs more machine than 06: read its HPC note before running all three sites | 02, 03, **04**, 05 | `results/community/` (per site: the day surfaces, who was in and who was left out; `community_stats.csv`, `community_contribution.csv`, `community_species_urban.csv`, a figure per site). Since 2026-12-28 it also writes `envelope_{variant}_prob_day{d}.tif` — `max_s q_s`, the **lower Fréchet bound** that goes with the map's upper one (open questions 7.18 and 4.9) — and `community_stats.csv` carries `prob_envelope_max` and `bound_ratio_q10/median/q90`. `--abund-scale=` (default 1) multiplies every abundance index, for variant 5's sensitivity run (open question 7.19). |
+| 05 | `05_start_pixels.R` | picks **one 1 km start pixel per site** and the week: the pixel where the most species have all four data sets, in one week shared by the three sites. A tie is broken **at random** from `--seed=` (default 1), not by cell number (2026-12-28, question 7.17); `n_tied` and `tie_seed` are columns of `start_pixels_chosen.csv`, and the default seed reproduces the three published pixels | 02, 03, 04 is not needed; `data/sample_areas.gpkg`, water, maps, abundance | `results/start_pixels/` (the chosen pixels, the species at each, `start_pixels.png` and `start_pixels_overview.png` — the three sites on one map of Europe) |
+| 06 | `06_species_spread.R` | the chain: from that pixel outwards, day by day, in four variants (kernel / + habitat / + viraemia / + both), for two species per site — one medium-stepping, one long-stepping | 02, 03, **04**, 05 | `results/spread/` (rasters per species, `spread_stats.csv`, `chain_checks.csv`, figures). Since 2026-12-28 it also writes `{variant}_cumulative_prob.tif` — `1 − ∏_d (1 − p_d·P·f)`, drawn as the figure's **cumulative row** (question 7.20) — and `spread_stats.csv` carries the mass accounting of 7.11: `mass_off_map`, `mass_no_suit`, `mass_kept_day` and the **compounded** `mass_kept_cum` |
+| 07 | `07_community_spread.R` | the same chain for **every species at the pixel that passes the tail cap**, summed into one surface per day, in five variants — the fifth adds abundance. `--max-tail-km=500` is a machine limit and it is severe: 15 of 42 species dropped at Doñana, leaving 27; 16 of 43 at Valle Averto, leaving 27; 18 of 38 at Haringvliet, leaving 20 — every long-distance migrant among them, so a default run is a community of residents and short-distance movers. Needs more machine than 06: read its HPC note before running all three sites | 02, 03, **04**, 05 | `results/community/` (per site: the day surfaces, who was in and who was left out; `community_stats.csv`, `community_contribution.csv`, `community_species_urban.csv`, a figure per site). Since 2026-12-28 it also writes `envelope_{variant}_prob_day{d}.tif` — `max_s q_s`, the **lower Fréchet bound** that goes with the map's upper one (questions 7.18 and 4.9) — and `community_stats.csv` carries `prob_envelope_max` and `bound_ratio_q10/median/q90`. `--abund-scale=` (default 1) multiplies every abundance index, for variant 5's sensitivity run (question 7.19). |
 | 08 | `08_urban_arrival_species.R` | how much of **one species'** day surfaces sits in urban, suburban and rural cells, which towns, and how many people live there. Measures the fullest chain only (`kernel_hsm_viremia`; `--variant=` picks another). No arrival *date*: the first day each stated level is passed, and whether it stays passed | 06, and 01 for the GHSL layers | `results/urban_arrival_species/urban_arrival_species.csv`, `urban_first_day_species.csv`, `urban_patches_species.csv`, a figure per species and site |
-| 09 | `09_urban_arrival_community.R` | the same for **the community** surfaces of 07, for the fullest chain only (`kernel_hsm_viremia_abund`; `--variant=` picks another). Since 2026-12-28 the shares are measured on the **probability** surface the maps colour, with the absolute ones kept beside them under an `_abs` suffix and a `measured_on` column (open question 7.21), and the figure carries a **population-exposure panel**, `Σ P(cell)×people(cell)` (open question 5.2). Unlike in 08 the variants here really do differ — the weight is per species, so it changes which birds the sum is made of — so comparing two of them means two runs | 07, and 01 for the GHSL layers | `results/urban_arrival_community/urban_arrival_community.csv`, `urban_first_day_community.csv`, `urban_patches_community.csv`, a figure per site with four rows: the day maps, the zone curves and town bars, the per-species urban curves (07's `community_species_urban.csv`) and the per-day stacked bars of species by distance band (07's `community_contribution.csv`) |
+| 09 | `09_urban_arrival_community.R` | the same for **the community** surfaces of 07, for the fullest chain only (`kernel_hsm_viremia_abund`; `--variant=` picks another). Since 2026-12-28 the shares are measured on the **probability** surface the maps colour, with the absolute ones kept beside them under an `_abs` suffix and a `measured_on` column (question 7.21), and the figure carries a **population-exposure panel**, `Σ P(cell)×people(cell)` (question 5.2). Unlike in 08 the variants here really do differ — the weight is per species, so it changes which birds the sum is made of — so comparing two of them means two runs | 07, and 01 for the GHSL layers | `results/urban_arrival_community/urban_arrival_community.csv`, `urban_first_day_community.csv`, `urban_patches_community.csv`, a figure per site with four rows: the day maps, the zone curves and town bars, the per-species urban curves (07's `community_species_urban.csv`) and the per-day stacked bars of species by distance band (07's `community_contribution.csv`) |
 
 **04 is easy to forget and 06 stops without it** — it holds the tail cut and the
 roost-fidelity share for every species. It used to be called
@@ -92,18 +92,24 @@ written (`_reach_` in 06, `_abs_` and the normalised file in 07) and are where
 infectious; that is the epidemiology ending, not the virus retreating — and
 since 2026-12-28 **06's figure carries a cumulative row beside it**,
 `1 − ∏_d (1 − p_d·P·f)` from `{variant}_cumulative_prob.tif`, so the two
-readings can be compared (open question 7.20; whether the row stays is still
+readings can be compared (question 7.20; whether the row stays is still
 to be decided). The cumulative reading treats the days as independent, which
 they are not — one bird, one trajectory — so it is an upper bound (3.16).
 
-**07 writes both Fréchet bounds** (2026-12-28, open questions 7.18 and 4.9).
-`{variant}_prob_day{d}.tif` is `1 − ∏_s (1 − q_s)`, which assumes the species
-are independent and is therefore an UPPER bound;
+**07 writes both sides of the bracket** (2026-12-28, questions 7.18 and 4.9;
+named correctly 2026-12-28 after a review — they are not both Fréchet bounds).
+`{variant}_prob_day{d}.tif` is `1 − ∏_s (1 − q_s)`, the INDEPENDENCE ESTIMATE,
+which is above the truth only if the species are positively dependent — the
+Fréchet upper bound is `min(1, Σ_s q_s)`, deliberately not drawn because with 27
+species it saturates at 1;
 `envelope_{variant}_prob_day{d}.tif` is `max_s q_s`, the LOWER bound you get
-if they move in lockstep. The gap is not small: at Doñana the lower bound is
-about 0.31 of the upper on the kernel+habitat chain and 0.44–0.47 on the
-fully weighted one, and `bound_ratio_q10/median/q90` in `community_stats.csv`
-reports it per day. On a log colour scale the two maps look alike, which is
+if they move in lockstep. The gap is not small: at Doñana the lower side is
+**0.445–0.465** of the upper on the fully weighted `kernel_hsm_viremia_abund`
+chain, days 2–4, and `bound_ratio_q10/median/q90` in `community_stats.csv`
+reports it per day. (A figure of 0.31 for the kernel+habitat chain was quoted
+here until 2026-12-28; it is withdrawn — the run that produced it was
+overwritten by the abundance run, which shared its filename, so nothing on disk
+supports it. Re-measure with `--variant=kernel_hsm` before quoting it again.) On a log colour scale the two maps look alike, which is
 why the number is reported rather than left to the picture.
 
 **The map colours are fixed**, on two ranges (`00_kernel_functions.R`,
@@ -129,7 +135,7 @@ cap `n_days_max` = 6 (2026-12-27; it does not bind on the delivered table, and
 |:--|:--|
 | `00_settings.R` | the paths and constants more than one script needs, the two vintages (`abundance_year`, `hsm_set`), `grid_template()`, the species-name helpers (`read_names()`, `name_key()`, `name_as()`) and the epidemiology helpers (`epi_days()`, `epi_weights()`, which returns both the bird-days weight `weight` and the probability weight `weight_prob`) |
 | `00_kernel_functions.R` | the kernel maths: the distance families, `kernel_matrix()`, `kernel_pair()`, the FFT convolution, `conv_day()` (the habitat-weighted day) and the shared map scales |
-| `00_urban_functions.R` | everything 08 and 09 share: the GHS-SMOD zones, `urban_levels` (and since 2026-12-28 `urban_level_head` = 0.001, the level the text names — open question 5.5), `urban_context()` (mask, people, town patches and distances for one window), `urban_row()` (what a day surface is worth in each zone), `first_day_table()` and the figure pieces. **Town patches are built on urban centres alone since 2026-12-28** (open question 7.12): urban + suburban made the whole Randstad one table row. The zone shares and the map outlines are unchanged and still urban + suburban |
+| `00_urban_functions.R` | everything 08 and 09 share: the GHS-SMOD zones, `urban_levels` (and since 2026-12-28 `urban_level_head` = 0.001, the level the text names — question 5.5), `urban_context()` (mask, people, town patches and distances for one window), `urban_row()` (what a day surface is worth in each zone), `first_day_table()` and the figure pieces. **Town patches are built on urban centres alone since 2026-12-28** (question 7.12): urban + suburban made the whole Randstad one table row. The zone shares and the map outlines are unchanged and still urban + suburban |
 
 Two rules these files live by: a constant moves into `00_settings.R` when a
 **second** script needs it, not before; and a formula exists in exactly one
@@ -141,7 +147,7 @@ place — `W(s,d)` is in `00_settings.R` and nowhere else.
 |:--|:--|
 | `side_synthetic_kernels.R` | invents eight species whose truth is known and writes them in the delivered shape, so the chain can be run on data whose answer can be computed by hand |
 | `side_check_convolution.R` | runs the chain on those synthetic species and checks the closed-form identities. Needs `side_synthetic_kernels.R` first. The same identities run inside 06 on the real species, into `chain_checks.csv` |
-| `side_check_bounds.R` | draws 07's two Fréchet bounds side by side with their ratio, from rasters 07 has already written: `--site=`, `--variant=`, `--days=`. Writes `results/checks/envelope_bounds/`, the figure the briefing in `../docs/question_species_dependence.md` embeds (open question 7.18) |
+| `side_check_bounds.R` | draws 07's comonotone lower bound and independence estimate side by side with their ratio, from rasters 07 has already written: `--site=`, `--variant=`, `--days=`. Writes `results/checks/envelope_bounds/`, the figure the briefing in `../docs/question_species_dependence.md` embeds (question 7.18) |
 
 None of the three is read by the pipeline. They exist so that a claim about the
 chain can be tested where the right answer is known rather than argued about —
@@ -196,6 +202,28 @@ else sat beside it. They now go through `write_keyed()` (`00_settings.R`): the
 rows this run produced **replace the rows with the same keys and leave the rest
 alone**. Re-running a case updates it; running one case no longer erases the
 others.
+
+**A column change no longer erases them either (fixed 2026-12-28).** Until that
+day the merge ran only if the old and new column sets were identical, and
+anything else fell through to a one-line `message()` and a whole-file
+overwrite. Adding `abund_scale` to `community_stats.csv` during 2026-12-28 did
+exactly that: the Haringvliet run erased Doñana and Valle Averto, and the table
+on disk now holds one site of three. The merge now tolerates differing columns
+— a column missing on one side is NA for those rows — and announces the change
+instead of discarding the rows. **If you see `merging … across a column
+change`, that is the new behaviour working.** Only a table with no key column
+is still replaced.
+
+### Columns added on 2026-12-28, after an external review
+
+| table | column | what it is |
+|:--|:--|:--|
+| `spread_stats.csv` | `mass_redistributed_day` | the share of the day's probability that landed beyond the maps' extent or on a cell with no suitability value, and was handed back to the reachable suitable cells. **Moved, not lost** — the day's surface still sums to 1 |
+| `spread_stats.csv` | `mass_redistributed_cum` | the share relocated **at least once** up to this day, `1 − ∏(1 − d)`. This is what the 60.5 %-by-day-5 figure at Doñana actually measured |
+| `spread_stats.csv` | `mass_kept_day` / `mass_kept_cum` | **meaning changed.** They used to subtract the redistributed share and so reported it as loss. They now count only the two real leaks — origins with nowhere suitable to go, and the 1e-12 floor — and therefore sit at essentially 1. A value far below 1 is now worth investigating |
+| `urban_arrival_community.csv` | `unit` / `unit_abs` | `unit` is the unit of the headline columns, which since 7.21 are measured on the **probability** surface; `unit_abs` belongs to the `_abs` family beside them. `unit` used to name the absolute unit over a probability measurement |
+| `urban_patches_community.csv` | `measured_on` | which surface the patch rows were taken on. They were read off the absolute surface while the three panels beside them had moved to the probability one |
+| `envelope_bounds_{site}__{variant}.csv` | `ratio_min`, `ratio_max` | the extremes of the bound ratio. The quantiles alone could not support the statement that was being made from them ("no cell within 10 %"), which is a claim about the maximum. **The variant is now in the filename too** — without it, a second run overwrote the first |
 
 For the same reason **08 takes its work list from the folders**, not from
 `spread_stats.csv` — one `run_settings.csv` per site, the species are its

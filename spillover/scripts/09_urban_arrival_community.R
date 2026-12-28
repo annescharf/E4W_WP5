@@ -11,13 +11,23 @@
 ###   archive/scripts/10_urban_arrival.R, which did both jobs in one script
 ###   against the first build's files.
 ###
-###   MEASURED ON THE ABSOLUTE SURFACES ({variant}_abs_day{d}.tif), not on the
-###   normalised ones. The share of a zone is the same either way - the
-###   normalised surface is the absolute one divided by its own total - but the
-###   MASS is only meaningful on the absolute one, and a day on which nobody is
+###   MEASURED ON THE SURFACE THE MAPS DRAW: {variant}_prob_day{d}.tif, the
+###   arrival probability (question 7.21, 2026-12-28). A figure that colours
+###   one quantity and prints percentages of another is a trap, and this
+###   script used to be one. The headline columns - share_*, mass_*,
+###   exposure_people - and the patch bars all come from the prob surface, and
+###   `measured_on` says so in every row.
+###
+###   THE ABSOLUTE SURFACES ARE STILL MEASURED, into the parallel `_abs`
+###   columns ({variant}_abs_day{d}.tif), because a MASS in expected infectious
+###   birds is only meaningful there, and because a day on which nobody is
 ###   infectious has an absolute surface (all zeros) and no normalised one at
-###   all. The maps still draw the normalised surfaces, because that is what
-###   07's fixed colour bar is calibrated on.
+###   all. `unit` is the unit of the headline columns, `unit_abs` of the `_abs`
+###   family. An older results folder with no prob surface falls back to the
+###   absolute measurement and says so in `measured_on`.
+###
+###   (This header described the opposite until 2026-12-28; the code had
+###   already moved and an external review caught the two disagreeing.)
 ###
 ###   ONE VARIANT ONLY: kernel + habitat + viraemia + abundance, 07's fullest
 ###   chain (decision 2026-12-27, Anne Scharf). The other four of 07 are not
@@ -40,7 +50,7 @@
 ###   TWO THINGS THE NUMBERS DO NOT SAY (as in 08): the habitat weighting
 ###   suppresses urban arrival by construction, because these are wetland birds;
 ###   and a bird in a city is not an outbreak - that needs a competent mosquito
-###   and a susceptible host (open question 5.2; 5.1 was answered and is in
+###   and a susceptible host (question 5.2; 5.1 was answered and is in
 ###   the archive).
 ###
 ###   Input : spillover/results/community/{site}__{pixel}/run_settings.csv   (07,
@@ -120,6 +130,13 @@ vlab <- c(kernel = "1 kernel", kernel_hsm = "2 + habitat",
           kernel_viremia = "3 + viraemia", kernel_hsm_viremia = "4 + both",
           kernel_hsm_viremia_abund = "5 + abundance")
 # what a unit of each variant IS, for the tables and the bar chart
+# WHAT THE HEADLINE COLUMNS ARE IN. Since 7.21 the un-suffixed columns are
+# measured on the PROBABILITY surface, the one the maps draw, so they are not
+# in `vunit` - that is the unit of the `_abs_` family beside them, and saying
+# "expected infectious birds" over a probability measurement was the exact
+# mix-up 7.21 closed in the other direction (corrected 2026-12-28, external
+# review).
+unit_prob <- "summed arrival probability over the cells (not a bird count)"
 vunit <- c(kernel = "bird-equivalents", kernel_hsm = "bird-equivalents",
            kernel_viremia = "expected infectious bird-days",
            kernel_hsm_viremia = "expected infectious bird-days",
@@ -293,7 +310,9 @@ for (k in seq_len(nrow(sites))) {
     row_head <- if (is.null(row_prb)) copy(row_abs) else row_prb
     setnames(row_abs, paste0(names(row_abs), "_abs"))
     arr[[length(arr) + 1]] <- cbind(
-      data.table(site = cs$site, variant = vr, day = d, unit = unname(vunit[vr]),
+      data.table(site = cs$site, variant = vr, day = d,
+                 unit = if (is.null(row_prb)) unname(vunit[vr]) else unit_prob,
+                 unit_abs = unname(vunit[vr]),
                  measured_on = if (is.null(row_prb)) "absolute" else "probability",
                  n_species = cs$n_species,
                  n_infectious = {
@@ -311,11 +330,18 @@ for (k in seq_len(nrow(sites))) {
       fp <- prob_file(cs, vr, d); fn <- norm_file(cs, vr, d)
       head_r[[which(days == d)]] <-
         rast(if (file.exists(fp)) fp else if (file.exists(fn)) fn else f)
-      pr <- patch_rows(v = v, ctx = ctx, n = n_patches)
+      # THE SAME SURFACE AS THE THREE PANELS BESIDE IT (2026-12-28, external
+      # review). This read the absolute window vector while share/mass/exposure
+      # had moved to the probability one, so one bar chart in the row was a
+      # different quantity from its neighbours, with only its unit label right.
+      pr <- patch_rows(v = if (is.null(v_prb)) v else v_prb, ctx = ctx,
+                       n = n_patches)
       if (!is.null(pr))
         patch[[length(patch) + 1]] <- cbind(
           data.table(site = cs$site, variant = vr, day = d,
-                     unit = unname(vunit[vr])), pr)
+                     unit = if (is.null(v_prb)) unname(vunit[vr]) else unit_prob,
+                     measured_on = if (is.null(v_prb)) "absolute" else "probability"),
+          pr)
     }
   }
   figs[[length(figs) + 1]] <- list(cs = cs, outline = outline, days = days,
@@ -401,9 +427,10 @@ if (make_fig) for (fg in figs) {
                   # the drawn surface is the arrival probability (2026-12-28),
                   # so the bar is a chance and its "1 in N" ticks mean what
                   # they say. The urban/built-up percentages in the panel
-                  # TITLES are a different measurement - shares of the expected
-                  # infectious birds, taken on the _abs_ surface, as the header
-                  # sets out - and they are not shares of what is coloured.
+                  # TITLES are taken on THIS surface too (corrected
+                  # 2026-12-28): they are shares of what is coloured, which is
+                  # what a reader assumes. The expected-infectious-bird shares
+                  # live in the _abs columns of the table and in no figure.
                   fill_name = prob_fill_name())
     })
     maps <- Filter(Negate(is.null), maps)
@@ -426,14 +453,17 @@ if (make_fig) for (fg in figs) {
       geom_point(size = 1.6, colour = "#1b64be") +
       scale_x_continuous(breaks = days) +
       labs(title = "How much of the community is in town",
-           subtitle = sprintf("variant %s, in %s", head_variant, vunit[[head_variant]]),
+           subtitle = sprintf("variant %s, %s", head_variant,
+                              if (nrow(am) && "measured_on" %in% names(arr) &&
+                                  all(arr[variant == head_variant, measured_on] == "probability"))
+                                unit_prob else vunit[[head_variant]]),
            x = "day post-infection", y = NULL, linetype = NULL) +
       theme_minimal(base_size = 11) +
       theme(panel.grid.minor = element_blank(), legend.position = "right",
             plot.title = element_text(face = "bold", size = 12),
             plot.subtitle = element_text(size = 9, colour = "grey30"))
 
-    # WHO IS UNDER IT (2026-12-28, open question 5.2, asked for by Anne
+    # WHO IS UNDER IT (2026-12-28, question 5.2, asked for by Anne
     # Scharf: "go with the figure").
     #
     # exposure = sum over cells of P(cell) x people(cell): the expected number
@@ -503,7 +533,10 @@ if (make_fig) for (fg in figs) {
       pt = patch[site == cs$site & day == dd][seq_len(min(n_bars, .N))],
       title = sprintf("The built-up areas holding most, day %d", dd),
       subtitle = "one connected urban/suburban patch per bar - the day with the most in town",
-      unit_label = unname(vunit[head_variant]))
+      unit_label = {
+        u <- patch[site == cs$site & day == dd & variant == head_variant, unit]
+        if (length(u)) u[1] else unname(vunit[head_variant])
+      })
 
     g <- wrap_plots(list(wrap_plots(maps, nrow = 1, guides = "collect"),
                          (p_share | p_mass | p_expo | p_patch),
@@ -518,7 +551,7 @@ if (make_fig) for (fg in figs) {
           "%d left out | %s | suitability set %s, month %02d\n",
           "THE MAPS ARE THE ARRIVAL PROBABILITY, 1 - prod over species of (1 - that ",
           "species' chance here), and since 2026-12-28 the middle row is measured on ",
-          "THAT SAME SURFACE (open question 7.21): one quantity per panel. The shares ",
+          "THAT SAME SURFACE (question 7.21): one quantity per panel. The shares ",
           "of the absolute surface - expected infectious birds - are kept in the CSV ",
           "with an _abs suffix. Grey is sea, outside every range, or no surface at all\n",
           "the species row is each species measured on ITS OWN surface, so it does not ",

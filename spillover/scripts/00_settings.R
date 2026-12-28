@@ -23,7 +23,7 @@
 ### WHAT IS DELIBERATELY NOT HERE, so nobody looks for it:
 ###   sites / active_site / outbreak_date   the aim is now one pixel at each of
 ###                                         3-4 places, typed in; the places are
-###                                         open question 1.7 and are NOT a
+###                                         question 1.7 and are NOT a
 ###                                         setting yet
 ###   region / get_region / run hashing /   belong to the first build's run
 ###   start_weight / site_id / --weights=   machinery, retired with it
@@ -83,7 +83,7 @@ hsm_dir <- file.path("spillover", "data", "hsm_maps")
 # all share one grid, and grid_template() reads only the geometry, never a
 # value. In the first build these were derived from the outbreak date; that tied
 # the grid to a site, which no longer exists. They are plain constants now, and
-# are NOT the per-place dates of the new aim (open question 1.7).
+# are NOT the per-place dates of the new aim (question 1.7).
 hsm_set   <- "2025"
 hsm_month <- 1L
 
@@ -348,10 +348,25 @@ write_keyed <- function(dt, file, keys) {
   if (file.exists(file) && nrow(dt)) {
     old <- tryCatch(data.table::fread(file, colClasses = list(character = keys)),
                     error = function(e) NULL)
-    if (!is.null(old) && nrow(old) && all(keys %in% names(old)) &&
-        identical(sort(names(old)), sort(names(dt)))) {
+    # THE COLUMN SETS NEED NOT MATCH (fixed 2026-12-28). Until today the merge
+    # below ran only when the old and new tables had identical column names,
+    # and anything else fell through to a bare `message()` and a whole-file
+    # overwrite - so adding ONE column silently deleted every other site's
+    # rows. `abund_scale` was added to community_stats.csv on 2026-12-28 and
+    # did exactly that: the Haringvliet run of 20:05 erased Doñana and Valle
+    # Averto. `rbindlist(fill = TRUE)` below already handles differing columns,
+    # so the guard was stricter than the code it protected. A column missing on
+    # one side becomes NA for those rows, which is the truth about them.
+    if (!is.null(old) && nrow(old) && all(keys %in% names(old))) {
       new_keys <- unique(dt[, ..keys])
       keep <- old[!new_keys, on = keys]
+      only_old <- setdiff(names(old), names(dt))
+      only_new <- setdiff(names(dt), names(old))
+      if (length(only_old) || length(only_new))
+        message("  merging ", basename(file), " across a column change",
+                if (length(only_new)) paste0("; new: ", paste(only_new, collapse = ", ")),
+                if (length(only_old)) paste0("; only in the rows already there: ",
+                                             paste(only_old, collapse = ", ")))
       # TYPES MUST BE RECONCILED FIRST (fixed 2026-12-28). `fread` guesses, and
       # it reads a written date back as IDate - an integer. rbindlist then
       # coerces the new character "2023-08-30" to integer, warns, and writes NA:
@@ -367,8 +382,10 @@ write_keyed <- function(dt, file, keys) {
       }
       dt <- data.table::rbindlist(list(keep, dt), use.names = TRUE, fill = TRUE)
     } else if (!is.null(old) && nrow(old)) {
-      message("  the table on disk has other columns - it is replaced, not merged: ",
-              basename(file))
+      # the only case left: the table on disk has no key column, so its rows
+      # cannot be matched against this run's. Replacing is all that is possible.
+      message("  ", basename(file), " has no ", paste(keys, collapse = "/"),
+              " column - it is replaced, not merged")
     }
   }
   data.table::setorderv(dt, keys)

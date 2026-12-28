@@ -82,13 +82,25 @@ zone_labels  <- c("urban", "suburban", "rural")
 # a result: 0.1 % of one bird's probability in an urban cell is a different
 # statement from 10 % of it, and the figure draws all of them.
 #
-# WHICH ONE THE TEXT USES (2026-12-28, open question 5.5, decided by Anne
+# WHICH ONE THE TEXT USES (2026-12-28, question 5.5, decided by Anne
 # Scharf): **0.001 is the headline** and 0.01 the stricter line. The runs
 # nearly force it - across everything measured so far only 0.001 is ever
 # crossed at Donana and Valle Averto; Haringvliet also crosses 0.01 every day
 # and 0.05 exactly once (day 5, kernel_hsm); **0.10 is never reached
 # anywhere**. The last two stay in the tables precisely as the evidence that
 # they are not reached, so do not drop them to tidy up.
+#
+# THAT EVIDENCE IS STALE AND MUST BE REMEASURED (2026-12-28, external review).
+# Every figure in the paragraph above was gathered while share_urban was taken
+# on the ABSOLUTE surface. Since 7.21, 08 and 09 take it on the probability
+# surface, which saturates near the source where the absolute one does not, so
+# the shares are expected to come out systematically HIGHER and the crossings
+# above are a floor, not the answer. The DECISION (0.001 headline, 0.01
+# beside it) does not depend on them and stands. The claim "0.10 is never
+# reached anywhere" does, and must not be written up until a full three-site
+# run has been measured on the new quantity. 08 and 09 also still threshold
+# the same `urban_levels` against two different surfaces - 08 absolute, 09
+# probability - which is its own thing to settle.
 #
 # That the levels are OURS at all is open question 7.8, which 5.5 did not
 # close: these four numbers are still an assistant default from the first
@@ -185,7 +197,7 @@ urban_context <- function(win, centre, epoch = ghsl_epoch) {
     pop_v[!is.finite(pop_v)] <- 0
   }
 
-  # TOWN PATCHES: URBAN CENTRES ONLY since 2026-12-28 (open question 7.12,
+  # TOWN PATCHES: URBAN CENTRES ONLY since 2026-12-28 (question 7.12,
   # decided by Anne Scharf).
   #
   # They used to be urban AND suburban together. Rural was already left out,

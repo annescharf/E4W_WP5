@@ -19,6 +19,85 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-28 — Anne Scharf · An external review of the day's work, and the four things it found wrong (corrections to 7.11, 7.18, and to `write_keyed`)
+
+After the day's changes were made, and after a crash that interrupted the
+three-site rerun, Anne Scharf asked for the code and the documents to be read by
+reviewers that had none of the session's context. Three read in parallel: the
+chain (`00_*`, 05, 06, 07, 09), the shared record, and the check and deliverable
+figure scripts. Every finding below was reproduced before it was acted on; the
+ones that did not survive checking are listed at the end, because a review's
+misses are part of its record.
+
+**1. `mass_kept_cum` was reporting redistribution as loss. The 60.5 % is wrong.**
+`conv_day()` divides by `wsum`, so the surface handed to the next day sums to 1:
+probability landing where the suitability map has no value is given back to the
+reachable suitable cells — the behaviour decided for the African edge (7.14).
+`mass_kept_day` nevertheless multiplied `(1 - mass_off_map - mass_no_suit)` in,
+as though that mass had leaked. Reproduced on a test grid with an NA block in
+reach: `mass_no_suit` 0.1166, `mass_kept_day` 0.8834, and `sum(W)` of the
+returned surface exactly **1**. So "by day 5 the chain accounts for only 60.5 %
+of the original probability" is not a leak — it is the share of the probability
+that was **relocated at least once**, which is a real quantity under the wrong
+name. The genuine loss is the 1e-12 floor, of order 1e-6.
+**Changed:** `mass_kept_day` is now `(1 - mass_unreachable) * kept`;
+`mass_redistributed_day` carries the moved share; 06 writes
+`mass_redistributed_cum = 1 - prod(1 - d)` beside `mass_kept_cum`.
+
+**2. `write_keyed()` deleted every other site's rows whenever a column changed.**
+The merge ran only when the old and new column sets were identical; anything else
+fell through to a `message()` and a whole-file overwrite. `abund_scale` was added
+to `community_stats.csv` during the day, so the Haringvliet run at 20:05 erased
+Doñana and Valle Averto — the table now holds one site, and
+`urban_arrival_community.csv` one site and one variant. Reproduced on a copy. The
+guard was stricter than the code it protected: the merge already used
+`rbindlist(fill = TRUE)`. **Changed:** the merge no longer requires matching
+columns; a column missing on one side becomes NA for those rows, and the column
+change is announced. Only a table with no key column is still replaced.
+
+**3. The two community surfaces are not the Fréchet bounds.** The lower one is:
+`max_s q_s` is the Fréchet lower bound on a union. The upper one is not — the
+Fréchet upper bound is `min(1, sum_s q_s)`, and the independence product sits
+strictly inside it. Two species at q = 0.4 that are mutually exclusive give a
+union of 0.8, above the product's 0.64. So "the true answer cannot be higher,
+whatever the real dependence is" is false: it holds only under positive
+dependence, which is argued for but not established. Found independently by two
+of the three reviewers. **Decided (Anne Scharf):** keep the pair that is
+computed — it is the useful one, since with 27 species `sum_s q_s` saturates at 1
+over most reached cells and brackets nothing — but call it what it is, **the
+comonotone lower bound and the independence estimate**, and say in the same
+breath that the independence side is an assumption rather than a bound. The true
+upper bound is named and its uselessness stated, rather than left out.
+
+**4. Two numbers had no artifact behind them.** `side_check_bounds.R` wrote
+`envelope_bounds_{site}.csv` with no variant in the name, so the `kernel_hsm` run
+overwrote the `kernel_hsm_viremia_abund` one and only the latter survives; the
+"median 0.31, 10–90 % 0.23–0.43" quoted for the kernel + habitat chain is in no
+file. And "there is not one cell where the two come within 10 % of each other" is
+a claim about the ratio's **maximum**, which the script never recorded — only
+q10, median and q90. **Changed:** the variant is in both filenames, `ratio_max`
+and `ratio_min` are in the table, and the unsupported sentences are withdrawn
+until re-measured.
+
+**What the reviewers got wrong, recorded so it is not re-raised.** One reported
+that 05's tie-break draws over (pixel × week) rows rather than pixels, making
+`n_tied` wrong and the draw non-uniform. It does not touch the published pixels:
+`start_pixels_chosen.csv` holds only `rule == "shared week"`, and that sweep
+filters to one week before drawing, so the draw is over pixels and `n_tied` is
+right (Doñana 2, as 7.17 records). The defect is real only for the `per-site
+week` sweep, which nothing downstream reads. Its companion point stands, though,
+and is worth knowing: the per-site sweep consumes random draws **before** the
+shared-week sweep, so changing `--months`, `--wet` or the set of sample areas
+moves the published pixels even at the same `--seed=`. The seed alone does not
+pin a published pixel; the full argument set does.
+
+**Not yet verified, left open deliberately:** that `mass_kept_cum` compounds the
+read-out step's survival rather than the roost chain's; the measurement of
+floating-point cancellation in `1 - prod(1 - q)`; and how often 07 silently drops
+a species whose chain fails. Each is plausible and none was reproduced here.
+
+---
+
 ## 2026-12-28 — Anne Scharf · The settled questions move to a file of their own
 
 `spillover/docs/open_questions.md` had 58 numbered rows and **41 of them were
@@ -139,6 +218,14 @@ different and much smaller quantity.
 counted as a leak: it shrinks every cell because suitability is below 1, which
 is a re-weighting, not probability leaving.
 
+> **Corrected the same day, 2026-12-28, by the external review at the top of
+> this file.** The measurement above is wrong: `mass_off_map` and
+> `mass_no_suit` are redistributed, not lost, so the 11 % a day and the 60.5 %
+> by day 5 are the share of probability **relocated**, not leaked. The real
+> loss is the 1e-12 floor. The formula and the column names were fixed; the
+> numbers here stand only as the redistributed share, and are quoted under the
+> new name `mass_redistributed_cum`.
+
 ---
 
 ## 2026-12-28 — Anne Scharf · Europe is the scope and Africa is out of it, but the edge loss is now measured (open question 7.14)
@@ -155,6 +242,12 @@ inland; the size of it is now reported.
 **What it changed.** `conv_day()` splits the previously invisible loss into
 `mass_off_map` (beyond the maps' extent) and `mass_no_suit` (inside it, but no
 value: sea or out of range). At Doñana the off-map share is 0.27 % a day.
+
+> **One line added 2026-12-28, same day.** The decision stands unchanged; only
+> the word for it was wrong elsewhere. Both shares are **redistributed** — the
+> day's surface still sums to 1 — so neither is a loss, and they are now
+> summed into `mass_redistributed_day`. See the external-review entry at the
+> top of this file.
 
 ---
 
@@ -189,6 +282,21 @@ beside each prob surface on the same grid and scale, and
 `prob_envelope_max`, `bound_ratio_q10`, `bound_ratio_median`,
 `bound_ratio_q90` in `community_stats.csv`. The old unweighted `envelope_*`
 rasters are kept unchanged.
+
+> **Corrected the same day, 2026-12-28, by the external review at the top of
+> this file.** The decision — report a bracket, not one number — stands, and so
+> does every surface and column it produced. Two statements above are wrong.
+> (a) **"Fréchet bounds" is the wrong name.** `max_s q_s` is the Fréchet lower
+> bound; the independence product is **not** the upper one (that is
+> `min(1, sum_s q_s)`) but an estimate that only bounds the truth from above if
+> the species are positively dependent. The pair is now called **the comonotone
+> lower bound and the independence estimate**. (b) **"the lower bound is 0.31 of
+> the upper … in no cell within 10 %"** has no artifact behind it: the 0.31 was
+> measured on the kernel + habitat chain, whose CSV was overwritten by the
+> abundance-chain run of the same filename, and the "within 10 %" is a claim
+> about the ratio's maximum, which was never recorded. The figure that does
+> survive is **0.445–0.465 on the `kernel_hsm_viremia_abund` chain at Doñana**,
+> days 2–4. The 0.31 is withdrawn until re-measured.
 
 ---
 

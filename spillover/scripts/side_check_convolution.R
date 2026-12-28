@@ -143,7 +143,7 @@ start_centre <- start_xy
 # cell size in km at this latitude. The kernel matrix is built once per species
 # for THIS cell size and used over the whole surface; on a lat/lon grid cells
 # narrow towards the north, so a surface reaching far north is convolved at a
-# slightly wrong scale (open question 6.4).
+# slightly wrong scale (question 6.4).
 dy_km <- rs[2] * pi / 180 * R_earth_km
 dx_km <- rs[1] * pi / 180 * R_earth_km * cos(start_centre[2] * pi / 180)
 

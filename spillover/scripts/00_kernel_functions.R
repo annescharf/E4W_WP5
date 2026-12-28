@@ -18,7 +18,7 @@
 ###   3. select_site() and the weighting-comparison helpers are gone with the
 ###      wetland start and the second weighting.
 ###
-### WHAT CHANGED 2026-12-28 (open question 7.13, decided by Anne Scharf):
+### WHAT CHANGED 2026-12-28 (question 7.13, decided by Anne Scharf):
 ###   kernel_matrix() now renormalises the moving part to 1 BEFORE mixing in the
 ###   roost point mass, so the realised roost fidelity equals the fitted
 ###   `stay` instead of sitting above it. Every surface in results/ that was
@@ -154,7 +154,7 @@ kernel_matrix <- function(kernel, p, L, radius_km, dx_km, dy_km, stay = 0) {
   # roost fidelity: with probability `stay` the bird does not move its roost at
   # all, so scale the moving part and put that mass on the centre cell
   if (stay > 0) {
-    # CHANGED 2026-12-28, answering open question 7.13 (Anne Scharf chose the
+    # CHANGED 2026-12-28, answering question 7.13 (Anne Scharf chose the
     # first of the four offered fixes): the moving part is renormalised to 1
     # BEFORE the point mass is mixed in, so the REALISED roost fidelity equals
     # the fitted `stay` exactly.
@@ -274,6 +274,7 @@ conv_day_kernel <- function(W, K, min_prob = 1e-12) {
   # 7.11, added 2026-12-28) has the same shape for both chains.
   list(W = out, mass_in_window = mass_in_window, mass_below_min_p = below,
        mass_off_map = NA_real_, mass_no_suit = NA_real_,
+       mass_redistributed_day = NA_real_,
        mass_kept_day = 1 - below)
 }
 
@@ -341,7 +342,7 @@ conv_day <- function(W, K, hsm, min_prob = 1e-12, weight = TRUE) {
   mass_in_window <- sum(P)
 
   # WHERE THE MASS THAT DOES NOT SURVIVE THE SUITABILITY STEP GOES
-  # (added 2026-12-28, open questions 7.11 and 7.14).
+  # (added 2026-12-28, questions 7.11 and 7.14).
   # `suit` is NA for two quite different reasons and until today both were
   # absorbed silently by the wgt/wsum renormalisation below, which hands that
   # probability back to the cells that remain - inland:
@@ -376,20 +377,33 @@ conv_day <- function(W, K, hsm, min_prob = 1e-12, weight = TRUE) {
   if (!is.finite(kept) || kept <= 0) return(NULL)
   Wn <- terra::trim(Wn)
   Wn <- Wn / terra::global(x = Wn, fun = "sum", na.rm = TRUE)[[1]]
-  # The DAY's survival, as one number (2026-12-28, open question 7.11). The
-  # three genuine leaks are: origins with nowhere suitable to go, mass landing
-  # where the map has no value (off the edge, or sea / out of range), and mass
-  # under the numerical floor. They are NOT the suitability multiplication
-  # itself, which shrinks every cell because suitability is below 1 and is a
-  # re-weighting, not a leak. The caller compounds this across the days.
+  # The DAY's survival, as one number (2026-12-28, question 7.11).
+  #
+  # CORRECTED 2026-12-28, SAME DAY, after an external review: until this fix
+  # the line below also multiplied by (1 - mass_off_map - mass_no_suit), which
+  # made it report REDISTRIBUTED mass as lost. It is not lost. `wgt` is divided
+  # by `wsum` a few lines up, so the surface handed to the next day sums to 1:
+  # probability landing where the map has no value is given back to the
+  # reachable suitable cells, which is the behaviour the block above describes
+  # and the one Anne Scharf chose for the African edge. Measured on a test grid
+  # with an NA block in reach: mass_no_suit 0.1166, old mass_kept_day 0.8834,
+  # and sum(W) of the returned surface exactly 1.
+  #
+  # So there are only TWO genuine leaks, and both leave the distribution:
+  # origins with nowhere suitable to go (their mass is dropped, not handed on)
+  # and mass under the numerical floor. The suitability multiplication itself
+  # is a re-weighting, never a leak. How much was MOVED is a real and useful
+  # quantity, so it is still reported - as mass_redistributed_day, under a name
+  # that cannot be read as loss.
   mass_kept_day <- (1 - (if (is.finite(mass_unreachable)) mass_unreachable else 0)) *
-                   (1 - (if (is.finite(mass_off_map)) mass_off_map else 0) -
-                        (if (is.finite(mass_no_suit)) mass_no_suit else 0)) *
                    kept
+  mass_redistributed_day <- (if (is.finite(mass_off_map)) mass_off_map else 0) +
+                            (if (is.finite(mass_no_suit)) mass_no_suit else 0)
   list(W = Wn, mass_in_window = mass_in_window,
        mass_below_min_p = 1 - kept,
        mass_off_map = mass_off_map,
        mass_no_suit = mass_no_suit,
+       mass_redistributed_day = mass_redistributed_day,
        mass_kept_day = mass_kept_day,
        mass_unreachable = mass_unreachable,
        mean_suit = terra::global(x = Wn * terra::crop(x = suit, y = Wn, snap = "near"),
@@ -609,7 +623,7 @@ na_stats <- function(qs)
 # (degrees). East-west cells shrink towards the poles; north-south cells do not.
 # One kernel matrix is built per species at the START pixel's latitude, so a
 # surface reaching far north is drawn with cells that are a little wider than
-# the real ones there - open question 6.4, and the runs record it.
+# the real ones there - question 6.4, and the runs record it.
 R_earth_km <- 6371.0088
 cell_km <- function(rs, lat) {
   # unname first: a `lat` that still carries the name "y" (as it does straight
