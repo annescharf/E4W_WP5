@@ -211,6 +211,22 @@ eu_file     <- file.path("spillover", "data", "europe", "Europe.gpkg")
   hit <- grep(sprintf("^--%s=", name), .args, value = TRUE)
   if (length(hit)) sub(sprintf("^--%s=", name), "", hit[length(hit)]) else default
 }
+# THE ABUNDANCE SENSITIVITY KNOB (2026-12-28, open question 7.19, decided by
+# Anne Scharf: keep the power form, state the caveat, and add a sensitivity
+# run). Variant 5 raises the survival to the power A(s), which is the chance
+# that none of A(s) independent birds is infectious and here - so A(s) is being
+# read as a HEAD COUNT. It is not: it is eBird Status & Trends relative
+# abundance, "the median expected value for a standard 2 km, 1 hour eBird
+# Traveling Count by an expert observer" (ebirdst manual, confirmed 2026-12-28,
+# open question 4.2). The exponent therefore has no units and variant 5's
+# ABSOLUTE level is not calibrated; only the ordering of species is.
+# --abund-scale= multiplies every A(s) by a constant, so running 0.5, 1 and 2
+# shows how far the level moves for a factor of four in the assumed density.
+# It is recorded in run_settings.csv and in every row of community_stats.csv.
+# Calibrating it properly needs birds per km2, which the delivery does not give.
+abund_scale <- as.numeric(.arg("abund-scale", "1"))
+if (!is.finite(abund_scale) || abund_scale <= 0)
+  stop("--abund-scale= must be a positive number, e.g. --abund-scale=0.5")
 max_tail_km <- as.numeric(.arg("max-tail-km", "500"))
 max_species <- suppressWarnings(as.integer(.arg("max-species", NA)))
 only_sites  <- .arg("sites", NA_character_)
@@ -350,6 +366,19 @@ mult_into <- function(acc, v, w, pow = 1) {
   srv <- extend(srv, e); srv[is.na(srv)] <- 1
   acc * srv
 }
+# ONE species' own arrival probability on the q scale: 1 - (1 - q_s)^A(s), the
+# chance that at least one bird of this species is infectious and in this cell.
+# It is the per-species term the envelope takes the maximum of, and the exact
+# complement of the factor mult_into() multiplies into the survival product -
+# the two must stay in step, so they are written from the same two lines
+# (2026-12-28, open question 7.18).
+one_minus_surv <- function(v, w, pow = 1) {
+  q <- v * w
+  q[is.na(q)] <- 0
+  q <- terra::ifel(q > 1, 1, q)
+  1 - (1 - q)^pow
+}
+
 # the envelope: the highest single-species value per cell, NOT a sum
 max_into <- function(acc, v) {
   if (is.null(acc)) { v[is.na(v)] <- 0; return(v) }
@@ -477,6 +506,12 @@ for (s in if (redraw) character() else chosen$site) {
   pac <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
                   variants$variant)
   env <- list(kernel = vector("list", nd), hsm = vector("list", nd))
+  # the per-variant envelope on the q scale: the lower Frechet bound that goes
+  # with pac's upper one (2026-12-28, open question 7.18). The unweighted `env`
+  # above stays as it was - it is on the per-species share scale and is NOT
+  # comparable with a prob surface, which is how it was being misread.
+  env_q <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
+                    variants$variant)
   n_in <- 0L
   for (k in seq_len(nrow(com))) {
     sp <- com$species[k]
@@ -488,7 +523,9 @@ for (s in if (redraw) character() else chosen$site) {
       next
     }
     n_in <- n_in + 1L
-    a_s  <- com$abundance[k]
+    # --abund-scale= (2026-12-28, open question 7.19): the sensitivity knob on
+    # the uncalibrated relative index. 1 is the delivered value.
+    a_s  <- com$abundance[k] * abund_scale
     for (d in seq_len(nd)) {
       w_epi <- wt[species == sp & day == d, weight]
       if (!length(w_epi)) stop("no weight for ", sp, " on day ", d)
@@ -510,8 +547,24 @@ for (s in if (redraw) character() else chosen$site) {
         pw  <- if (variants$use_ab[vi])  a_s     else 1
         # w_p = 0 leaves (1 - 0)^pw = 1 and changes nothing, so skipping it
         # costs no accuracy and saves an extend
-        if (w_p > 0 && pw > 0)
+        if (w_p > 0 && pw > 0) {
           pac[[vr]][[d]] <- mult_into(pac[[vr]][[d]], v, w_p, pw)
+          # THE OTHER FRECHET BOUND (2026-12-28, open questions 7.18 and 4.9,
+          # decided by Anne Scharf: report both). pac holds
+          # 1 - prod_s (1 - q_s), the chance at least one species is infectious
+          # and here IF THE SPECIES ARE INDEPENDENT - an UPPER bound, because
+          # they share the start pixel, the suitability map and the weather.
+          # The matching LOWER bound is the envelope, max_s of each species'
+          # own contribution, which is what you get if they move in lockstep.
+          # The truth is between the two, and the gap is NOT small: measured at
+          # Doñana on the kernel+habitat chain the lower bound is 0.31 of the
+          # upper (10-90 % 0.23-0.43) on every day, and in no cell do they come
+          # within 10 % of each other. On a log colour scale the two maps look
+          # alike, which is exactly why the number has to be reported.
+          # For variant 5 a species' own contribution is 1 - (1 - q_s)^A(s),
+          # not q_s, because A(s) birds get A(s) chances.
+          env_q[[vr]][[d]] <- max_into(env_q[[vr]][[d]], one_minus_surv(v, w_p, pw))
+        }
         if (w == 0) next                    # nothing to add, and extending costs
         acc[[vr]][[d]] <- add_into(acc[[vr]][[d]], v, w)
       }
@@ -585,6 +638,8 @@ for (s in if (redraw) character() else chosen$site) {
                 union(full, ext(acc[[vr]][[d]]))
   for (cn in c("kernel", "hsm")) for (d in seq_len(nd))
     if (!is.null(env[[cn]][[d]])) full <- union(full, ext(env[[cn]][[d]]))
+  for (vr in variants$variant) for (d in seq_len(nd))
+    if (!is.null(env_q[[vr]][[d]])) full <- union(full, ext(env_q[[vr]][[d]]))
   # and the probability accumulators, which grow on the same species surfaces
   # but need not be asked to: a variant whose weights are all 0 on a day is
   # skipped in one and not the other, so the union is taken over both rather
@@ -628,6 +683,29 @@ for (s in if (redraw) character() else chosen$site) {
       writeRaster(pz, file.path(site_dir, sprintf("%s_prob_day%d.tif", vr, d)),
                   overwrite = TRUE)
       p_max <- global(pz, "max", na.rm = TRUE)[1, 1]
+
+      # THE LOWER FRECHET BOUND for the same day and variant (2026-12-28, open
+      # question 7.18): max_s of each species' own arrival probability, i.e.
+      # what the community map would say if the species moved in lockstep
+      # instead of independently. Written beside the prob surface, on the same
+      # grid and the same scale, so the two can be read and divided cell by
+      # cell. `bound_ratio` below is that division, summarised.
+      ez <- env_q[[vr]][[d]]
+      ez <- if (is.null(ez)) zero_grid() else {
+        x <- extend(ez, full); x[is.na(x)] <- 0; x
+      }
+      names(ez) <- sprintf("envelope_%s_prob_day%d", vr, d)
+      writeRaster(ez, file.path(site_dir,
+                                sprintf("envelope_%s_prob_day%d.tif", vr, d)),
+                  overwrite = TRUE)
+      # how wide the bracket is, over the cells the day actually reaches
+      br <- {
+        vp <- values(pz, mat = FALSE); ve <- values(ez, mat = FALSE)
+        ok <- is.finite(vp) & is.finite(ve) & vp > 1e-6
+        if (any(ok)) unname(quantile(ve[ok] / vp[ok], c(.10, .50, .90)))
+        else rep(NA_real_, 3)
+      }
+
       tot <- global(a, "sum", na.rm = TRUE)[1, 1]
       if (tot > 0) {
         n_r <- a / tot
@@ -648,11 +726,20 @@ for (s in if (redraw) character() else chosen$site) {
         total = tot,
         # the highest arrival probability anywhere on that day's map: the one
         # number that says how far from certainty the drawn surface is
-        prob_max = p_max, n_species = n_in,
+        prob_max = p_max,
+        # THE DEPENDENCE BRACKET (2026-12-28, open question 7.18). The map is
+        # the independence product, an UPPER bound; the envelope beside it is
+        # the lockstep LOWER bound. These are the 10th, 50th and 90th
+        # percentiles of lower/upper over the cells the day reaches: 1 would
+        # mean the assumption does not matter, and at Doñana it is about 0.31.
+        prob_envelope_max = global(ez, "max", na.rm = TRUE)[1, 1],
+        bound_ratio_q10 = br[1], bound_ratio_median = br[2],
+        bound_ratio_q90 = br[3],
+        n_species = n_in,
         n_infectious = n_pos[day == d, n_infectious], n_dropped = nrow(dropped),
         lon = cs0$lon, lat = cs0$lat, date = format(cs0$date),
         week_from_05 = cs0$week, hsm_set = hsm_set, hsm_month = cs0$month,
-        abundance_year = abundance_year, max_tail_km = max_tail_km)
+        abundance_year = abundance_year, max_tail_km = max_tail_km, abund_scale = abund_scale)
     }
   }
   for (cn in c("kernel", "hsm")) for (d in seq_len(nd)) {
@@ -667,7 +754,7 @@ for (s in if (redraw) character() else chosen$site) {
                     site = s, lon = cs0$lon, lat = cs0$lat,
                     date = format(cs0$date), week_from_05 = cs0$week,
                     hsm_set = hsm_set, hsm_month = cs0$month,
-                    abundance_year = abundance_year, max_tail_km = max_tail_km,
+                    abundance_year = abundance_year, max_tail_km = max_tail_km, abund_scale = abund_scale,
                     n_species = n_in, n_dropped = nrow(dropped), fit_key = fit_key,
                     tail_rule = tail_rule, min_p = min_p),
          file.path(site_dir, "run_settings.csv"))

@@ -76,7 +76,7 @@ There are **no run folders and no run hashes** in this build; each script writes
 | Folder | Content |
 |---|---|
 | `spillover/scripts/` | the pipeline, one step per script, plus the sourced `00_*` files and the `side_*` checks. [`README.md`](scripts/README.md) is the reference |
-| `spillover/docs/` | `open_questions.md` (what is undecided, and what the code assumes meanwhile), `rebuild_plan.md`, the synthetic-species documents, `kernels/` |
+| `spillover/docs/` | `open_questions.md` (what is undecided, and what the code assumes meanwhile) and `answered_questions.md` (what is decided — the rows move there when answered, 2026-12-28), `question_species_dependence.md` (a briefing on open question 7.18 for people outside the project), `rebuild_plan.md`, the synthetic-species documents, `kernels/` |
 | `spillover/data/` | every input the chain reads — one folder per source, and the folder that goes to Globus. [`data/README.md`](data/README.md) lists each with its size, origin and reader |
 | `spillover/data/kernels/Studies/{Genus_species}/` | fitted daily-distance kernels and the raw daily steps, 191 species (delivered 2026-12-17) |
 | `spillover/data/abundance/` | weekly eBird abundance index per species (`All_Species_Merged.xlsx` holds prevalence; its `AUC_above_PFU6` column is no longer read, and prevalence is **not** in the weight) |
@@ -111,10 +111,30 @@ deliberate: only `spillover/` then has to go to Globus, and a default run reads
   is not. Prevalence is deliberately not in the weight.
 - **The surfaces are a reachability envelope, not a location.** The fitted
   kernels are excursion distances from the night roost.
-- **The community is capped.** `--max-tail-km=500` drops every species whose
-  99.9 % step exceeds it — 15 of 42 at Doñana. A
-  community run under the default cap is a community of residents and
-  short-distance movers, and must be read as one.
+- **The community is capped, for now.** `--max-tail-km=500` drops every species
+  whose 99.9 % step exceeds it — 15 of 42 at Doñana. A community run under the
+  default cap is a community of residents and short-distance movers, and must be
+  read as one. **Anne Scharf settled on 2026-12-28 that the cap is for local
+  work only and the final run goes to an HPC with no cap** (open questions 7.10
+  and 6.7), so this is a temporary state and not a modelling choice.
+- **The community map is a range, not a number** (2026-12-28, open question
+  7.18). `1 − ∏_s (1 − q_s)` assumes the species move independently of one
+  another — they share the start pixel, the suitability map and the day's
+  weather — so it is an **upper** bound. 07 now writes the lower one beside it,
+  `max_s q_s`. At Doñana the lower bound is about **0.31** of the upper, and the
+  two never come within 10 % of each other, so the dependence assumption moves
+  the answer by a factor of three.
+- **About 40 % of the probability has leaked out by day 5** (2026-12-28, open
+  question 7.11). Each day's surface is renormalised to 1, so the loss is
+  invisible day to day; `mass_kept_cum` in `spread_stats.csv` compounds it.
+  For *Ciconia nigra* at Doñana the chain still accounts for 60.5 % of the
+  original probability on day 5, and almost all of the leak is mass landing
+  where the suitability map has no value — sea, or outside the species' range.
+- **Europe is the scope; birds reaching the edge are pushed back inland**
+  (2026-12-28, open question 7.14). The maps stop at latitude 35 °N, and what
+  lies south of that line is Morocco, not sea — Doñana sits 210 km from it. The
+  size of that loss is now reported as `mass_off_map` (0.27 % a day at Doñana)
+  rather than absorbed silently.
 - **Only species with a kernel from real tracking data are modelled.** No
   surrogate kernels, so a species without tracking data drops out — including
   most of the bridge species that would matter for spillover into a city.
@@ -131,5 +151,6 @@ deliberate: only `spillover/` then has to go to Globus, and a default run reads
 decision, newest first, with who decided and why — and `working_together.md`,
 which says what each side must write down so that two people with two AI
 assistants keep one record. What is still undecided is in
-[`docs/open_questions.md`](docs/open_questions.md), each row saying what the code
+[`docs/open_questions.md`](docs/open_questions.md) and, once settled,
+[`docs/answered_questions.md`](docs/answered_questions.md), each row saying what the code
 assumes meanwhile.

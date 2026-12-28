@@ -23,11 +23,14 @@ Before changing code or answering a question about the model:
 | 2 | `README.md` (top level), then `spillover/README.md` or `hsm/README.md` | what the two pipelines are, where data lives, what goes to Globus |
 | 3 | the header of the script you are about to touch | the method, per step: what it computes, its inputs and outputs, and the assumptions it makes. The first build's `how_it_works.md`, `validation.md` and `limitations.md` describe that build and are in `spillover/archive/docs/` |
 | 4 | `collaboration/decision_log.md` | every decision, newest first: what was decided, by whom, and what it changed |
-| 5 | `spillover/docs/open_questions.md` | what is **not** decided, and what the code assumes meanwhile. Answered rows STAY in it with a ✅ and who answered them; the first build's `answered_questions.md` is in `spillover/archive/docs/` |
+| 5 | `spillover/docs/open_questions.md` | what is **not** decided, and what the code assumes meanwhile. It ends with **Loose ends**, the residues of answered questions, which live nowhere else |
+| 5b | `spillover/docs/answered_questions.md` | what **is** decided, one row each, with who answered it and when. **Changed 2026-12-28**: answered rows used to stay in file 5 and had grown to two thirds of it, burying the open ones. They now move here, whole — number, question text and measurements — the moment they are answered. **A number lives in exactly one of 5 and 5b; if it is not in one, look in the other.** The first build's own `answered_questions.md` is a different file, in `spillover/archive/docs/` |
 | 6 | `spillover/scripts/README.md` | the pipeline itself: every script, the order, what each needs and writes |
 | 7 | `spillover/README.md` | the model in one page, for someone who will not read the code |
 
-`spillover/docs/` holds `open_questions.md`, `rebuild_plan.md`, the
+`spillover/docs/` holds `open_questions.md` and `answered_questions.md`,
+`question_species_dependence.md` (a briefing on the one answered question that
+still needs input from outside the project, 7.18), `rebuild_plan.md`, the
 synthetic-species documents and `kernels/`, the correspondence with the kernel
 developer (`questions.md`, `answers_Nina.md`, `audit.md` — what the answers do
 and do not settle). The first build's documents, including its own `README.md`
@@ -41,7 +44,7 @@ annotate rather than rewrite somebody's notes.
 |---|---|---|
 | A decision — anything where another option was possible | `decision_log.md`, new entry at the top | date, who decided, what, why, what changed |
 | A question you cannot answer yourself | `open_questions.md`, a new numbered row | priority and **what the code assumes meanwhile** |
-| An answer to one of those questions | the SAME row in `open_questions.md`: status ✅, and who answered it, when, with the number behind it | keep the question text; never move or delete a row |
+| An answer to one of those questions | **move the row to `answered_questions.md`** (changed 2026-12-28), status ✅, with who answered it, when, and the number behind it | keep the question text and the row's number verbatim; never shorten a row and never delete one. If the answer leaves a residue, add it to **Loose ends** at the end of `open_questions.md` so closing a row cannot quietly close its remainder |
 | Why a line of code is the way it is | a comment on that line | one or two lines, the *why* only |
 | A measurement that justifies a choice | the decision entry itself, and the question's row if it rests on one | numbers, not adjectives |
 | Something you tried that did not work | `decision_log.md`, as a decision against it | so nobody tries it twice |
@@ -141,7 +144,9 @@ suitability half of the repository at all.
 ## 6. The short version, for pasting into a new session
 
 > Read `collaboration/working_together.md`, then `collaboration/decision_log.md`
-> and `spillover/docs/open_questions.md` before editing anything. Record every decision we make in
-> `decision_log.md` with today's date and who decided. Do not commit or push
+> and `spillover/docs/open_questions.md` before editing anything — and
+> `spillover/docs/answered_questions.md` if a numbered question is not in the
+> open one, because that is where the settled rows live. Record every decision
+> we make in `decision_log.md` with today's date and who decided. Do not commit or push
 > unless I say so. If something you need is undecided, say which open question
 > it is and what you are assuming.

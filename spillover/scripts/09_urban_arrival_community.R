@@ -272,15 +272,35 @@ for (k in seq_len(nrow(sites))) {
       }
       next
     }
-    v <- on_window(r = r_abs, ctx = ctx)
+    # WHICH SURFACE THE PERCENTAGES COME FROM (changed 2026-12-28, open
+    # question 7.21, decided by Anne Scharf: the first of three options).
+    # Until today the panel drew the arrival PROBABILITY and the percentage in
+    # its own title was a share of the ABSOLUTE surface (expected infectious
+    # birds). Both were labelled, but two quantities in one panel is a trap,
+    # and nobody had chosen the combination. The shares are now measured on the
+    # same surface the map colours; the absolute ones are kept beside them,
+    # with an _abs suffix, because a share of an expected bird count is not an
+    # unreasonable statistic - it is just not the one on the map.
+    v     <- on_window(r = r_abs, ctx = ctx)
+    fp0   <- prob_file(cs, vr, d)
+    r_prb <- if (file.exists(fp0)) rast(fp0) else NULL
+    v_prb <- if (is.null(r_prb)) NULL else on_window(r = r_prb, ctx = ctx)
+    row_abs <- urban_row(v = v, ctx = ctx, r = r_abs)
+    row_prb <- if (is.null(v_prb)) NULL else
+      urban_row(v = v_prb, ctx = ctx, r = r_prb)
+    # an older folder with no prob surface keeps the old behaviour rather than
+    # losing the row: the absolute measurement is then also the headline one
+    row_head <- if (is.null(row_prb)) copy(row_abs) else row_prb
+    setnames(row_abs, paste0(names(row_abs), "_abs"))
     arr[[length(arr) + 1]] <- cbind(
       data.table(site = cs$site, variant = vr, day = d, unit = unname(vunit[vr]),
+                 measured_on = if (is.null(row_prb)) "absolute" else "probability",
                  n_species = cs$n_species,
                  n_infectious = {
                    ni <- st[site == cs$site & day == d, n_infectious]
                    if (length(ni)) ni[1] else NA_integer_
                  }),
-      urban_row(v = v, ctx = ctx, r = r_abs))
+      row_head, row_abs)
     if (vr == head_variant) {
       # THE MAP IS THE ARRIVAL-PROBABILITY SURFACE (Anne Scharf, 2026-12-28).
       # It was the NORMALISED one, which is a share of that day's community and
@@ -413,6 +433,37 @@ if (make_fig) for (fg in figs) {
             plot.title = element_text(face = "bold", size = 12),
             plot.subtitle = element_text(size = 9, colour = "grey30"))
 
+    # WHO IS UNDER IT (2026-12-28, open question 5.2, asked for by Anne
+    # Scharf: "go with the figure").
+    #
+    # exposure = sum over cells of P(cell) x people(cell): the expected number
+    # of people in cells the virus reached. It had been in the tables since the
+    # rebuild and in no figure, which meant every statement about risk was an
+    # area statement. It is the number that reorders the three sites - a small
+    # probability over the Randstad outweighs a large one over empty marsh.
+    #
+    # NOT a number of infections, and not a number of people infected: it is a
+    # probability-weighted head count, with the same uncalibrated level as the
+    # surface it is summed from. The horses and poultry that arguably matter
+    # more for WNV have no layer at all, which is the half of 5.2 still open.
+    p_expo <- if (all(is.na(am$exposure_people)))
+      ggplot() + theme_void() +
+        labs(title = "How many people are under it",
+             subtitle = "no population layer - run 01_download_layers.R")
+    else ggplot(am, aes(x = day, y = exposure_people)) +
+      geom_line(linewidth = 0.8, colour = "#b2182b") +
+      geom_point(size = 1.6, colour = "#b2182b") +
+      scale_x_continuous(breaks = days) +
+      scale_y_continuous(labels = function(x) format(x, big.mark = " ", scientific = FALSE)) +
+      labs(title = "How many people are under it",
+           subtitle = paste("sum over cells of P(cell) x people(cell) - expected",
+                            "people in reached cells, NOT infections"),
+           x = "day post-infection", y = NULL) +
+      theme_minimal(base_size = 11) +
+      theme(panel.grid.minor = element_blank(),
+            plot.title = element_text(face = "bold", size = 12),
+            plot.subtitle = element_text(size = 9, colour = "grey30"))
+
     # WHICH SPECIES IS OVER A TOWN (2026-12-28). 07 measured each species' own
     # day surface while it had it in memory; this is that table for this site.
     # It is drawn whether or not it exists: a run of 07 made before the table
@@ -455,7 +506,7 @@ if (make_fig) for (fg in figs) {
       unit_label = unname(vunit[head_variant]))
 
     g <- wrap_plots(list(wrap_plots(maps, nrow = 1, guides = "collect"),
-                         (p_share | p_mass | p_patch),
+                         (p_share | p_mass | p_expo | p_patch),
                          p_species,
                          p_contrib),
                     ncol = 1, heights = c(1, 0.8, 0.75, 0.95)) +
@@ -466,9 +517,10 @@ if (make_fig) for (fg in figs) {
           "cross on day 1; the start pixel is the same on every day) - %d species in, ",
           "%d left out | %s | suitability set %s, month %02d\n",
           "THE MAPS ARE THE ARRIVAL PROBABILITY, 1 - prod over species of (1 - that ",
-          "species' chance here), while the middle row is measured on the ABSOLUTE ",
-          "surfaces: same days, two readings. Grey is sea, outside every range, or no ",
-          "surface at all\n",
+          "species' chance here), and since 2026-12-28 the middle row is measured on ",
+          "THAT SAME SURFACE (open question 7.21): one quantity per panel. The shares ",
+          "of the absolute surface - expected infectious birds - are kept in the CSV ",
+          "with an _abs suffix. Grey is sea, outside every range, or no surface at all\n",
           "the species row is each species measured on ITS OWN surface, so it does not ",
           "depend on how many other species the run holds; the bottom row is the ",
           "WEIGHTED community split by distance band, so each day's bars add to 100 %%\n",

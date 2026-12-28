@@ -466,6 +466,10 @@ sp_dir   <- function(i) file.path(site_dir(i), tag(todo$species[i]))
 ras_file <- function(i, variant, kind, d)
   file.path(sp_dir(i), sprintf("%s_%s_day%d.tif", variant, kind, d))
 cum_file <- function(i, variant) file.path(sp_dir(i), sprintf("%s_cumulative.tif", variant))
+# the cumulative PROBABILITY, added 2026-12-28 for the figure row of open
+# question 7.20: 1 - prod_d (1 - p_d * P * f), drawable beside the day panels
+cum_prob_file <- function(i, variant)
+  file.path(sp_dir(i), sprintf("%s_cumulative_prob.tif", variant))
 
 # cell_km() and R_earth_km moved into 00_kernel_functions.R on 2026-12-27, when
 # 07 needed the same latitude correction - see THE LATITUDE CAVEAT above.
@@ -636,6 +640,22 @@ run_one <- function(i, cs) {
           else ro$mass_below_min_p + re$mass_below_min_p,
         mass_unreachable_roost = if (hab && !is.null(oh)) oh$mass_unreachable else NA_real_,
         mass_unreachable_reach = if (hab && !is.null(eh)) eh$mass_unreachable else NA_real_,
+        # WHERE THE LOST MASS WENT, and the COMPOUNDED total (2026-12-28,
+        # open questions 7.11 and 7.14). mass_off_map is the share of the day's
+        # mass that landed beyond the EXTENT of the suitability maps - for
+        # Doñana that edge is Morocco, 210 km south, not sea - and
+        # mass_no_suit the share that landed inside the modelled area on a cell
+        # with no suitability value (sea, or out of this species' range).
+        # Both are pushed back inland by the renormalisation; now they are
+        # visible. mass_kept_cum is the product of the per-day survivals up to
+        # and including this day: the fraction of the original probability the
+        # chain still accounts for, which nobody had ever been shown.
+        mass_off_map  = if (hab) (if (is.null(eh)) NA_real_ else eh$mass_off_map)
+                        else re$mass_off_map,
+        mass_no_suit  = if (hab) (if (is.null(eh)) NA_real_ else eh$mass_no_suit)
+                        else re$mass_no_suit,
+        mass_kept_day = if (hab) (if (is.null(eh)) NA_real_ else eh$mass_kept_day)
+                        else re$mass_kept_day,
         mean_reachable_suit    = if (hab && !is.null(oh)) oh$mean_reachable_suit else NA_real_,
         kernel = cs$ft$kernel, stay_share = cs$stay, roost_same_cell = same_cell,
         tail_cut_km = cs$radius_km, dx_km = cs$dx, dy_km = cs$dy,
@@ -680,6 +700,28 @@ run_one <- function(i, cs) {
     acc[acc <= 0] <- NA
     names(acc) <- sprintf("%s_cumulative", vr)
     writeRaster(acc, cum_file(i, vr), overwrite = TRUE)
+
+    # THE CUMULATIVE **PROBABILITY**, for the figure row Anne Scharf asked for
+    # on 2026-12-28 (open question 7.20). The layer above is the one this
+    # script has always written, and for a viraemic variant it is a SUM of
+    # bird-days, which cannot be drawn beside a probability map. This one is
+    # 1 - prod_d (1 - p_d * P * f): the chance the cell held an infectious bird
+    # on ANY day of the window, on the same 0-1 scale as every panel of the
+    # figure, and built from `w_p` (the probability weight, P * f) and not from
+    # `w_d` (which carries the viral intensity I).
+    #
+    # It inherits 3.16 WHOLE: the days are not independent draws - one bird,
+    # one trajectory - so this is an UPPER bound, and it is why the per-day
+    # reading was chosen twice (3.15) and why 3.16 will not be reopened. It is
+    # drawn so the fade of the per-day row can be read against it, not because
+    # it is the model's answer.
+    wp <- if (grepl("viremia", vr)) cs$w_p[have] else rep(1, length(have))
+    accp <- 1 - u[[1]] * wp[1]
+    for (k in seq_along(u)[-1]) accp <- accp * (1 - u[[k]] * wp[k])
+    accp <- 1 - accp
+    accp[accp <= 0] <- NA
+    names(accp) <- sprintf("%s_cumulative_prob", vr)
+    writeRaster(accp, cum_prob_file(i, vr), overwrite = TRUE)
   }
 
   #--- the closed-form checks, on the kernel-only chain ------------------------
@@ -927,6 +969,34 @@ figure_maps <- function(i, cs, sti) {
     rows[[vr]] <- row_of(vr, cm$lims, cm$win, vrs[[vr]])
   rows[["zoom"]] <- row_of("kernel_hsm_viremia", cm$lims, zoom_win,
                            "5 kernel + habitat + viraemia,\nzoomed to the 99 %")
+
+  # THE CUMULATIVE ROW (2026-12-28, open question 7.20, asked for by Anne
+  # Scharf: "add it, and then we decide if we keep it").
+  #
+  # Why it is here. The rows above colour the chance on day d, so the LAST
+  # panel of a row can be fainter than the first - Ciconia nigra's window ends
+  # at 4.07 d and its day-5 panel peaks at 6.2e-5 against day 4's 1.6e-3 - and
+  # a reader scanning left to right sees the virus RETREATING. It is not
+  # retreating; the bird has stopped being infectious. This row is the other
+  # reading, 1 - prod_d (1 - p_d P f), which only ever rises.
+  #
+  # Why it is NOT the model's answer. It treats the days as independent draws,
+  # and they are not: one bird, one trajectory (3.16). It is an upper bound.
+  # The per-day reading was chosen twice for exactly that reason (3.15), so
+  # this row is here to be read AGAINST the fading one, not instead of it - and
+  # whether it stays is still to be decided.
+  cum_row <- {
+    ps <- lapply(names(vrs), function(vr) {
+      f <- cum_prob_file(i, vr)
+      if (!file.exists(f)) return(NULL)
+      panel(crop(extend(rast(f), cm$win), cm$win), sprintf("%s\n(any day)", vrs[[vr]]),
+            cm$lims, cm$win, mark_start = (vr == names(vrs)[1]), centre = cs$centre)
+    })
+    ps <- Filter(Negate(is.null), ps)
+    if (length(ps)) wrap_plots(ps, nrow = 1) else NULL
+  }
+  if (!is.null(cum_row)) rows[["cumulative"]] <- cum_row
+
   rows <- Filter(Negate(is.null), rows)
 
   # ONE COLOUR BAR FOR THE FIGURE, and since 2026-12-28 ONE UNIT on it: every
@@ -1064,6 +1134,14 @@ if (redraw) {
   }
   stats <- rbindlist(all_stats, fill = TRUE)
   if (!nrow(stats)) stop("no species could be dispersed from any start pixel")
+  # COMPOUND the per-day survival across the chain (2026-12-28, open question
+  # 7.11). Each day's surface is renormalised to 1, so every day's loss is
+  # invisible in the next day's numbers; this is the only column that says how
+  # much of the original probability the chain still accounts for by day d.
+  setorder(stats, site, species, variant, day)
+  stats[, mass_kept_cum := cumprod(fifelse(is.finite(mass_kept_day),
+                                           mass_kept_day, 1)),
+        by = .(site, species, variant)]
   # a run with --sites= or --species= updates ITS rows and leaves the others
   # standing (2026-12-27): this table used to be rewritten whole, so a one-species
   # run erased the rest of it while their rasters and figures stayed on disk

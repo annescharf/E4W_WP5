@@ -16,6 +16,11 @@ short form:
 - Read `collaboration/decision_log.md` and `spillover/docs/open_questions.md`
   at the start of a session, before the first edit. The other side may have
   decided something that makes your plan wrong.
+- `spillover/docs/answered_questions.md` is the other half of that file: what
+  **is** settled, one row each, with who answered it and when. A numbered
+  question lives in exactly one of the two — **if it is not in
+  `open_questions.md`, look there before concluding it was never asked.**
+  Read it when a number is quoted at you, or before reopening anything.
 - Write every decision into `collaboration/decision_log.md` in the session it is
   made, with
   the date and who decided — including decisions against something, and
@@ -24,8 +29,12 @@ short form:
   "what the code does meanwhile", and into the code as a comment.
 - Keep `spillover/scripts/README.md` true in the same edit that changes a
   script's inputs, outputs or numbering.
-- Nothing is deleted from the record: a reversed decision gets a new entry, an
-  answered question keeps its row and changes status.
+- Nothing is deleted from the record: a reversed decision gets a new entry, and
+  an answered question keeps its number and its full text and **moves** from
+  `open_questions.md` to `answered_questions.md` (changed 2026-12-28 — it used
+  to stay put with a ✅, until the settled rows were two thirds of the file).
+  Never shorten a row, and if the answer leaves a residue, put that under
+  "Loose ends" at the end of `open_questions.md`.
 
 #Resources
 - hsm/ folder for all related to the habitat suitability modeling. Scripts have mostly run on a HPC, when you need specific files or folders, name them exactly so I can download them from the HPC into the hsm/ folder

@@ -18,6 +18,13 @@
 ###   3. select_site() and the weighting-comparison helpers are gone with the
 ###      wetland start and the second weighting.
 ###
+### WHAT CHANGED 2026-12-28 (open question 7.13, decided by Anne Scharf):
+###   kernel_matrix() now renormalises the moving part to 1 BEFORE mixing in the
+###   roost point mass, so the realised roost fidelity equals the fitted
+###   `stay` instead of sitting above it. Every surface in results/ that was
+###   written before this date was made with the old mixing and is NOT
+###   comparable with a surface written after it. See the note at the mixing.
+###
 ### WHAT CHANGED, and why it matters (decided 2026-12-23):
 ###   A bird that always returns to the same roost has stay_share = 1, and then
 ###   K_roost is a point mass: its roost never moves, so every day's reach map
@@ -147,14 +154,30 @@ kernel_matrix <- function(kernel, p, L, radius_km, dx_km, dy_km, stay = 0) {
   # roost fidelity: with probability `stay` the bird does not move its roost at
   # all, so scale the moving part and put that mass on the centre cell
   if (stay > 0) {
-    # NOTE (2026-12-27, open question 7.13): `mass` is the fitted mass INSIDE
-    # the tail cut, not 1, and the point mass is added at full weight, so after
-    # the per-day renormalisation the realised fidelity is
-    # stay / (stay + (1-stay)*sum(mass)), slightly above `stay`. The truncated
-    # tail is lost from the moving part alone and renormalising hands it to the
-    # roost. On these fits the tail is 0.02-1.7 %, so the effect is small; it is
-    # systematic, and it is biggest for the heavy-tailed species.
-    mass <- mass * (1 - stay)
+    # CHANGED 2026-12-28, answering open question 7.13 (Anne Scharf chose the
+    # first of the four offered fixes): the moving part is renormalised to 1
+    # BEFORE the point mass is mixed in, so the REALISED roost fidelity equals
+    # the fitted `stay` exactly.
+    #
+    # What it was until today: `mass` is the fitted mass INSIDE the tail cut,
+    # not 1. It was scaled by (1 - stay) and the point mass added at full
+    # weight, so the per-day renormalisation handed the truncated tail to the
+    # roost and the realised fidelity came out at
+    #     stay / (stay + (1 - stay) * sum(mass))
+    # which is ABOVE the fitted value, and most so for the heavy-tailed
+    # species: the cut tail is 1.70 % for Larus michahellis, 0.86 % for
+    # Ciconia nigra, 0.02 % for Turdus merula, and on a synthetic half-Cauchy
+    # with 13 % of mass cut a fitted 0.400 came out as 0.529.
+    #
+    # The truncated tail is now redistributed among the birds that MOVED,
+    # instead of being handed to the roost. The three other options (mix
+    # before the cut; keep the old behaviour and argue it; do not truncate at
+    # all) are recorded in the decision log of 2026-12-28.
+    m_sum <- sum(mass)
+    if (!is.finite(m_sum) || m_sum <= 0)
+      stop("the truncated kernel holds no mass, so roost fidelity cannot be ",
+           "mixed in: check radius_km and the fitted parameters")
+    mass <- mass / m_sum * (1 - stay)
     mass[ii == 0 & jj == 0] <- mass[ii == 0 & jj == 0] + stay
   }
   matrix(mass, nrow = 2 * h_r + 1, ncol = 2 * h_c + 1)
@@ -245,7 +268,13 @@ conv_day_kernel <- function(W, K, min_prob = 1e-12) {
   out[out < min_prob] <- NA
   out <- terra::trim(out)
   out <- out / terra::global(out, "sum", na.rm = TRUE)[[1]]
-  list(W = out, mass_in_window = mass_in_window, mass_below_min_p = below)
+  # the kernel-alone chain touches no suitability map, so it has no off-map and
+  # no no-suitability leak: its only loss is the numerical floor. The fields are
+  # returned all the same, as NA, so the caller's mass accounting (open question
+  # 7.11, added 2026-12-28) has the same shape for both chains.
+  list(W = out, mass_in_window = mass_in_window, mass_below_min_p = below,
+       mass_off_map = NA_real_, mass_no_suit = NA_real_,
+       mass_kept_day = 1 - below)
 }
 
 # One day WITH the habitat. Carried over from the first build
@@ -310,6 +339,32 @@ conv_day <- function(W, K, hsm, min_prob = 1e-12, weight = TRUE) {
   }
   P_r <- terra::rast(P, crs = terra::crs(W), extent = dest)
   mass_in_window <- sum(P)
+
+  # WHERE THE MASS THAT DOES NOT SURVIVE THE SUITABILITY STEP GOES
+  # (added 2026-12-28, open questions 7.11 and 7.14).
+  # `suit` is NA for two quite different reasons and until today both were
+  # absorbed silently by the wgt/wsum renormalisation below, which hands that
+  # probability back to the cells that remain - inland:
+  #   mass_off_map   the cell is beyond the EXTENT of the modelled area. The
+  #                  suitability maps stop at lon -10 / 31.5 and lat 35 / 71.
+  #                  Doñana sits at 36.90 N, ~210 km from the southern edge,
+  #                  and what lies beyond that edge is MOROCCO, not sea. Anne
+  #                  Scharf decided on 2026-12-28 that Europe is the scope and
+  #                  Africa is out of it - so these birds are still pushed back
+  #                  inland, but the size of it is now reported instead of
+  #                  being invisible.
+  #   mass_no_suit   the cell is inside the modelled area but the map has no
+  #                  value there: sea, or outside this species' range mask.
+  #                  Redistributing inland is the right thing here.
+  tot_P <- sum(P)
+  he    <- terra::ext(hsm)
+  xs    <- terra::xFromCol(object = dest_r, col = seq_len(ncol(dest_r)))
+  ys    <- terra::yFromRow(object = dest_r, row = seq_len(nrow(dest_r)))
+  inside <- outer(X = ys >= he$ymin & ys <= he$ymax,
+                  Y = xs >= he$xmin & xs <= he$xmax, FUN = "&")
+  s_na  <- is.na(terra::as.matrix(suit, wide = TRUE))
+  mass_off_map <- if (tot_P > 0) sum(P[!inside]) / tot_P else NA_real_
+  mass_no_suit <- if (tot_P > 0) sum(P[inside & s_na]) / tot_P else NA_real_
   wgt  <- if (weight) P_r * suit else terra::mask(x = P_r, mask = suit)
   wsum <- terra::global(x = wgt, fun = "sum", na.rm = TRUE)[[1]]
   # No mass survives: a species whose range mask excludes everything it could
@@ -321,8 +376,21 @@ conv_day <- function(W, K, hsm, min_prob = 1e-12, weight = TRUE) {
   if (!is.finite(kept) || kept <= 0) return(NULL)
   Wn <- terra::trim(Wn)
   Wn <- Wn / terra::global(x = Wn, fun = "sum", na.rm = TRUE)[[1]]
+  # The DAY's survival, as one number (2026-12-28, open question 7.11). The
+  # three genuine leaks are: origins with nowhere suitable to go, mass landing
+  # where the map has no value (off the edge, or sea / out of range), and mass
+  # under the numerical floor. They are NOT the suitability multiplication
+  # itself, which shrinks every cell because suitability is below 1 and is a
+  # re-weighting, not a leak. The caller compounds this across the days.
+  mass_kept_day <- (1 - (if (is.finite(mass_unreachable)) mass_unreachable else 0)) *
+                   (1 - (if (is.finite(mass_off_map)) mass_off_map else 0) -
+                        (if (is.finite(mass_no_suit)) mass_no_suit else 0)) *
+                   kept
   list(W = Wn, mass_in_window = mass_in_window,
        mass_below_min_p = 1 - kept,
+       mass_off_map = mass_off_map,
+       mass_no_suit = mass_no_suit,
+       mass_kept_day = mass_kept_day,
        mass_unreachable = mass_unreachable,
        mean_suit = terra::global(x = Wn * terra::crop(x = suit, y = Wn, snap = "near"),
                                  fun = "sum", na.rm = TRUE)[[1]],
@@ -504,7 +572,7 @@ read_fits <- function(species, kernel_dir, fit_key, pick = "best") {
 
 stat_names_for <- function(qs)
   c(sprintf("dist_q%g_km", qs * 100), sprintf("area_q%g_km2", qs * 100),
-    "max_dist_km", "n_cells")
+    "max_dist_km", "n_cells", "area_total_km2")
 
 spread_stats <- function(W, centre_xy, qs) {
   v <- terra::values(W, mat = FALSE)
@@ -519,7 +587,13 @@ spread_stats <- function(W, centre_xy, qs) {
   nc <- pmin(findInterval(qs, cumsum(p[o2])) + 1L, length(o2))
   ca <- terra::values(terra::cellSize(W, unit = "km"), mat = FALSE)[k]
   aq <- vapply(nc, function(n) sum(ca[o2][seq_len(n)]), numeric(1))
-  out <- as.list(c(dq, aq, max(d), length(k)))
+  # AREA, NOT CELLS, when two sites are compared (2026-12-28, open question
+  # 6.4). The grid is lat/lon, so a cell is 0.93 km north-south everywhere but
+  # 0.74 km east-west at Donana (36.9 N) and 0.57 km at Haringvliet (51.8 N) -
+  # areas of 0.687 and 0.532 km2, a 23 % difference. `n_cells` is therefore NOT
+  # comparable between the three sites and `area_total_km2` is; both are
+  # returned so nobody has to recompute the one that is right.
+  out <- as.list(c(dq, aq, max(d), length(k), sum(ca)))
   names(out) <- stat_names_for(qs)
   out
 }

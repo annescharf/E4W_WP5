@@ -120,6 +120,14 @@
 ###                       pixel of the polygon
 ###     --hsm-min=0       suitability must be strictly greater than this
 ###     --abund-min=0     the abundance index must be strictly greater than this
+###     --seed=1          the tie-break seed. When two pixels are still level
+###                       after the species count and the water share, the
+###                       winner is drawn AT RANDOM from this seed (2026-12-28,
+###                       open question 7.17 - it used to be the lowest cell
+###                       number, a grid artefact). The seed and the number of
+###                       pixels that were tied are columns of
+###                       start_pixels_chosen.csv, so any published pixel can be
+###                       reproduced and no tie passes unnoticed
 ###     --kernel-months   also read the raw step tables (710 MB) and report, per
 ###                       chosen pixel, how many of the counted species have
 ###                       non-migratory tracking data in that month. A REPORT
@@ -202,6 +210,16 @@ if (is.na(abundance_year)) stop("--abundance-year= must be a year, e.g. 2023")
 ab_sets <- abundance_sets(abundance_year)
 read_steps <- "--kernel-months" %in% .args
 make_fig   <- !"--no-figure" %in% .args
+
+# TIE-BREAK SEED (2026-12-28, open question 7.17, decided by Anne Scharf: "if
+# there is a tie, a random choice should be made"). pick() used to fall through
+# to the LOWEST CELL NUMBER, which is a property of the grid and not of the
+# place. It now draws uniformly among the pixels still tied, from this seed, so
+# the run stays reproducible and the choice stops pretending to be a reason.
+# The seed is written into start_pixels_chosen.csv, so a published pixel can
+# always be reproduced; change it with --seed= to see how much the pixel moves.
+tie_seed <- as.integer(.arg("seed", "1"))
+if (is.na(tie_seed)) stop("--seed= must be an integer, e.g. --seed=1")
 
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -480,21 +498,32 @@ if (nrow(shared) > 1 && shared$total[2] == shared$total[1])
   cat(sprintf("note: %d weeks tie on the total (%d species); %s wins on the worst site, then the date\n",
               sum(shared$total == shared$total[1]), shared$total[1], shared_week))
 
-# One pixel per site and rule. Ties: the wetter pixel, then the lowest cell
-# number - deterministic, and written down so the choice can be repeated.
-# TIES. `pick()` chooses over all weeks at once, so when two weeks give the same
-# count the winner is decided by the next rule in line - the wetter pixel, then
-# the LOWEST CELL NUMBER, which is a grid artefact and not a reason (noted
-# 2026-12-27). `lost = own - shared` is then 0 and says nothing about the tie
-# having happened. It bites today at Haringvliet, which ties at 38.
+# One pixel per site and rule. Ties: the wetter pixel, then AT RANDOM.
+#
+# TIES (changed 2026-12-28, open question 7.17). `pick()` chooses over all weeks
+# at once, so when two weeks give the same species count the winner is decided
+# by the next rule in line: first the wetter pixel, and then - until today - the
+# LOWEST CELL NUMBER, which is a property of the grid and not of the place. It
+# bit at Haringvliet, which ties at 38 species, so one of the three worked
+# examples rested on a grid artefact. Anne Scharf decided the remaining tie is
+# to be broken AT RANDOM. It is drawn from `tie_seed` (--seed=, default 1) so
+# the run is still reproducible, and `n_tied` below records how many pixels were
+# tied at that last step, so a tie can never again pass unnoticed: `lost = own -
+# shared` is 0 in a tie and gives no hint on its own.
 pick <- function(d) {
   d <- d[n_species == max(n_species)]
   # with --wet=0 a candidate can have no water share at all (sea, no data); such
   # a pixel only wins a tie when nothing else is left
   w <- d[!is.na(wet_share_pct)]
   if (nrow(w)) d <- w[wet_share_pct == max(wet_share_pct)]
-  d[which.min(cell)]
+  out <- d[sample.int(n = nrow(d), size = 1L)]
+  out[, `:=`(n_tied = nrow(d), tie_seed = tie_seed)]
+  out[]
 }
+# the seed is set ONCE, here, so the two pick() sweeps below are one reproducible
+# sequence of draws: re-running the script with the same --seed= gives the same
+# pixels, and nothing else in the script consumes random numbers.
+set.seed(tie_seed)
 best_site   <- counts[, pick(.SD), by = .(id, site)][, rule := "per-site week"]
 best_shared <- counts[week == shared_week][, pick(.SD), by = .(id, site)][
                       , rule := "shared week"]
@@ -507,7 +536,8 @@ chosen[, `:=`(n_candidate_pixels = nrow(cand[site == .BY$site]),
               hsm_set = hsm_set, abundance_year = abundance_year,
               season = season), by = site]
 setcolorder(chosen, c("rule", "id", "site", "week", "month", "n_species",
-                      "lon", "lat", "cell", "wet_share_pct"))
+                      "lon", "lat", "cell", "wet_share_pct",
+                      "n_tied", "tie_seed"))
 setorder(chosen, rule, id)
 
 #-------------------------------------------------------------------------------

@@ -1,54 +1,48 @@
 # Spillover model: open questions
 
-Rebuilt 2026-12-23, when the model was started again from a clean slate for the
-single-pixel aim. **Numbers are carried over from the first build** so that
-nothing loses its identity: the full text of every row below, with all its
-measurements, is in
-[`../archive/docs/open_questions.md`](../archive/docs/open_questions.md), and
-the settled ones are in
-[`../archive/docs/answered_questions.md`](../archive/docs/answered_questions.md).
-This file holds only what is **still open under the new aim**, in short form,
-plus the rows the new aim creates.
+**What is still open.** Rebuilt 2026-12-23, when the model was started again
+from a clean slate for the single-pixel aim.
 
-A question is closed by changing its status and saying who answered it, never by
-deleting the row. Where the code does something provisional, the row says what.
+**The settled rows moved out on 2026-12-28**, to
+[`answered_questions.md`](answered_questions.md) — 41 of them, with their
+numbers, their full text and their measurements intact. Nothing was deleted and
+nothing was shortened; they had simply grown to two thirds of this file and were
+burying the rows that still need work. **If a number is quoted in the code, in
+the scripts' README or in the decision log and is not here, it is there.**
+
+**Numbers are carried over from the first build** so that nothing loses its
+identity: the first build's full text is in
+[`../archive/docs/open_questions.md`](../archive/docs/open_questions.md) and its
+settled rows in
+[`../archive/docs/answered_questions.md`](../archive/docs/answered_questions.md).
+A reused number carries a letter (7.4b, 7.7b) so nothing takes a dead question's
+identity, and **rows are in the order they were opened, not sorted by number**.
+
+A question is closed by marking the row ✅, saying who answered it and when, and
+**moving it whole** to `answered_questions.md` — never by deleting it, never by
+shortening it, and never without recording any residue under "Loose ends" below.
+Where the code does something provisional, the row says what. The status column
+is headed differently in different sections; it always means the same thing.
 
 **Priority:** 🔴 blocks the model · 🟠 changes the results · ⚪ good to know.
-**✅ means answered**: the row stays, with who answered it and when.
 
-**Rows are in the order they were opened, not sorted by number**, and a reused
-number carries a letter (7.4b, 7.7b) so that nothing takes a dead question's
-identity. The status column is headed differently in different sections; it
-always means the same thing, and the "what the code does meanwhile" text is in
-it everywhere, including the sections whose header does not say so. Section 0 is
-a table of settled questions and has no status column at all.
+**On 2026-12-28 Anne Scharf answered every row that was waiting on a person**,
+so **nothing below is waiting on a decision from her**: each is waiting on work,
+on data, on hardware, or on a collaborator outside the project. One answered
+question still needs outside input and has a briefing of its own —
+[`question_species_dependence.md`](question_species_dependence.md), on 7.18.
+Five of that day's answers changed numbers, so **nothing in `../results/`
+written before 2026-12-28 is comparable with anything written after it** — see
+7.15.
 
-Companion documents: [`rebuild_plan.md`](rebuild_plan.md) (the plan of
-2026-12-23, **superseded** — `../scripts/README.md` is what exists),
-`../../collaboration/decision_log.md` (every decision, newest first),
-[`kernels/`](kernels/) (the correspondence with the kernel developer).
+Companion documents: [`answered_questions.md`](answered_questions.md) (the
+settled rows), [`rebuild_plan.md`](rebuild_plan.md) (the plan of 2026-12-23,
+**superseded** — `../scripts/README.md` is what exists),
+[`../../collaboration/decision_log.md`](../../collaboration/decision_log.md)
+(every decision, newest first), [`kernels/`](kernels/) (the correspondence with
+the kernel developer).
 
 ---
-
-## 0. Closed *by* the new aim
-
-These were open on the morning of 2026-12-23 and the new aim settles them. They
-are listed so nobody reopens them from the archive.
-
-| # | Was | Settled by the aim as |
-|:--|:--|:--|
-| 1.3 | start weight per cell: wet area, equal, or abundance? | **moot** — one pixel, weight 1 |
-| 1.5 | must the model accept non-Ramsar wetlands, or any coordinates? | **yes, any coordinates**: the start is a typed pixel at each of 3–4 places. The Ramsar machinery leaves the pipeline |
-| 4.11 | only species with all four data sets, or everything with a kernel and a map? | **all four**, as `CLAUDE.md` now states. Was decided 2026-12-23 and never implemented; it is now the premise |
-| 7.7 | what makes a cell a start cell (10 % wet, 50 % Ramsar cover, land only) | **moot** — the pixel is chosen, not derived |
-| 7.4 | abundance as the mean or the sum over the start cells | **moot as posed** — one pixel has no aggregate. It returns in a new form as 7.4b below |
-
-## 1. The detection pixel
-
-| # | | Question | Status / what the code does meanwhile |
-|:--|:-:|:--|:--|
-| 1.6 | ✅ | **Does the wet-cell layer survive in any form?** The pixel is "one pixel of a wetland", but its coordinates are supplied directly. | **answered by Anne Scharf, 2026-12-25: it survives as a filter and nothing else.** `05_start_pixels.R` keeps only candidate cells with PROBA seasonal + permanent water ≥ `wet_min_share_pct`; the layer never enters a surface. `--wet=0` turns the test off. The threshold itself is 7.7b below |
-| 1.7 | 🟠 | **Which 3–4 places, and at which coordinates and dates?** | **answered 2026-12-25**, by the three polygons of `data/sample_areas.gpkg` and by `05`: Haringvliet 4.095833, 51.804167 · Valle Averto 12.137500, 45.270833 · Doñana −6.220833, 36.904167, all in the week of **2023-08-30**, chosen as the one week maximising the species with all four data sets over the three sites. The pixel each site gets is the best in that week. See the decision log. **Reopened in part 2026-12-28**: the coordinates and the week are settled and reproducible, but the three polygons they are chosen inside have **no recorded provenance** — who drew `sample_areas.gpkg`, from what, and why these three wetlands is written down nowhere, and no entry in the decision log chooses them. The pixels are also sensitive to a tie-break (7.17). What is open is the provenance, not the pixels |
 
 ## 2. Dispersal kernels
 
@@ -56,7 +50,7 @@ Unchanged by the new aim — these are properties of the delivered kernels.
 
 | # | | Question | Status |
 |:--|:-:|:--|:--|
-| 2.2 | 🟠 | Where to cut the heavy tail? | **ready to decide**, nothing is waiting: the code cuts at the empirical 99.9 % of observed steps (`tail_rule = "quantile_obs"`). Truncated mass is renormalised **inward**, turning rare long jumps into extra probability near home |
+| 2.2 | 🟠 | Where to cut the heavy tail? | **ready to decide**, nothing is waiting: the code cuts at the empirical 99.9 % of observed steps (`tail_rule = "quantile_obs"`). *Changed in form on 2026-12-28 by 7.13*: the truncated mass is still renormalised, but now among the **moving** part of the kernel rather than being handed to the roost. The cut tail is 1.70 % for *Larus michahellis*, 0.86 % for *Ciconia nigra*, 0.02 % for *Turdus merula* |
 | 2.8 | 🟠 | Are a few individuals dominating a fit? | answered, nothing done: the top black stork holds 14 % of steps, the top 5 hold 51 %. No per-species reliability flag at run time |
 | 2.9 | 🟠 | Are the tracked populations transferable? | proposed for closing as a limitation: no Iberian mallard tracking exists |
 | 2.11 | 🟠 | Does a lower GPS fix rate shorten the measured daily maximum? | proposed for closing as a limitation, or asked of the kernel developer |
@@ -66,73 +60,85 @@ Unchanged by the new aim — these are properties of the delivered kernels.
 
 | # | | Question | Status / what the code does meanwhile |
 |:--|:-:|:--|:--|
-| 3.15 | ✅ | **Is the day-n surface "where the virus is on day n" or "where it has arrived by day n"?** The aim says *probability of virus arriving*, which reads as cumulative; the archived model propagates a per-day surface and every figure and caveat is written for it. A cumulative layer is `1 − ∏(1 − P_d)` and costs one raster per day. It also decides whether P(urban) is monotone, and therefore how "the virus reached a town" is phrased. | **answered by Anne Scharf, 2026-12-24: "where the virus IS on day n".** Each day stands on its own, nothing is accumulated, and the surface is renormalised each day (twice: once after the convolution, once after the `min_p` trim). The cumulative layer is **not** built and P(urban) is **not** monotone. Unblocks `06`, `08` and `09`. See the decision log. **Reopened in part 2026-12-25**: `06_species_spread.R` writes a cumulative layer *as an extra* beside the per-day surfaces, which this row said not to build. Nothing reads it and no statistic comes from it — Anne Scharf decides whether it stays. **Re-posed and answered the same way on 2026-12-28**, when the maps were changed to colour a probability (section 7.20): the per-day and cumulative readings were drawn side by side for *Ciconia nigra* at Doñana — the comparison is kept in `../results/checks/option1_vs_option2/` — and the per-day one was chosen again, because it needs no independence-across-days assumption. The cumulative rasters are still written and still read by nothing |
-| 3.16 | 🟠 | **The cumulative layer treats the days as independent.** `1 − ∏(1 − p_d)` is the chance a cell was reached on any day only if the days are independent draws; they are not — one bird, one trajectory — so it is an **upper bound**, tight while the per-day values are small. For the viraemic variant the sum `Σ p_d·W(s,d)` is not a probability at all but expected infectious bird-days. | *open, new 2026-12-25*. It only matters if 3.15 is reopened and the layer is kept. The script's header and `run_settings.csv` carry the caveat. *2026-12-28: this independence cost is exactly why the cumulative reading was rejected a second time (3.15), and the bird-days half of the row is now the reason the MAPS leave the intensity out — see 7.20 and the decision log* |
-| 3.8 | 🔴 | **The bird starts at the exact centre of the start pixel**, not at a random point in it, which overstates how much probability stays put on day 1 (mallard 0.27 against 0.21, ~25 % too high; 0.894 for *Tetrax tetrax*, 0.983 for *Columba livia*). | **reopened and promoted 2026-12-23, deferred.** It was 🟠 and acceptable when the bias was spread over 209 wet cells; with a single pixel the whole result grows out of that one cell. Options: sub-sample the start uniformly within the pixel (the machinery exists in `kernel_matrix()`), state it as a known bias, or measure both first |
-| 3.11 | 🔴 | **eBird and the suitability maps disagree about which species are present.** A species can have a real abundance at the site and a range-masked suitability map with no valid cells there. | *open*, and sharper at one pixel than over a wetland. Narrowed but not answered by the four-way filter — see 4.12 |
-| 3.1 | 🟠 | Directional persistence: directions are drawn uniformly, so the envelope is circular. | measurable here without new data: `3_active_moves_cleaned.csv` carries the roost coordinates, so turning angles can be computed for all 191 species. One script |
+| 3.11 | 🔴 | **eBird and the suitability maps disagree about which species are present.** A species can have a real abundance at the site and a range-masked suitability map with no valid cells there. | *open*, and sharper at one pixel than over a wetland. Narrowed but not answered by the four-way filter — see 4.12 — and by 4.1, which makes suitability the binding test |
 | 3.12 | 🟠 | q90 cannot resolve species whose probability never leaves the start cell. | **run 2026-12-28 on the six demo pairs and it did not bite**: `spread_stats.csv` has a finite `dist_q90_km` for every pair and day, the smallest being *Sturnus vulgaris* at 14.1 km on day 1. It still would for a species whose `stay_share` is near 1 and whose kernel is under a cell, which none of the three demo species is — so the row stays open as a guard, not as a known defect |
-| 3.13 | 🟠 | Does the chain stop at the last infectious day, or run to the last day anything is propagated? | *assumed*: the maximum over species, trailing empty days written as zero surfaces. No species is infectious on day 1 (the shortest latent period among the 150 species that are flown is **1.72 d**, *Circus aeruginosus*; 1.57 d is the minimum over the whole 1597-species delivery, which is not the set the chain uses) and none past day 5 (longest window 4.23 d, *Mareca penelope*) |
-| 3.14 | 🔴 | **Were nocturnal species inverted, and should they be?** For a nocturnal bird the delivered day cycle takes the wrong anchor, so `sl_max` is an offset between two places rather than an excursion radius. | **decided 2026-12-23: they should be inverted. Not possible in our code** — the anchor is computed upstream, in the delivered table, and no per-species diurnality source exists in `spillover/`. The code does nothing special for them |
-| 3.5 | ⚪ | Should birds be able to return to the detection pixel (site fidelity)? | *open*: only implicit, through suitability |
-| 3.6 | ⚪ | Suitability of the outbreak month, or of the month each day falls in? | all but moot: a run is 4–5 days. Check it when the other places' dates are set |
+| 3.14 | 🔴 | **Were nocturnal species inverted, and should they be?** For a nocturnal bird the delivered day cycle takes the wrong anchor, so `sl_max` is an offset between two places rather than an excursion radius. | **decided 2026-12-23: they should be inverted. Not possible in our code** — the anchor is computed upstream, in the delivered table, and no per-species diurnality source exists in `spillover/`. **Still open, and narrowed by Anne Scharf on 2026-12-28 to one task: check whether any species at the three sample pixels is nocturnal**, so the size of the problem is known rather than assumed. The code does nothing special for them |
 
 ## 4. The community
 
 | # | | Question | Status / what the code does meanwhile |
 |:--|:-:|:--|:--|
-| 4.12 | ✅ | **Is the four-way filter tested globally or at the detection pixel?** "Has abundance" and "has habitat" can mean the species has the data anywhere, or has a finite suitability and a non-zero abundance index **at that pixel**. The premise — the birds *of that pixel's community* get infected — argues for the pixel; comparability across the 3–4 places argues for the global test, which keeps one species set everywhere. | **answered by Anne Scharf, 2026-12-25: AT THE PIXEL.** `05_start_pixels.R` requires a suitability *value* > 0 and an abundance index > 0 at that cell in that week, not a file that exists somewhere. It is **also** a file-existence filter, which this row did not say until 2026-12-28: a species whose map or weekly abundance raster is missing for the chosen month or week is dropped before any value is read. The price is paid knowingly: the species set differs between the three places (60 distinct species, only 23 at all three; 17 at two, 20 at one), so cross-site comparison is of **places**, not of one fixed community |
-| 4.1 | 🔴 | Which species count as "present": suitability above a threshold, a presence table, or abundance > 0? | *open*, and 4.12 is now the live form of it: the filter decides which species have *data*, this decides which are *there* |
-| 4.2 | 🔴 | Is the weekly eBird index comparable **between** species, or only within one? | *open, and load-bearing*: the single weighting reads it as if comparable. At Doñana the top three species hold **80.5 %** of day 3's mass and *Phoenicopterus roseus* alone **67.9 %** (27-species run of 2026-12-28; the 58 % this row used to quote was a first-build figure). With one weighting there is no longer a step-1 comparison to fall back on, so this matters more than it did |
-| 4.3 | ⚪ | Global or regional WNV prevalence, and which region code is Spain? | **void since the rebuild, noticed 2026-12-27**: no script reads a prevalence *value* into the weight. `prevalence_source` exists nowhere in `spillover/scripts/`, `All_Species_Merged.xlsx` is opened by nothing, and the weight is `W = P·I·f` from the viraemia delivery alone. The word survives only as the name of an eBird abundance delivery (`Prevalence Species/`), whose folder names 02 reads and whose rasters 05 reads — that is abundance, not prevalence (clarified 2026-12-28). The question returns only if prevalence is put back into the weight |
 | 4.6 | 🟠 | Are the latent period and infectious duration single numbers or ranges? | the delivered table gives conditional means only, so no best/worst case is possible without asking for quantiles again |
-| 4.9 | ⚪ | Is the envelope map (highest single-species probability per cell) useful or confusing? | *assumed*: produced alongside the main surface. More useful under the new aim, which contrasts species before combining them |
-| 7.4b | 🟠 | **Abundance is a 3 km eBird cell read at a 1 km pixel.** The old mean-vs-sum question dissolved with the wetland, but the scale mismatch did not — it sharpened: A_s is now one eBird cell's index, not a wetland aggregate. | *open*, new form of 7.4. Alternative: average over an n-km neighbourhood of the pixel |
 
 ## 5. From bird surfaces to risk
 
 | # | | Question | Status |
 |:--|:-:|:--|:--|
-| 5.6 | 🔴 | Does the daily habitat weighting suppress urban arrival by construction? Wetland birds score low in cities, and the bridge species are the ones that matter. | **measured 2026-12-27, first run of 08 and 09: it depends on the species, and the answer is not one-way.** Share of a day's surface on urban cells, habitat over kernel alone: *Ciconia nigra* 0.24 (Doñana) and 0.29 (Valle Averto) — three quarters of its urban share gone — but *Sturnus vulgaris* 1.55 (Doñana) and *Larus fuscus* 1.29 (Haringvliet), where habitat **raises** it; the two communities land at 0.92 (Doñana) and 1.51 (Haringvliet). Stays open: one week, one suitability set, three species over six site-species pairs, and it says nothing about the bridge species that have no kernel at all. Since 2026-12-27 08 and 09 measure the fullest chain only, so the ratio above is NOT recomputed on a normal run: reproducing it means `--variant=kernel` and `--variant=kernel_hsm` runs read side by side |
-| 5.5 | 🟠 | Which probability level counts as "reached" (0.1 %, 1 %, 5 %, 10 %)? | the code reports all four (10 % was added during the rebuild, recorded 2026-12-27); the text must name one. **Narrowed 2026-12-24** by 3.15: the surface stays per-day, so "reached" keeps its per-day meaning — on day n, not by day n. Which of the four levels is still open |
-| 5.3 | 🟠 | What exactly is the deliverable? | narrowed by the new aim to worked examples at 3–4 places, but which figures become the deliverable is still a choice |
-| 5.2 | 🟠 | Weight the output by human population, or by horses and poultry? | half computed already: `exposure = Σ P(cell) × people(cell)` is in the tables and in no figure. No livestock layer exists |
+| 5.6 | 🔴 | Does the daily habitat weighting suppress urban arrival by construction? Wetland birds score low in cities, and the bridge species are the ones that matter. | **Measured at all three sites and for every variant (2026-12-27 and again 2026-12-28; rows in `urban_arrival_*.csv`). The answer is: it depends on the species, and it is not one-way.** On day 3, habitat takes *Ciconia nigra* to **0.23** of its kernel-only urban share at Doñana and **0.28** at Valle Averto, but takes *Larus fuscus* to **1.33** at Haringvliet and *Sturnus vulgaris* to **1.55** at Doñana. For whole communities habitat **raises** the urban share at Haringvliet (2.69 → 3.17 % on day 1) and lowers it at Doñana and Valle Averto. So the suppression is a property of the **species**, not of the weighting. **It stays open for one reason only: the bridge species that matter most — house sparrow and magpie — have no fitted kernel and are in none of these communities, so nothing here measures the case that counts.** (Reproducing the ratios needs `--variant=kernel` and `--variant=kernel_hsm` runs read side by side.) |
 
 ## 6. Data and computing
 
 | # | | Question | Status |
 |:--|:-:|:--|:--|
-| 6.1 | ✅ | **One taxonomy across kernels, maps, abundance and viraemia.** They do not match: the kernel folders follow the older checklist, the other three the newer one. Four species — *Larus ridibundus*, *L. melanocephalus*, *L. genei*, *L. audouinii* — were dropped from every run by their spelling alone. | **answered 2026-12-26**: `02_species_names.R` resolves all 2032 names the four deliveries use against the eBird 2024 taxonomy and writes `species_names.csv`, one row per species keyed by the eBird species code; every script reads it through `name_as()` and none keeps a synonym list. 42 rows rest on something other than an exact match and are listed for checking in `species_names_review.csv`. What is left of the question: the 13 curated entries are assistant judgements, and the maps ship seven species under two names each (recorded in `hsm/docs/improvements_next_run.md`). Superseded text: **largely settled 2026-12-25, as a side effect of building `03`**: the eight-entry synonym list lives in `03_epi_parameters.R` and nowhere else, and `03` applies it to all four sources, trying the kernel spelling first and the synonym second, recording which matched (`hsm_name`, `abund_name`, `epi_name`). Three of the 59 species at the chosen pixels need it, and *Ixobrychus minutus* needs **different** spellings for its map and its abundance layer. What is still open: the list is ours and hand-made, and nothing checks it against a published checklist |
-| 6.4 | 🟠 | Lat/lon or equal-area grid? Cells shrink northwards and one kernel matrix is built per run at the start latitude. | per-place this is fine, since each run builds its own matrix at its own pixel; comparing areas **between** the 3–4 places still needs an answer |
-| 6.2 | ⚪ | Which habitat map set? | `hsm_set = "2025"`, the only set on disk. Since 2026-12-26 it is a settable option (`--hsm-set=`) and no longer follows any outbreak year — it is a set name, not a year of observation |
-| 6.6 | 🟠 | **Three vintages, none of them the detection year.** Water is PROBA 2019, abundance is the eBird 2023 epoch, suitability is set "2025", and the modelled date is 2023-08-30 — matched to the abundance only because the week is matched on month and day, with the year ignored. | *open, new 2026-12-26*. The code no longer hides it: `abundance_year` and `hsm_set` are settings, the date is `--date=`, and all three are written into `run_settings.csv`, and the date, week and suitability set into every row of `spread_stats.csv` (`abundance_year` is in `run_settings.csv` only). What is open is whether a result may be called "a 2023 run" at all. *Renumbered 6.5 → 6.6 on 2026-12-28: 6.5 was already used by the archived HPC question (answered 2026-12-23, `archive/docs/answered_questions.md`), and this file numbers a reused question 7.4b / 7.7b rather than taking a dead number* |
-| 6.7 | 🔴 | **What machine is there, and is `--max-tail-km=500` negotiable at all?** 07's cap exists because a 1200 km tail is a 2900 x 2900 kernel per species per day on this machine; `07_community_spread.R`'s own HPC note says a full three-site community run wants more. There is no compute question in this file since the archived 6.5 was answered ("no Europe-wide run") — so 7.10's remedy points nowhere. | *opened 2026-12-28, from the external review.* Nobody has said what hardware is available, whether a long-tail community run is wanted, or whether the cap is a limit to be raised or a modelling choice to be defended. Until then every community figure is of residents and short-distance movers (7.10) |
+| 6.7 | 🟠 | **What machine is there, and is `--max-tail-km=500` negotiable at all?** 07's cap exists because a 1200 km tail is a 2900 × 2900 kernel per species per day on this machine. | **half answered 2026-12-28.** Anne Scharf settled the *intent* — the cap is for local work only, the final run goes to an **HPC with no cap**, and "the script should be done in a way that the heavy calcs are done on the HPC and then plotting can be done locally". So 7.10 is a temporary state, not a modelling choice. **What is still open is the hardware itself**: nobody has said how much memory is available, which is what sizes the uncapped run. The `redraw` switch in 06–09 is the first half of the compute/plot split the instruction asks for; the rest is unbuilt. Downgraded from 🔴 |
 
 ## 7. Assumptions nobody was asked about
 
 Carried over from the first build; each is an assistant default that changes a
-number. Full text and measurements in the archive.
+number. **On 2026-12-28 Anne Scharf was asked about all of them and answered
+every one** — the fourteen that are settled are in `answered_questions.md`, and
+these six are what the answers left open. Full text and measurements of the
+first build's versions are in the archive.
 
 | # | | Assumption | Status under the new aim |
 |:--|:-:|:--|:--|
-| 7.1 | 🟠 | **The roost moves like a daytime excursion** — a relocating roost is drawn from the fitted excursion kernel, because that is what was fitted. The real roost-to-roost displacement is measured by `04` and not used. | unchanged, and still "the weakest joint in the model". A one-pixel start arguably makes the validation against observed displacement *cleaner*, since the model and the benchmark now share an anchor |
-| 7.2 | 🟠 | One global `stay_km = 0.5` decides what "kept its roost" means for all 191 species. | the value is calibrated (swept 2026-12-22), the rule is not: a bird alternating between two roosts 2 km apart scores 0 |
-| 7.3 | ✅ | Suitability weights **both steps of the day** — the roost relocation and the daytime read-out — normalised inside each origin's reach. (Until 2026-12-27 this row said "the roost step only", which was the archived build's `suit_step = "roost"`; the rebuild dropped the setting and has always run both. The row was wrong, not the code.) | **answered 2026-12-27, Anne Scharf**: the reach surface means "where the bird could have been during that day", so that position is habitat-selected and the read-out must be weighted. Measured at Doñana, day-5 urban share against the kernel-only chain: roost only 0.75, both 0.23 (*Ciconia nigra*); roost only 1.33, both 1.56 (*Sturnus vulgaris*). The read-out application does nearly all the work, because its kernel is wide (458 km tail) while the roost kernel re-weights among near-identical neighbours. See the decision of 2026-12-27 |
-| 7.5 | ⚪ | Prevalence and the probability of viraemia are multiplied into the same weight, from different sampling frames. | **void since the rebuild, noticed 2026-12-27**: there is no such product any more. The weight is `P·I·f`, and prevalence is deliberately not in it (07's header, and the decision of 2026-12-27). Kept as a row because putting prevalence back would bring the mismatch back with it |
-| 7.6 | ✅ | A species with no infection parameters is flown one day and contributes nothing. | **answered by the code, recorded 2026-12-27**: it became exactly what the row asked for. 05 gates on all four data sets, so a species without parameters never reaches 06 or 07, and 07 treats a missing weight as an **error** rather than a policy. The guard stops; it does not quietly fly anything |
-| 7.8 | ⚪ | The urban classes do not cover the map (classes 11 and 10 are in none), and the **four** "reached" levels are ours. | unchanged, except that there are four: `urban_levels <- c(0.001, 0.01, 0.05, 0.10)` in `00_urban_functions.R`. The 10 % level was added during the rebuild without an entry; recorded 2026-12-27 |
-| 7.7b | 🟠 | **What makes a cell eligible to be the start pixel**: ≥ 10 % PROBA water (`wet_min_share_pct`) and the cell **centre** inside the sample-area polygon. 7.7 was closed as moot by the one-pixel aim; the aim brought it back in a smaller form, because the pixel is now chosen from the candidates this rule leaves. | *open, revived 2026-12-25*. It bites: 46 of 186 cells pass at Valle Averto, 46 of 579 at Haringvliet, 208 of 844 at Doñana. `--wet=` changes it; with `--wet=0` the winners are still wet cells, because ties break on the water share |
-| 7.9 | ⚪ | Numerical floors: cells below 1e-12 dropped and the surface renormalised each day, FFT floored at 1e-14. | unchanged, and the cumulative effect over a chain has still never been measured. It pushes the same way as the tail truncation — inward |
-| 7.10 | 🔴 | **The community is capped by machine, not by biology**: `--max-tail-km=500` drops every species whose 99.9 % daily step exceeds it, which is every long-distance migrant — exactly the birds that would carry WNV furthest. | *opened 2026-12-27, from the external review.* It is severe, and **measured at all three sites on 2026-12-28**, when each was run in full at the default cap: Doñana **15 of 42** dropped (27 flown), Valle Averto **16 of 43** (27), Haringvliet **18 of 38** (20). Every one of those 49 drops is the tail cap and nothing else — checked against `community_species_dropped.csv` at all three. So a default community figure is of **residents and short-distance movers**, with every long-distance migrant absent. The code does it silently beyond a line in `run_settings.csv`; `scripts/README.md` and `spillover/README.md` say so. Raising it needs a bigger machine — see 6.7. *Numbers corrected 2026-12-28: the row said "15 of 35, 18 of 22", which took a trial cap for the tail cap; Valle Averto had never been run at all* |
-| 7.11 | 🟠 | **Every day's surface is renormalised after the window cut and the `min_p` floor**, so each day is conditional on the bird not having left the modelled map and not having fallen under 1e-12. **One of four rows about the same inward renormalisation** — 2.2 (tail cut), 7.9 (`min_p` floor), 7.11 (window cut) and 7.14 (map edge); nobody has ever asked for the total, which is the number that matters. | *opened 2026-12-27.* The per-day loss is reported **by 06 only** — `mass_in_window_*`, `mass_below_min_p`, `mass_unreachable_*` and `mass_outside_window` are columns of `spread_stats.csv`; `community_stats.csv` carries none of them, so for the community chain the loss is not reported at all (noted 2026-12-28). It is also **never compounded across the days**, and the cumulative layer inherits the conditioning. Measured once: 1.23 % of *Ciconia nigra*'s day-5 kernel-only surface lies outside the settlement layer at Doñana |
-| 7.13 | 🟠 | **Roost fidelity is mixed into an unnormalised kernel**, so the realised fidelity is slightly above the fitted `stay_share`: the point mass is added at full weight to a kernel that holds only the mass inside the tail cut, and the per-day renormalisation then hands the truncated tail to the roost. | *opened 2026-12-27, from the external review.* Small but systematic, and biggest for the heavy-tailed species: the cut tail is 1.70 % for *Larus michahellis*, 0.86 % for *Ciconia nigra*, 0.02 % for *Turdus merula*. On a synthetic half-Cauchy with 13 % truncated mass a nominal 0.400 becomes 0.529. Mixing before the cut, or renormalising the moving part alone, would be the alternatives. Nobody has decided which is intended |
-| 7.14 | 🟠 | **Suitability outside the suitability map's extent is treated as 0**, not as unknown, and the day surface is renormalised over what is left — so a bird reaching the edge of the modelled area is redistributed inland rather than leaving. | *opened 2026-12-27.* `conv_day()` sets `S[is.na(S)] <- 0`; the modelled area stops at lon −10, and Doñana with a 458 km tail reaches it on day 1. Related to 7.11, and **nothing measures it**: `mass_unreachable_*` is a different quantity (the mass at origins with no reachable suitable cell, `Z == 0`, which is exactly 0 on every day of the six demo runs), and the edge loss is absorbed by the `wgt/wsum` renormalisation and reported nowhere. *Corrected 2026-12-28 — this row used to claim `mass_unreachable_*` made it visible* |
-| 7.12 | 🟠 | **A "town" is an 8-connected patch of urban + suburban cells**, so a conurbation is one row: the top patch at Haringvliet is the whole Randstad, 5.3 million people, and at Valle Averto the Venice–Padova belt. | *opened 2026-12-27.* The figures call them "the built-up areas holding most", not towns. `people`, `km2` and `dist_km` count only the part of the patch the surface reaches, and a patch cut by the window edge is cut in these numbers too. Splitting them (urban centres only, `directions = 4`, a size cap) or naming them is undecided |
-| 7.15 | 🟠 | **The three community runs were not comparable, and nothing on disk said so.** Doñana had run 27 of 42 species, Haringvliet 4 of 38 (a `--max-species=4` trial), Valle Averto never. `run_settings.csv` does not record `--max-species`, so a truncated community cannot be told from a full one, while `community_stats.csv`, `community_contribution.csv`, `community_species_urban.csv` and `urban_arrival_community.csv` are keyed by site and read side by side. | *opened 2026-12-28, from the external review; **largely answered the same day** by taking the second of the three offered fixes.* All three sites were run in full at the same settings — no `--max-species`, the default 500 km cap — so what is on disk **is** comparable and the figures' species counts can be trusted against each other. Downgraded from 🔴 for that reason. What stays open is the recording: `run_settings.csv` still does not carry `max_species`, so a future capped run would be indistinguishable from these. The other two fixes (record it, or refuse to write the shared tables for a capped run) are still unbuilt |
-| 7.16 | 🟠 | **Every species in a community run is flown for the COMMUNITY's longest viraemic window, not its own** (`07_community_spread.R:322-330`, decided 2026-12-27). In the two unweighted variants (1 and 2) a bird whose infectiousness ended on day 2 still contributes to day 5. | *opened 2026-12-28.* In the three weighted variants W(s,d) is 0 by then, so nothing is added; variants 1 and 2 are the ones affected, and they exist to show what the kernels alone do. Whether those two rows mean anything epidemiologically has never been asked |
-| 7.17 | 🟠 | **The chosen Haringvliet pixel is partly a grid artefact.** When two weeks tie on species count (Haringvliet ties at 38) `05_start_pixels.R` falls through to the wetter pixel and then to the **lowest cell number**, which is a property of the grid, not of the place. | *opened 2026-12-28.* The code says so at `pick()` and the decision log records it, and `lost = own - shared` is 0, so the table gives no hint the tie happened. The three worked examples rest on these three pixels |
-| 7.18 | 🟠 | **The community arrival probability assumes the species are independent of one another.** `1 − ∏_s (1 − q_s)` (`07_community_spread.R`, `mult_into()`) treats "species A has an infectious bird here" and "species B does" as independent events. They are not: the species share the start pixel, the suitability map that steers every step, and whatever weather moved the birds that day. | *opened 2026-12-28, with the decision to colour a probability.* The product is an **upper bound** on the chance at least one is present, tight while the `q_s` are small, which on the runs so far they are. It replaced a weighted **sum** over species, which was not a probability at all, so this is a smaller assumption than the one it retired — but nobody has been asked whether it is the right one, and the alternative (a shared-latent-field model) has never been costed |
-| 7.19 | 🟠 | **Variant 5 treats the eBird abundance index `A(s)` as a head count.** The product form raises the survival to that power, `(1 − q_s)^A(s)`, which is the chance that none of `A(s)` independent birds is infectious and here. `A(s)` is a *relative* index, so the exponent has no units and variant 5's absolute level is not calibrated. | *opened 2026-12-28.* The same caveat the variant already carried as a weighted sum — see "WHAT VARIANT 5 IS NOT" in `07_community_spread.R` — but the power makes it sharper: doubling the index is now a different statement about the world, not a rescaling. The figure says so. Calibrating it needs a density per km², which the delivery does not give |
-| 7.20 | 🟠 | **A per-day map fades as a species stops being infectious, and reads as the virus retreating.** The maps colour the chance on day *d*, so the last column of a row can be fainter than the first: *Ciconia nigra*'s window ends at 4.07 d, and its day-5 panel peaks at 6.2e−5 against day 4's 1.6e−3, with 5 961 cells above 1 in 1M against 30 632. | *opened 2026-12-28, with the choice of the per-day reading over the cumulative one.* Deliberate, and the price of a quantity that needs no independence-across-days assumption. The panel titles carry `P × f` so the fade can be read off the weight, and 06's cumulative rasters are still written for anyone who wants the other reading. Whether the figures should carry a cumulative row **as well** was left open |
-| 7.21 | 🟠 | **09 draws one surface and measures another.** The maps are the arrival probability `1 − ∏_s (1 − q_s)`; the urban/built-up percentages in the same panel's title, and every row of `urban_arrival_community.csv`, are shares of the **absolute** surface (expected infectious birds), as the script's header has always prescribed. Two quantities, one panel. | *opened 2026-12-28, an assistant default.* It was kept that way deliberately — a share of a probability surface is a share of an expected reached-cell count, which is not obviously the better statistic — and the bar and the titles now each say which surface they come from. But nobody chose it. 08 has no such split: there the two surfaces differ by the constant `I(s)`, which a share cancels, so its percentages are identical either way |
+| 7.5 | ⚪ | Prevalence and the probability of viraemia are multiplied into the same weight, from different sampling frames. | **void since the rebuild**: there is no such product any more. The weight is `P·I·f` and prevalence is deliberately not in it. Kept as a row because putting prevalence back would bring the mismatch back with it — and 4.3 now records that the two competence sources disagree |
+| 7.8 | ⚪ | The urban classes do not cover the map (classes 11 and 10 are in none), and the **four** "reached" levels are ours. | unchanged. `urban_levels <- c(0.001, 0.01, 0.05, 0.10)` in `00_urban_functions.R`. 5.5 chose which of them the text uses; **that they are ours at all is this row**, and it is still open |
+| 7.9 | ⚪ | Numerical floors: cells below 1e-12 dropped and the surface renormalised each day, FFT floored at 1e-14. | unchanged as a rule, but **no longer unmeasured**: since 2026-12-28 the floor's share is in `mass_below_min_p` and the compounded total in `mass_kept_cum` (7.11). It turns out to be the smallest of the leaks by far — 1e-8 a day for *Ciconia nigra* at Doñana |
+| 7.10 | 🟠 | **The community is capped by machine, not by biology**: `--max-tail-km=500` drops every species whose 99.9 % daily step exceeds it, which is every long-distance migrant — exactly the birds that would carry WNV furthest. | **measured at all three sites 2026-12-28** — Doñana **15 of 42** dropped (27 flown), Valle Averto **16 of 43** (27), Haringvliet **18 of 38** (20), every one of the 49 drops the tail cap and nothing else. **Answered in intent by Anne Scharf the same day: the cap is for local calculations only and the final run goes to an HPC without it**, so a default community figure is of residents and short-distance movers *for now*. Downgraded from 🔴. It stays open until that run exists (7.15) and until the hardware is known (6.7) |
+| 7.15 | 🔴 | **The three community runs were not comparable, and nothing on disk said so.** `run_settings.csv` does not record `--max-species`, so a truncated community cannot be told from a full one. | *opened 2026-12-28; the comparability half was fixed the same morning* by running all three sites in full at the same settings. **Re-escalated to 🔴 the same evening**: five number-changing decisions landed on 2026-12-28 (7.13, 7.12, 7.21, 7.18, 7.11/7.14), so **nothing in `../results/` written before that date is comparable with anything written after it**, and Anne Scharf has said a full run is still to be done. The recording gap also stands: `run_settings.csv` still does not carry `max_species` |
+| 7.20 | 🟠 | **A per-day map fades as a species stops being infectious, and reads as the virus retreating.** *Ciconia nigra*'s window ends at 4.07 d, and its day-5 panel peaks at 6.2e−5 against day 4's 1.6e−3, with 5 961 cells above 1 in 1M against 30 632. | **half answered by Anne Scharf, 2026-12-28: add the cumulative row to the figures, then decide whether to keep it.** So the fade stays — it is the price of a quantity that needs no independence-across-days assumption (3.15, 3.16) — and both readings become visible. The panel titles already carry `P × f` so the fade can be read off the weight, and 06's cumulative rasters already exist. **Open until the row has been looked at and kept or dropped** |
 
+---
+
+## Loose ends of answered questions
+
+These rows are **answered** and live in
+[`answered_questions.md`](answered_questions.md). Each left behind a smaller
+question that outlived it, and this is the only place those are collected, so
+that closing a row never quietly closes its residue too. None of them blocks
+anything.
+
+| from | what is left | who it is waiting on |
+|:--|:--|:--|
+| **4.2** | the Competence and Prevalence abundance deliveries give *different* values for the same species and week (*Acrocephalus scirpaceus*: mean 0.0234 against 0.0130, over 385 shared species), and nothing says which 05 should prefer | the abundance provider |
+| **4.3** | whether the viraemia delivery **supersedes** `All_Species_Merged.xlsx` or answers a different question. They conflict: the old table gives 786 of 932 shared species a competence of exactly zero, and would call 24 of the 26 species we fly at Doñana non-competent | the viraemia provider |
+| **5.2** | the livestock half: `exposure = Σ P(cell) × people(cell)` is now a figure, but **no horse or poultry layer exists**, and for WNV those are arguably the exposure that matters | a data source |
+| **6.1** | the 13 curated name entries in the taxonomy crosswalk are assistant judgements, checked against nothing published; the maps also ship seven species under two names each | a reviewer |
+| **7.12** | **naming** the town patches. Splitting them on urban centres is done; putting a name on each needs a settlement-names layer (GHS-UCDB) we do not hold | a small download, if wanted |
+| **7.20** | whether the cumulative figure row, now added, **stays**. It is listed in section 7 above as well, because the decision itself is still open | Anne Scharf, after looking at it |
+
+## What is still open, in one list
+
+**🔴 blocking**
+
+- **3.11** — eBird and the suitability maps disagree about who is present.
+- **3.14** — check whether any species at the three pixels is nocturnal.
+- **7.15** — the full three-site rerun, owed because five decisions of
+  2026-12-28 changed numbers.
+
+**🟠 changes the results**
+
+- **2.2, 2.8, 2.9, 2.11** — properties of the delivered kernels; 2.9 and 2.11
+  are proposed for closing as limitations.
+- **3.12** — a guard, not a known defect.
+- **4.6** — no quantiles on the latent period and infectious duration.
+- **5.6** — answered for these three sites, open for the bridge species that
+  have no kernel at all.
+- **6.7** — what hardware exists, and the compute/plot split for the HPC.
+- **7.10** — the tail cap, until the uncapped run exists.
+- **7.20** — whether the cumulative row stays in the figures.
+
+**⚪ good to know**
+
+- **2.10, 7.5, 7.8, 7.9** — recorded defaults.

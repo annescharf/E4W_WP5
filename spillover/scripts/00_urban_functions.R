@@ -81,7 +81,21 @@ zone_labels  <- c("urban", "suburban", "rural")
 # The levels "reached a town" is read against. They are a reporting choice, not
 # a result: 0.1 % of one bird's probability in an urban cell is a different
 # statement from 10 % of it, and the figure draws all of them.
-urban_levels <- c(0.001, 0.01, 0.05, 0.10)
+#
+# WHICH ONE THE TEXT USES (2026-12-28, open question 5.5, decided by Anne
+# Scharf): **0.001 is the headline** and 0.01 the stricter line. The runs
+# nearly force it - across everything measured so far only 0.001 is ever
+# crossed at Donana and Valle Averto; Haringvliet also crosses 0.01 every day
+# and 0.05 exactly once (day 5, kernel_hsm); **0.10 is never reached
+# anywhere**. The last two stay in the tables precisely as the evidence that
+# they are not reached, so do not drop them to tidy up.
+#
+# That the levels are OURS at all is open question 7.8, which 5.5 did not
+# close: these four numbers are still an assistant default from the first
+# build, and the 0.10 was added during the rebuild without an entry.
+urban_levels      <- c(0.001, 0.01, 0.05, 0.10)
+urban_level_head  <- 0.001      # the one the text names
+urban_level_strict <- 0.01      # the one quoted beside it
 
 # 8-connected patches: two towns touching only at a corner are one town.
 urban_dirs <- 8
@@ -171,9 +185,23 @@ urban_context <- function(win, centre, epoch = ghsl_epoch) {
     pop_v[!is.finite(pop_v)] <- 0
   }
 
-  # town patches: urban and suburban TOGETHER, rural left out on purpose -
-  # including it would merge every town in the window into one patch
-  pid <- terra::patches(x = terra::classify(x = um, rcl = cbind(c(1, 2, 3), c(1, 1, NA)),
+  # TOWN PATCHES: URBAN CENTRES ONLY since 2026-12-28 (open question 7.12,
+  # decided by Anne Scharf).
+  #
+  # They used to be urban AND suburban together. Rural was already left out,
+  # because including it merges every town in the window into one patch - but
+  # suburban does the same thing at a larger scale: the top patch at
+  # Haringvliet came out as the WHOLE RANDSTAD, 5.3 million people in a single
+  # table row, and at Valle Averto as the Venice-Padova belt. As a row in a
+  # table that tells a reader nothing. Patching on urban centres alone
+  # separates Rotterdam from The Hague from Amsterdam, which is what a reader
+  # recognises.
+  #
+  # This changes the TOWN TABLE only. The zone shares (urban_row) never used
+  # the patches and are unchanged, and so is the outline drawn on the maps,
+  # which is still urban + suburban - see urban_outline().
+  pid <- terra::patches(x = terra::classify(x = um,
+                                            rcl = cbind(c(1, 2, 3), c(1, NA, NA)),
                                             others = NA),
                         directions = urban_dirs)
   pid_v <- terra::values(x = pid, mat = FALSE)
