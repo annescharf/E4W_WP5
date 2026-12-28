@@ -84,7 +84,7 @@ There are **no run folders and no run hashes** in this build; each script writes
 | `spillover/data/ghsl/` | GHS-SMOD (degree of urbanisation) and GHS-POP zips, downloaded by **01**, which also writes the cropped 1 km layers to `results/urban/` |
 | `spillover/data/ERProbaLLC2019Water/` | Copernicus/PROBA 100 m land cover 2019, aggregated to 1 km — defines the eligible start cells, read by **05** |
 | `spillover/data/ramsar/` | Ramsar polygons. Context only: **no script in the live chain reads them** |
-| `spillover/data/hsm_maps/{set}/` | habitat suitability maps, `{Genus_species}_{MM}.tif`, copied from `hsm/results/maps/` |
+| `spillover/data/hsm_maps/{set}/` | habitat suitability maps, `{Genus_species}_{MM}.tif`, copied from `hsm/results/maps/`. Two sets, `2023` (the default, `hsm_set`, since 2026-12-28) and `2025`; 4705 maps each |
 | `spillover/data/sample_areas.gpkg` | the three wetlands 05 chooses a pixel inside |
 | `spillover/data/grid_template_1km.tif` | the ~1 km grid as geometry only (`grid_template()`), 97 kB |
 | `spillover/data/europe/Europe.gpkg` | land polygons, copied from `hsm/data/` |

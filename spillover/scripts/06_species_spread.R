@@ -141,7 +141,8 @@
 ###                    by it. If the date falls outside 05's week the script says
 ###                    so and keeps going, because the SPECIES LIST was chosen
 ###                    for that week's abundance and no longer matches.
-###     hsm_set        the suitability maps' set, "2025" - a set name, not a year
+###     hsm_set        the suitability maps' set, "2023" since 2026-12-28 ("2025"
+###                    is the other set on disk) - a set name, not a year
 ###                    of observation. --hsm-set= overrides it, --hsm-month= pins
 ###                    the month against the date.
 ###     abundance_year the eBird layers' epoch, 2023. THIS script never opens
@@ -185,7 +186,8 @@
 ###   Options (all optional):
 ###     --date=2023-08-30     the date of the detection: its month picks the
 ###                           suitability maps, and it labels the figures
-###     --hsm-set=2025        which set of suitability maps ("the HSM year")
+###     --hsm-set=2023        which set of suitability maps ("the HSM year").
+###                           2023 by default since 2026-12-28; 2025 also on disk
 ###     --hsm-month=8         pin the map month instead of taking it from the date
 ###     --sites=Donana        only these sites (comma separated)
 ###     --species=Anas platyrhynchos,Ciconia ciconia   only these species

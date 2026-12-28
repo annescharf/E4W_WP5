@@ -84,14 +84,24 @@ hsm_dir <- file.path("spillover", "data", "hsm_maps")
 # value. In the first build these were derived from the outbreak date; that tied
 # the grid to a site, which no longer exists. They are plain constants now, and
 # are NOT the per-place dates of the new aim (question 1.7).
-hsm_set   <- "2025"
+#
+# CHANGED 2026-12-28 from "2025" to "2023", the day the 2023 set landed on disk
+# (open question 6.2). Both sets are complete (4705 maps each) and share one
+# grid, so this is a drop-in - but it changes every number, and the output path
+# (results/spread/{site}__{tag}/) does NOT carry the set, so a rerun OVERWRITES
+# the 2025 surfaces in place. Only run_settings.csv and the statistics tables
+# say which set a result came from. Copy the old folder first if you want both.
+hsm_set   <- "2023"
 hsm_month <- 1L
 
 #-------------------------------------------------------------------------------
-# THE TWO YEARS OF THE MODEL, which are NOT the same year
+# THE TWO YEARS OF THE MODEL, both 2023 since 2026-12-28
 #
-# A run is dated by a DAY (the detection), but the two spatial data sets it reads
-# were made in different years and neither is the year of the detection:
+# A run is dated by a DAY (the detection), and the two spatial data sets it
+# reads are vintages, not dates. They were different years until the 2023
+# suitability set arrived on 2026-12-28; they are now the same year, and the
+# same year as the default date (2023-08-30). They are still two settings,
+# because either can be pointed at another vintage:
 #
 #   abundance_year  the epoch of the weekly eBird layers. It is part of the
 #                   FOLDER NAMES (Geotiff_index_{year}_aligned,
@@ -100,11 +110,18 @@ hsm_month <- 1L
 #                   The week is matched on MONTH AND DAY alone, so the year of
 #                   the detection never has to equal this one.
 #   hsm_set         the suitability maps, {hsm_dir}/{set}/{species}_{MM}.tif.
-#                   "2025" is a set name rather than a year of observation, and
-#                   the maps are monthly, not dated.
+#                   "2023" since 2026-12-28, when that set was delivered; "2025"
+#                   is the other set on disk and is still readable with
+#                   --hsm-set=2025. A set name rather than a year of
+#                   observation (the maps are monthly, not dated), but the 2023
+#                   set is the one that MATCHES the abundance epoch, which is
+#                   why it is the default.
 #
 # They are settings and not constants because the answer to "which year is this
-# result for?" is "neither, and here is which vintage each layer has".
+# result for?" is "2023 for the suitability, the abundance and the date, and
+# here is which vintage each of the other layers has" - the PROBA water (2019)
+# and the GHSL settlement and population (epoch 2020) are still off-year
+# (questions 6.2 and 6.6).
 # --abundance-year= is taken by 02 and 05, --hsm-set= by 05, 06 and 07, and each
 # writes what it used into its output.
 abundance_year <- 2023L

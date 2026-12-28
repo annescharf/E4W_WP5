@@ -60,7 +60,10 @@ habitat suitability side — the maps, the Esri land-cover classes and
 `Europe.gpkg` — are kept as copies inside `spillover/data/`, so the spillover
 half can go to Globus and be worked on without the HSM half (decided
 2026-12-21). When a new suitability run is produced, copy it to
-`spillover/data/hsm_maps/{set}/`; nothing else changes.
+`spillover/data/hsm_maps/{set}/` and point `hsm_set` in
+`spillover/scripts/00_settings.R` at it; nothing else changes. Two sets are on
+disk: **`2023`, the default since 2026-12-28**, and `2025`, still readable with
+`--hsm-set=2025`.
 
 
 ## Getting started from a fresh clone

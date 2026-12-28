@@ -84,6 +84,7 @@ Unchanged by the new aim — these are properties of the delivered kernels.
 | # | | Question | Status |
 |:--|:-:|:--|:--|
 | 6.7 | 🟠 | **What machine is there, and is `--max-tail-km=500` negotiable at all?** 07's cap exists because a 1200 km tail is a 2900 × 2900 kernel per species per day on this machine. | **half answered 2026-12-28.** Anne Scharf settled the *intent* — the cap is for local work only, the final run goes to an **HPC with no cap**, and "the script should be done in a way that the heavy calcs are done on the HPC and then plotting can be done locally". So 7.10 is a temporary state, not a modelling choice. **What is still open is the hardware itself**: nobody has said how much memory is available, which is what sizes the uncapped run. The `redraw` switch in 06–09 is the first half of the compute/plot split the instruction asks for; the rest is unbuilt. Downgraded from 🔴 |
+| 6.8 | 🟠 | **The output path does not say which suitability set made it.** Since 2026-12-28 there are two sets on disk and `hsm_set` is a setting, but 06 and 07 write to `results/spread/{site}__{tag}/` and `results/community/{site}__{tag}/`, which carry the site and the start pixel only — so a 2023 rerun overwrites the 2025 surfaces in place and the two can never sit side by side. The set is recorded, in `run_settings.csv` and in the `hsm_set` column of the statistics tables, but a `.tif` on its own cannot be traced. | *open, opened 2026-12-28 by the assistant when the default moved to 2023*. Not fixed in the same edit: putting the set (or the whole settings hash, which the rebuilt chain deliberately does not have) into the path is a layout decision, and two full sets of surfaces double the results folder. **What the code does meanwhile:** nothing — the rerun will overwrite, and whoever wants both must copy the folder first. A comment in `00_settings.R` beside `hsm_set` says so |
 
 ## 7. Assumptions nobody was asked about
 
@@ -99,7 +100,7 @@ first build's versions are in the archive.
 | 7.8 | ⚪ | The urban classes do not cover the map (classes 11 and 10 are in none), and the **four** "reached" levels are ours. | unchanged. `urban_levels <- c(0.001, 0.01, 0.05, 0.10)` in `00_urban_functions.R`. 5.5 chose which of them the text uses; **that they are ours at all is this row**, and it is still open |
 | 7.9 | ⚪ | Numerical floors: cells below 1e-12 dropped and the surface renormalised each day, FFT floored at 1e-14. | unchanged as a rule, but **no longer unmeasured**: since 2026-12-28 the floor's share is in `mass_below_min_p` and the compounded total in `mass_kept_cum` (7.11). It turns out to be the smallest of the leaks by far — 1e-8 a day for *Ciconia nigra* at Doñana |
 | 7.10 | 🟠 | **The community is capped by machine, not by biology**: `--max-tail-km=500` drops every species whose 99.9 % daily step exceeds it, which is every long-distance migrant — exactly the birds that would carry WNV furthest. | **measured at all three sites 2026-12-28** — Doñana **15 of 42** dropped (27 flown), Valle Averto **16 of 43** (27), Haringvliet **18 of 38** (20), every one of the 49 drops the tail cap and nothing else. **Answered in intent by Anne Scharf the same day: the cap is for local calculations only and the final run goes to an HPC without it**, so a default community figure is of residents and short-distance movers *for now*. Downgraded from 🔴. It stays open until that run exists (7.15) and until the hardware is known (6.7) |
-| 7.15 | 🔴 | **The three community runs were not comparable, and nothing on disk said so.** `run_settings.csv` does not record `--max-species`, so a truncated community cannot be told from a full one. | *opened 2026-12-28; the comparability half was fixed the same morning* by running all three sites in full at the same settings. **Re-escalated to 🔴 the same evening**: five number-changing decisions landed on 2026-12-28 (7.13, 7.12, 7.21, 7.18, 7.11/7.14), so **nothing in `../results/` written before that date is comparable with anything written after it**, and Anne Scharf has said a full run is still to be done. The recording gap also stands: `run_settings.csv` still does not carry `max_species` |
+| 7.15 | 🔴 | **The three community runs were not comparable, and nothing on disk said so.** `run_settings.csv` does not record `--max-species`, so a truncated community cannot be told from a full one. | *opened 2026-12-28; the comparability half was fixed the same morning* by running all three sites in full at the same settings. **Re-escalated to 🔴 the same evening**: five number-changing decisions landed on 2026-12-28 (7.13, 7.12, 7.21, 7.18, 7.11/7.14), so **nothing in `../results/` written before that date is comparable with anything written after it**, and Anne Scharf has said a full run is still to be done. The recording gap also stands: `run_settings.csv` still does not carry `max_species`. **A third reason, the same evening**: `hsm_set` became `"2023"` when that suitability set was delivered, so every surface in `../results/` was computed from the 2025 maps and the rerun is now the only way to have 2023 results at all |
 | 7.20 | 🟠 | **A per-day map fades as a species stops being infectious, and reads as the virus retreating.** *Ciconia nigra*'s window ends at 4.07 d, and its day-5 panel peaks at 6.2e−5 against day 4's 1.6e−3, with 5 961 cells above 1 in 1M against 30 632. | **half answered by Anne Scharf, 2026-12-28: add the cumulative row to the figures, then decide whether to keep it.** So the fade stays — it is the price of a quantity that needs no independence-across-days assumption (3.15, 3.16) — and both readings become visible. The panel titles already carry `P × f` so the fade can be read off the weight, and 06's cumulative rasters already exist. **Open until the row has been looked at and kept or dropped** |
 
 ---
@@ -125,7 +126,7 @@ blocks anything.
 | **7.12** | **naming** the town patches. Splitting them on urban centres is done; putting a name on each needs a settlement-names layer (GHS-UCDB) we do not hold | a small download, if wanted |
 | **7.20** *(row still open, in this file)* | whether the cumulative figure row, now added, **stays**. It is listed in section 7 above as well, because the decision itself is still open | Anne Scharf, after looking at it |
 | **7.11** | the loss/redistribution columns exist for the single-species chain only: `community_stats.csv` still carries none of them, so for the **community** chain neither the genuine loss nor the redistributed share is reported. Flagged in bold in 7.11's own row and missed when the residues were collected | whoever next edits 07 |
-| **6.2 / 6.6** | the answer rests on a suitability set **that does not exist yet**: `hsm_set = "2025"` is the only one on disk, and 6.6's "yes, it may be called a 2023 run" holds *only* with the 2023 set. Until it lands, every result is a 2025-suitability run and must not be labelled 2023 | the HSM delivery |
+| **6.2 / 6.6** ✅ *closed 2026-12-28, kept here as the record* | the answer rests on a suitability set **that does not exist yet**: `hsm_set = "2025"` is the only one on disk, and 6.6's "yes, it may be called a 2023 run" holds *only* with the 2023 set. Until it lands, every result is a 2025-suitability run and must not be labelled 2023. — **The set landed on 2026-12-28** (4705 maps in `spillover/data/hsm_maps/2023/`, same species, months and grid as the 2025 set) and `hsm_set <- "2023"` became the default the same day. What is left of this residue is not a question but an action: **every result on disk predates the change and is still a 2025-suitability run**, so it must be relabelled or recomputed — that is part of 7.15, the owed three-site rerun | nobody; done |
 | **7.18** | the shared-latent-field alternative (Option D) is still uncosted — and, per the 2026-12-28 review, the claim that *no* data could estimate the dependence is too strong: `data/kernels` holds daily co-movement for 191 species and nobody has looked | a half-day check, if wanted |
 | **7.19** | variant 5's level cannot be calibrated without birds per km², which the abundance delivery does not give. The same shape of gap as 5.2 | a data source |
 
@@ -139,7 +140,10 @@ blocks anything.
   2026-12-28 changed numbers. **Now also owed because of the 2026-12-28
   corrections** (`mass_kept_day`, and `write_keyed` having overwritten two of
   the three sites out of `community_stats.csv`): the run was interrupted by a
-  crash and the shared community tables currently hold one site.
+  crash and the shared community tables currently hold one site. **And a third
+  reason since 2026-12-28 evening**: the default suitability set is now the
+  2023 one (6.2), so every surface on disk was computed from the 2025 maps and
+  none of them is the run the deliverable describes.
 
 **🟠 changes the results**
 
@@ -151,6 +155,8 @@ blocks anything.
   have no kernel at all. *(Marked 🔴 in its own row above; listed here under 🟠.
   The row's status is the one to trust.)*
 - **6.7** — what hardware exists, and the compute/plot split for the HPC.
+- **6.8** — the output path does not name the suitability set, so the 2023
+  rerun overwrites the 2025 surfaces.
 - **7.10** — the tail cap, until the uncapped run exists.
 - **7.20** — whether the cumulative row stays in the figures.
 

@@ -19,6 +19,42 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-28 — Anne Scharf · The 2023 suitability set is on disk and is now the default
+
+The set 6.2 and 6.6 were waiting for was delivered: `spillover/data/hsm_maps/2023/`,
+4705 maps, the same species, the same twelve months and the same grid as the
+2025 set (checked: identical file lists; `compareGeom()` TRUE on a sample of
+twelve; 1/120°, EPSG:4326, −10/31.5/35/71). The values differ, the shapes do
+not — over that sample the mean suitability moves by up to 24 % (*Cyanopica
+cooki* February, 474 against 548) and the range masks by a few hundred cells.
+
+**Changed:** `hsm_set <- "2023"` in `00_settings.R`, in place of `"2025"`. The
+2025 set stays on disk and `--hsm-set=2025` still reads it, so the change is a
+default and not a removal. `02`, `05`, `06`, `07` need no code change: each
+already takes `--hsm-set=` and writes what it used into `run_settings.csv` and
+into its statistics tables.
+
+**Why it matters beyond a setting.** This is the condition 6.6 was waiting on:
+suitability, abundance and the modelled date are now all 2023, so a run made
+from today may be *called* a 2023 run — with the PROBA water layer (2019) and
+the GHSL settlement and population layers (epoch 2020) still named beside it,
+as that answer requires.
+
+**What it costs.** Every surface, table and figure in `spillover/results/` was
+computed from the 2025 maps and none of it is a 2023 run. Nothing was deleted
+and nothing was relabelled; the owed three-site rerun (7.15) is now owed for
+this reason as well, and until it exists the results on disk must keep being
+described as 2025-suitability results.
+
+**And a trap in the way that rerun will be done.** The output path carries the
+site and the start pixel but **not the suitability set**
+(`results/spread/{site}__{tag}/`, `results/community/…`), so the rerun will
+overwrite the 2025 surfaces in place, and the only record of which set made a
+file will be the `hsm_set` column in `run_settings.csv` and in the statistics
+tables beside it. Not changed today, because the path layout is a decision of
+its own and the two sets would double the results folder; noted in
+`00_settings.R` beside the setting and raised as open question 6.8.
+
 ## 2026-12-28 — Anne Scharf · An external review of the day's work, and the four things it found wrong (corrections to 7.11, 7.18, and to `write_keyed`)
 
 After the day's changes were made, and after a crash that interrupted the

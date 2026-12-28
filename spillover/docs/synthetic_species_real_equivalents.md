@@ -1,3 +1,8 @@
+---
+output:
+  html_document: default
+  word_document: default
+---
 # Real species that behave like the eight synthetic birds
 
 Written 2026-12-28. Companion to
@@ -372,7 +377,7 @@ differences between the six maps than between the eight *Synthavis* maps.
 | synthetic kernel traits | `spillover/results/kernels/kernels_synthetic_ranges.csv` (`side_synthetic_kernels.R` → 04) |
 | the Ramsar polygon | `spillover/data/ramsar/features_published/features_publishedPolygon.shp`, `ramsarid = 234` |
 | the four-source test | the rule of `spillover/scripts/05_start_pixels.R`, re-run over every Ramsar pixel |
-| suitability / abundance | `spillover/data/hsm_maps/2025/`, `spillover/data/abundance/…/2023` |
+| suitability / abundance | `spillover/data/hsm_maps/2025/`, `spillover/data/abundance/…/2023` — the **2025** set, because that is what this test read on 2026-12-28, hours before the 2023 set landed and became the default (`hsm_set`). Re-running it today reads `2023/` and the suitability-dependent numbers will move |
 
 The matching and the Doñana test were run on 2026-12-28 from throw-away scripts
 (not in the repository). They read nothing but the files above and write

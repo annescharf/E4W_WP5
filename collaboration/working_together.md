@@ -106,7 +106,7 @@ you, not background reading:
   message, so `git log --grep` answers "why is this like this?".
 - **Data is transferred through Globus, not git.** When your change needs a file
   the other side does not have, name the exact folder, e.g.
-  `spillover/data/hsm_maps/2025/`, and say how big it is.
+  `spillover/data/hsm_maps/2023/`, and say how big it is.
 - **A run is identified by its output folder and the `run_settings.csv` beside
   it** — `results/spread/{Site}__p{lon}_{lat}/`, `results/community/{Site}__…/`.
   Quote the site, the pixel, `--date=`, `hsm_set` and `max_tail_km` from that
@@ -124,7 +124,7 @@ A fresh clone plus these folders from Globus (sizes as of 2026-12-22):
 | Folder | Size | Needed for |
 |---|---|---|
 | `spillover/data/kernels/` | 1.1 GB | 02, 04, 05, 06, 07 — nothing runs without it |
-| `spillover/data/hsm_maps/2025/` | 34 GB | 02, 05, 06, 07 — the suitability maps, one folder per set |
+| `spillover/data/hsm_maps/2023/` | 34 GB | 02, 05, 06, 07 — the suitability maps, one folder per set. **The 2023 set is the default since 2026-12-28**; `2025/` is a second set of the same size, needed only for `--hsm-set=2025` |
 | `spillover/data/abundance/` | 277 GB | 02 and 05 — the weekly eBird layers for 667 species. Only the week of the outbreak is read, so a subset transfer is worth arranging |
 | `spillover/data/estimated_WNV_infection_parameters/` | 170 kB | 03 — the whole epidemiology; without it 05, 06 and 07 have no infectious windows and no weights |
 | `spillover/data/ramsar/` | 244 MB | nothing in the live chain — context only; 05 starts from `sample_areas.gpkg` |

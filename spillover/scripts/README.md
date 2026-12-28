@@ -133,7 +133,7 @@ cap `n_days_max` = 6 (2026-12-27; it does not bind on the delivered table, and
 
 | script | holds |
 |:--|:--|
-| `00_settings.R` | the paths and constants more than one script needs, the two vintages (`abundance_year`, `hsm_set`), `grid_template()`, the species-name helpers (`read_names()`, `name_key()`, `name_as()`) and the epidemiology helpers (`epi_days()`, `epi_weights()`, which returns both the bird-days weight `weight` and the probability weight `weight_prob`) |
+| `00_settings.R` | the paths and constants more than one script needs, the two vintages (`abundance_year` = 2023, `hsm_set` = `"2023"` since 2026-12-28 — both 2023 now, and `--hsm-set=2025` reads the other set on disk), `grid_template()`, the species-name helpers (`read_names()`, `name_key()`, `name_as()`) and the epidemiology helpers (`epi_days()`, `epi_weights()`, which returns both the bird-days weight `weight` and the probability weight `weight_prob`) |
 | `00_kernel_functions.R` | the kernel maths: the distance families, `kernel_matrix()`, `kernel_pair()`, the FFT convolution, `conv_day()` (the habitat-weighted day) and the shared map scales |
 | `00_urban_functions.R` | everything 08 and 09 share: the GHS-SMOD zones, `urban_levels` (and since 2026-12-28 `urban_level_head` = 0.001, the level the text names — question 5.5), `urban_context()` (mask, people, town patches and distances for one window), `urban_row()` (what a day surface is worth in each zone), `first_day_table()` and the figure pieces. **Town patches are built on urban centres alone since 2026-12-28** (question 7.12): urban + suburban made the whole Randstad one table row. The zone shares and the map outlines are unchanged and still urban + suburban |
 
