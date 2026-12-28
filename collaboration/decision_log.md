@@ -19,6 +19,418 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-28 — Anne Scharf · `redraw` in all four of 06–09, so a plotting change costs no recomputation
+
+**Asked for**: "split it in a way that only the plots can be run again when only
+some plot specific code has been changed". 06 already had `redraw`; 07, 08 and
+09 now take the same word, and it means the same thing in all four — the figures
+again from the rasters and tables on disk, computing and measuring nothing, and
+writing no table. Not writing is part of it: on a redraw the tables on disk
+**are** the measurement, and rewriting them from themselves could only lose
+something.
+
+**What it is worth, measured rather than assumed.** 07 at Doñana: 25 minutes of
+convolution against **74 seconds**, and the redrawn figure was compared
+byte-for-byte with the full run's and is identical. 09: ~32 s a site against
+13 s. 08: 19 s against 17 s.
+
+**So 08 and 09 gain almost nothing, and that is worth recording.** Measuring was
+never their cost — ggplot rendering five large rasters is, and a redraw still
+has to do that. The switch there buys certainty, not speed. The lever for
+making those two faster to iterate on is the drawing itself, or the `--sites=`
+and `--species=` filters they already have.
+
+**The outline cache.** The one piece of drawing furniture that would otherwise
+force a full settlement context is the town outline, so 08 and 09 write it to
+`cache/{case}_outline_{epoch}.gpkg` on a full run and read it on a redraw. A
+redraw then opens no GHSL layer at all. The GHSL epoch is in the file name, so a
+cache written for another epoch simply misses; a miss builds that one context
+and says so rather than drawing a map with no towns on it.
+
+---
+
+## 2026-12-28 — Anne Scharf · The per-species contribution curves come back, and 08 and 09 get a folder each
+
+**The curves.** `archive/scripts/10_urban_arrival.R` drew one line per species of
+the share of that species' surface sitting over a town, with the community line
+on top, the highest few coloured and named and the rest in grey. The rebuild
+split that script into 08 and 09 and the per-species lines were lost with it.
+They are back, as the bottom row of 09's figure.
+
+**Where the measurement had to happen, and why it is not in 09.** 09 cannot do
+it: 07 frees each species' day surfaces as soon as they are added into the sums,
+and `--keep-species` writes them all out at the cost its own header names —
+several gigabytes of rasters. So **07** takes the measurement, with 08's and
+09's own helpers (it now sources `00_urban_functions.R`), while the surface is
+in memory, and writes one small table, `community_species_urban.csv`: a row per
+site, species and day, with the settlement shares and both weights. 09 reads it
+and draws it. The GHSL logic stays in one file; only the measuring point moved.
+
+**One settlement context per site, not one per species.** `urban_context()`
+crops the GHSL layers and builds a distance-to-built-up surface, far too costly
+to repeat 27 × 5 times. The window is the start pixel plus the tail cap, which
+is exactly the box the drop rule already guarantees every species fits inside;
+a species that somehow reached past it would be reported by `urban_row()`'s
+`mass_outside_window` rather than quietly mis-measured.
+
+**What the curve means.** Each species is measured on **its own** surface, so
+`share_urban` is "of this bird's probability, how much is over a town" and does
+not change when the run holds more or fewer species. The ranking that picks the
+coloured species is each species' **own maximum over the days**, never the last
+day: a species whose viraemic window closed early is absent from the last day
+altogether, and ranking there picks the longest-lived species instead of the one
+that got closest to a town — the mistake the archived script had recorded
+against itself.
+
+**The folders.** 08 and 09 both wrote into `results/urban_arrival/`, so a
+species figure and a community figure sat side by side under names differing
+only by a suffix, and six tables from two scripts interleaved in one listing.
+They now have `results/urban_arrival_species/` and
+`results/urban_arrival_community/`. The existing outputs were moved, not
+rewritten.
+
+---
+
+## 2026-12-28 — Anne Scharf · The maps of 06–09 colour a probability, and the intensity `I` is left out of it
+
+**The question.** "In script 6, 7, 8, 9 the colour scale of the maps should
+represent the probability of a virus arriving at a pixel. Is that not possible?"
+It was only partly possible as the scripts stood: 06 rows 1–2 and 08's
+non-viraemic variant already coloured a probability, but 06 rows 3–5 and 08's
+viraemic variant coloured expected infectious bird-days, and 07 and 09 coloured
+a *share of that day's community*. Three quantities on bars that all read
+"1 in N".
+
+**What was chosen, and what was rejected.** Two readings were offered and drawn
+side by side for *Ciconia nigra* at Doñana before deciding
+(`spillover/results/checks/option1_vs_option2/`, kept):
+
+- *cumulative* — `1 − ∏_d (1 − q_d)`, the chance the cell has been reached by
+  day *d*. Only ever grows. **Rejected**: it needs the days to be independent,
+  and they are not — one bird, one trajectory — so it is an upper bound.
+- *per day* — the chance an infectious bird is in the cell **on** day *d*.
+  **Chosen.** It assumes nothing beyond the convolution itself. Its known cost
+  is that a row can fade: the stork's window ends at 4.07 d, so its day-5 panel
+  is fainter than its day-2 one (per-day maximum 6.2e−5 against 8.7e−4, and
+  5 961 cells above 1 in 1M against 30 632 on day 4). That is the epidemiology
+  ending, not the virus retreating, and the figures must not be read as the
+  latter.
+
+**The intensity `I` is not in a presence probability.** `W(s,d) = P(s)·I(s)·f(s,d)`
+cannot be made into one: `I = AUC excess / D` is a mean excess viraemia, a viral
+load, so neither `p·W` nor `1 − exp(−p·W)` is a chance of anything — the second
+exponentiates a quantity that is not a count. Dropping `I` gives
+
+    q(x,d) = p_d(x) · P(s) · f(s,d) = Pr(the bird is in cell x on day d AND is infectious that day)
+
+which is **exact** — two facts about one bird, no Poisson step — and lies in
+[0, 1]. For the community, `1 − ∏_s (1 − q_s)` is exact too, given only that the
+species are independent of one another. `I` runs 0.62–1.39 over the 150 species
+flown (median 1.01), so the maps barely move; what changes is that they are now
+a quantity that can be named.
+
+**Nothing was deleted.** The bird-days surfaces are still built and still
+written — `{variant}_reach_day{d}.tif` in 06, `{variant}_abs_day{d}.tif` in 07 —
+and they are where `I` belongs, in a force-of-infection reading. The new
+`{variant}_prob_day{d}.tif` sits beside them and is what the figures colour.
+`epi_weights()` now returns both weights, `weight` and `weight_prob`, and both
+are defined in `00_settings.R` only.
+
+**What changed.** 06 writes a prob raster per viraemic variant per day and draws
+it; its bar carries one unit instead of two ("the bird" in rows 1–2, "an
+infectious bird" in rows 3–5) and its panel titles name `P × f` rather than `W`.
+07 carries a second accumulator, `mult_into()`, holding `∏_s (1 − q_s)`; it is
+the one place an absent species extends the grid with **ones**, since a species
+that never reaches a cell leaves the survival there untouched. 08 measures and
+draws the prob rasters — its zone shares are unchanged, because the two surfaces
+differ by the constant `I(s)` and a share cancels it. 09 draws the prob surface
+while its zone statistics stay on the absolute one, as its header prescribes;
+the panel titles and the bar now say which is which. `spread_stats.csv` gains
+`epi_weight_prob`, `community_stats.csv` gains `prob_max`.
+
+**The one uncalibrated corner.** Variant 5 weights each species by `A(s)`, an
+eBird *relative* abundance index. The product form treats it as a head count,
+`(1 − q_s)^A(s)`, so variant 5's absolute level is not calibrated — the same
+caveat the variant already carried, and it is on the figure.
+
+---
+
+## 2026-12-28 — Anne Scharf · An external review of every markdown file, and a bug it uncovered in `write_keyed()`
+
+Three independent reviewers were run over the written record: one on
+`spillover/docs/open_questions.md` row by row against the code, one on
+`collaboration/` plus the top-level README and CLAUDE.md, one on the spillover
+documents. What they found, and what changed the same day.
+
+**A real bug, found by a documentation claim.** The log said both vintages and
+the date are "written into every row of `spread_stats.csv`". They were not:
+`write_keyed()`, added 2026-12-27 so a one-site run stops erasing the other
+sites, read the old table with `fread`, which parses a written date back as
+`IDate` - an integer - and `rbindlist` then coerced the NEW character
+"2023-08-30" to integer, warned, and wrote NA. Every `date` and `week_from_05`
+cell of `spread_stats.csv` and `community_stats.csv` was empty. `write_keyed()`
+now reconciles the types first (both sides to character where they disagree),
+and 06 and 07 were re-run so the tables on disk carry their dates again. The
+lesson is the reviewers': a claim in the record is a test of the code.
+
+**Wrong numbers, corrected everywhere they appear.** The community cap drops
+**15 of 42 at Doñana** (27 ran) and **18 of 38 at Haringvliet** - the "18 of 22"
+in three documents took the `--max-species=4` trial cap for the tail cap, and
+"15 of 35" predated the 27-species run. The pixel pool is **60** species, not
+59. The shortest latent period among the 150 species the chain flies is
+**1.72 d** (*Circus aeruginosus*); 1.57 d is the minimum over the whole
+1597-species delivery. The top black stork holds **14 %** of steps, not 16 %. At
+Doñana the top three species now hold **80.5 %** of day 3 and *Phoenicopterus
+roseus* alone 67.9 %, replacing a first-build 58 %. The maps ship **two**
+`Sylvia`/`Curruca` pairs plus `Muscicapa striata`/`tyrrhenica`, not three pairs.
+*Anas platyrhynchos* is 4.09 days, not 4.42.
+
+**Instructions that could not be followed.** `working_together.md`, the file
+every assistant is told to read first, said a run is identified by its
+`run_hash` and `step_hash`: the rebuilt chain has neither, and
+`spillover/README.md` says so two folders away. It now names the output folder
+and `run_settings.csv`. It also told the other side to order
+`{Genus_species}/weekly_index_{date}.tif` through a function `abundance_week()`
+that does not exist - the function is `abund_file()`, and the prevalence
+delivery is named differently, which is exactly the bug the 2026-12-26 entry
+below was written about.
+
+**`spillover/data/README.md` was not in git.** `.gitignore` excluded `data`,
+three documents point readers at that manifest, and a fresh clone had none of
+it. The folder is unexcluded, its contents excluded again, and the one file let
+back in. The rendered `docs/*.html` copies are now ignored.
+
+**The log itself.** Ten entries were out of date order (three 12-26 entries
+above 12-27 ones, two 12-22 below 12-21); they are sorted newest-first again,
+stably, with nothing moved across its own date. One entry read "02 was
+`02_download_layers.R` and is now `02_download_layers.R`" - a renumbering sed
+sweep had eaten both halves - and three decisions that were reversed the same
+day had no back-reference. `rebuild_plan.md` is now plainly marked superseded,
+and its item "`K_move` is recovered algebraically from `K_roost`" is struck
+through: that was **reversed on 2026-12-23** because the algebra blows up as
+`stay` approaches 1, and it sat in a list headed *what the rebuild must not
+re-derive*.
+
+**Opened as questions rather than decided**: 6.7 (what machine is there, and is
+the 500 km cap negotiable - 7.10's remedy pointed at an answered archived
+question), 7.15 (the three community runs are not comparable and `run_settings`
+does not record `--max-species`), 7.16 (every species flies the community's
+longest window, not its own), 7.17 (the Haringvliet pixel rests on a tie broken
+by cell number). **Reopened in part**: 1.7 - the pixels are settled, but nobody
+recorded who drew `sample_areas.gpkg` or why these three wetlands. **Renumbered**:
+the vintages question 6.5 → **6.6**, because the archived 6.5 was the HPC
+question and this file letters a reuse rather than taking a dead number.
+**Recorded late**: `sl_max` over `sl_median`, and the 50 m lower truncation.
+
+**Not changed, and why.** `CLAUDE.md` has two stale lines - it says
+`details_table.txt` is "the instruction script 01 follows" (it is 03) and
+attributes the Esri classes to comparison options that were not rebuilt. It is
+the user's own instruction file and the assistant does not edit it. 7.15's fix
+(recording `max_species` in `run_settings.csv`, or re-running the two short
+communities) is a choice for Anne Scharf, so the row states the options rather
+than the code taking one.
+
+## 2026-12-27 — assistant default, recorded late · Two load-bearing kernel settings nobody was asked about: `sl_max` and the 50 m lower truncation
+
+Recorded 2026-12-28, after an external review of the record found both in the
+code and in no entry. They are defaults, and they are open to being overruled.
+
+**`sl_var <- "sl_max"`** (`06:262`, `07:136`). The delivery fits every species
+twice, to the daily MAXIMUM distance and to the daily MEDIAN, with and without
+the migration filter; the chain uses the maximum throughout. It follows from the
+kernel developer's reading (2026-12-16) that `sl_` is a reachability envelope
+rather than a displacement, and from the aim — "where could the virus have been
+carried" — but nobody chose it in so many words, and the median fits are on disk
+for every species. A run on `sl_median` would be a different, defensible model:
+not "how far could it have got" but "how far does it usually go".
+
+**`L_km <- 50 / 1000`** (`06:267`, `07:139`, and the synthetic generator). Every
+fit is truncated below at 50 m, so the kernel is a distribution over steps
+longer than that, renormalised. It is the fitter's lower bound, inherited
+without discussion. It is load-bearing: the 2026-12-26 synthetic-species entry
+blames it for a third of the mass of the heavy-tailed species.
+
+## 2026-12-27 — Anne Scharf · An external review of the whole pipeline, and what was done about it
+
+Four independent reviewers were run over the rebuilt chain: 00_settings +
+00_kernel_functions + 01-04; 05-06 and their figures; 07-09, 00_urban_functions
+and their figures; and the pipeline as a chain against its written record. What
+they found, and what changed the same day. Everything below is in the code or
+the documents now unless it says otherwise.
+
+**Bugs fixed in 06.** (1) The cumulative surfaces filtered out missing days and
+then indexed the daily weights BY POSITION, so one absent interior day would
+scale every later day by the wrong `W(s,d)` - a factor of 7 on these data. It
+indexes by day now. (2) The same confusion labelled the figure panels, in both
+`figure_maps` and `figure_roost`. (3) `R_h` was only advanced when the read-out
+convolution succeeded, so a failed read-out left the habitat chain convolving
+day d+1 from day d-1's roost while the labels counted up; the roost now advances
+whenever the roost step succeeded, which is what "the read-out is a dead end"
+means. (4) Every variant's row carried VARIANT 1's roost distances and mass
+losses, which made those columns byte-identical across variants and invited the
+reading that habitat costs the same mass; each variant now carries its own, and
+`mass_unreachable_roost/reach` and `mean_reachable_suit` - computed by
+`conv_day()` and thrown away until today - are written out.
+None of the four could fire on the six species-site pairs on disk: every day is
+present for all six, so no result that exists was wrong.
+
+**The measuring window of 08/09 was silently clipped.** `terra::crop()` returns
+the intersection without a word, and the settlement layer stops at the modelled
+area, so a surface reaching past it was measured on less than it asked for and
+every share was divided by a truncated total. Measured: 1.23 % of *Ciconia
+nigra*'s day-5 kernel-only surface at Doñana. The clip is now reported when it
+happens and the lost share is a column, `mass_outside_window`. Open question
+7.11 carries it.
+
+**The summary tables stopped erasing each other.** `spread_stats.csv`,
+`chain_checks.csv`, `community_stats.csv`, `community_contribution.csv` and the
+three urban-arrival tables were each rewritten whole, so a `--sites=` run left
+the table describing one site while the other sites' figures sat beside it - and
+that is exactly what was on disk when the review ran. They go through
+`write_keyed()` now (new, in `00_settings.R`): same keys replaced, everything
+else left alone. For the same reason **08 takes its work list from the folders**
+rather than from `spread_stats.csv`, as 09 already did for 07.
+
+**A Ramsar outage no longer blocks the download step.** 01 quit non-zero when
+the RSIS fetch failed, one line after printing that nothing in the live chain
+reads Ramsar - so an outage of an unused dataset blocked the water and
+settlement layers that ARE used. It warns and carries on.
+
+**Figures.** Every colour bar now has a title (`prob_fill_name()` existed for
+this and was called by no pipeline script); the zone curves name their colour and
+linetype legends; 05's species legend and 06's curve legends are titled. The
+"reached" level labels moved off the y-axis they were colliding with. The share
+panel was titled "in built-up cells" while drawing the rural line, which is the
+largest line in it - it says "in each settlement zone" now, and the level lines
+say they are read against the urban share. The zoomed maps were drawn from a
+~4x-downsampled raster, because `geom_spatraster` thins the WHOLE raster before
+`coord_sf` zooms: they are cropped before drawing now. The 4-day species figures
+cut the bar chart's subtitle mid-word (the canvas was exactly 16 inches); the
+canvas floor is 18.5. 06's roost figure repeated the full row label on every
+panel and overran its neighbours; it labels the row once, as the maps figure
+does. 05's lower panel sorted its facets alphabetically while the panel above it
+used the site order, because the point layer never got the factor.
+
+**The written record was substantially false, and is now not.**
+`spillover/README.md` still opened with "scripts/ and docs/ are empty" and
+described the first build start to finish - rewritten for the chain that exists.
+`collaboration/working_together.md`, the file every assistant is told to read
+first, pointed at five documents that live only in `archive/docs/` and
+prescribed moving answered questions to a file that does not exist, against
+`open_questions.md`'s own rule - both fixed. `spillover/data/README.md`'s entire
+"Read by" column was archived numbering (ten rows). `00_settings.R`, which the
+whole chain sources, had nine wrong script numbers in its comments, including
+"02 writes the cropped GHSL layers ... 10 reads these". 01, 04, 05, 06 and 07
+carried the same kind of dangling reference; 06's header contradicted its own
+code in five places, 04 claimed to be self-contained while sourcing
+00_settings.R, and the column `week_from_03` - an archived script number baked
+into a delivered CSV - is now `week_from_05`.
+
+**Two numbers were wrong in the record and are corrected.** The longest viraemic
+window in the delivery is 4.4182 days and belongs to *Sarkidiornis melanotos*,
+not *Anas platyrhynchos* (verified in the delivered xlsx; among the 191 species
+with a kernel the longest is 4.2279, *Mareca penelope*). 05's header said the
+shared week is "three species worse, 119 against 122"; it is 119 against 123.
+
+**Opened as questions rather than decided**: 7.10 the 500 km community cap as a
+scientific assumption, 7.11 the per-day renormalisation and the mass that leaves
+the map, 7.12 what a "town" is when patches are 8-connected. **Marked void**:
+4.3 and 7.5, which describe a prevalence weighting no script has. **Answered by
+the code**: 7.6. **Recorded late**: `urban_levels` gained a fourth level (10 %)
+during the rebuild with no entry - 5.5 and 7.8 say four now.
+
+**A second pass over the smaller findings, same day.** 03's worked example of
+`details_table.txt` printed the expected values in the message and compared
+nothing, so the one regression guard on `W(s,d)` depended on a human reading
+stdout - it is an `stop()`ing check now, and it covers as many days as the
+delivery's window needs rather than a hardcoded 5. 02 crashed with "object
+'sign' not found" when the prevalence delivery was empty (reachable: a folder
+typo, or an `--abundance-year=` with competence folders only) - it warns and
+builds the crosswalk from the competence delivery alone. `read_fits()` carried
+`max_rhat` and `n_divergent` from the fitter and nothing ever looked at them;
+a chosen fit above rhat 1.05, or with divergent transitions, now warns by name -
+not a gate, because that is the fitter's call, but not silent either. 06 lost
+two dead assignments and a comment that claimed two colour scales where the code
+has had one since the range was fixed. Each 06 figure's colour bar now says what
+IT carries: the maps figure two units, the roost figure only probabilities - the
+roost figure was being told it had rows 3-5. That figure now also identifies its
+run (start pixel, date, suitability set, kernel, tail) and distinguishes
+`stay_share` from the chance of staying in the same 1 km cell, which it had been
+presenting as one number. The curve figure's facets follow 05's site order. The
+patch bar chart drew `min(8, .N)` bars from a table of 10 kept patches with the
+8 written nowhere; it is `n_bars` beside `n_patches`. 05's cross-week tie-break
+falls through to the lowest cell number, a grid artefact - it bites at
+Haringvliet today, and the header says so. Positional `terra` calls in 01 and
+00_kernel_functions.R were named, per this folder's rule.
+
+**Two more assumptions opened as questions, not changed**: 7.13, roost fidelity
+is mixed into an UNNORMALISED kernel, so the realised fidelity sits above the
+fitted `stay_share` (the point mass is added at full weight to a kernel holding
+only the mass inside the tail cut, and the renormalisation then hands the cut
+tail to the roost - 1.70 % for *Larus michahellis*, 0.02 % for *Turdus
+merula*); 7.14, suitability outside the suitability map is treated as 0 rather
+than unknown, so a bird reaching the western edge is redistributed inland.
+
+**Not acted on, and why.** The centre-cell bias (3.8), the suitability-outside-
+the-map-is-zero assumption and the compounding of the per-day losses are
+measurements somebody has to want; they are in the questions, not in the code.
+`exposure_people` keeps its name although its unit now follows the variant - the
+header says so. `dist_nearest_urban_km` keeps its level-free definition, with
+the header admitting it is the one number that ignores the "no arrival without a
+level" rule.
+
+## 2026-12-27 — Anne Scharf · Habitat suitability weights BOTH steps of the day, and that is the single biggest lever on urban arrival
+
+The archived build had a setting `suit_step`, defaulting to `"roost"`: suitability
+chose where the bird settled for the night, and the daytime read-out was left
+unweighted (masked by the map, but not weighted by it). The rebuild dropped the
+setting and has always run the equivalent of `"both"` — `06:526-528` and
+`07:244-246` pass `weight = TRUE` to the roost convolution AND to the move
+convolution. Nobody recorded that, and open question 7.3 went on describing the
+archived model until today.
+
+Decided: **both steps stay weighted.** The reach surface means "where the bird
+could have been during that day" (Anne Scharf, 2026-12-27, settling the reading
+the question turned on). A daytime position is habitat-selected — a stork spends
+its day in marsh, not over tarmac — and the mosquito that infects it bites where
+it stops. "Roost only" says the opposite: that where the bird sleeps is chosen by
+habitat and where it spends its day is not, which is not an exposure envelope.
+
+It is not a double count. The move step is a READ-OUT and is never chained
+(`06:529` advances `R_h` from the roost convolution alone), so after d days the
+surface has had suitability applied d times by the roost chain plus ONE more by
+that day's read-out — d+1 applications, not 2d. A `sqrt(s)` variant was
+considered to "undo" a squaring that does not happen, and dropped.
+
+Measured, one species each way at Doñana, same window, kernel-only as the
+baseline (the run reproduces the committed numbers where they overlap):
+
+| suitability enters | *C. nigra* day-5 urban share | vs kernel | *S. vulgaris* day-4 | vs kernel |
+|:--|--:|--:|--:|--:|
+| nowhere | 0.802 % | 1.00 | 0.210 % | 1.00 |
+| roost step only | 0.605 % | 0.75 | 0.279 % | 1.33 |
+| both, sqrt(s) each | 0.385 % | 0.48 | 0.261 % | 1.24 |
+| **both, s each (the code)** | **0.183 %** | **0.23** | **0.328 %** | **1.56** |
+
+Why the one extra application dominates: five roost applications move the stork's
+urban share only 0.802 → 0.605, while the single read-out application takes it
+0.605 → 0.183. The roost kernel is narrow (stay 0.35, short median step) and
+re-weights among neighbouring cells that are all alike; the move kernel is wide
+(458 km tail) and re-weights across an enormous reachable set. The same lever
+pushes the other way for a species that likes built-up land: 0.279 → 0.328.
+
+So this is the single biggest lever on every urban number — larger than
+habitat-versus-no-habitat as usually discussed — and it now has an owner.
+
+Noted, not acted on: the suitability maps are fitted on GBIF occurrence records,
+which are mostly DAYTIME observations (`hsm/README.md`). That matches the
+read-out application well; the roost application is the weaker-founded of the
+two, and is also the one doing almost nothing numerically.
+
+Reproduction: `/tmp/.../suit_step_compare.R` was a scratch script, not part of
+the pipeline; the three chains were built from `conv_day()` directly with the
+same constants 06 runs with. Nothing in `spillover/` was changed by it.
+
 ## 2026-12-27 — Anne Scharf · 08 and 09 measure and draw ONE variant each, the fullest chain
 
 08 now reads only `kernel_hsm_viremia` (kernel + habitat + viraemia) and 09 only
@@ -212,6 +624,11 @@ still 5 days, set by *Anas platyrhynchos* at 4.42). `n_days_max` stays in
 `00_settings.R` and still caps 03 and 06, where it is per species and never
 binds either; it is no longer able to truncate a community.
 
+*Corrected 2026-12-28: the window numbers in this entry are wrong, the decision
+is not. **Anas platyrhynchos** is 4.09 days, not 4.42; 4.42 days (4.4182) is
+**Sarkidiornis melanotos**, and among the 191 species that have a kernel the
+longest is 4.23 (**Mareca penelope**). Haringvliet is still 5 days.*
+
 > **Reversed the same day** by "`n_days_max` back to 6, and 07 back under it"
 > (above), written in the other session: 07 is capped again, like 03 and 06, and
 > `epi_days()` now warns when the cap binds — which answers the worry that put
@@ -242,123 +659,21 @@ difference between a day-2 surface and a day-5 one.
 are probabilities and rows 3–5 expected infectious bird-days. The two now share
 a numeric range but not a unit, and both subtitles say so.
 
+*Superseded later the same day: since the range was fixed the two bars are
+identical, so 06 collects ONE bar per figure, titled with both readings
+("rows 1-2 … rows 3-5"). The distinction survives in the title, not in the
+scale. Noted 2026-12-28.*
+
 Figures made before today were each stretched to their own range and **must not
 be compared** with ones made after it. Every figure of 06 and 07 has to be
 redrawn before any two are shown together.
 
 
-## 2026-12-26 — Anne Scharf · The curves caption was false for *brevivagans*; the exception is now worked out from the data
-
-`chain_curves.png` printed "A flat roost line at the floor is a species that
-never relocates (stay = 1)". *Synthavis brevivagans* has **stay = 0** and a
-roost line as flat as any faithful species, because every distance it travels
-is below one cell — so the figure stated a rule that was false for exactly the
-species it most needed to explain. Found by an external review of the figures
-document (see the entry below), confirmed against `chain_stats.csv`: all four
-of its series are flat, three on the 0.1 km floor and `reach q99` pinned at
-0.93 km on all five days.
-
-`check_1_convolution_synthetic.R` now derives the exception instead of
-asserting a rule: the species whose `max(roost_q90_km) <= km_floor` while
-`stay < 1` are named in the caption, and the clause disappears if no species
-is sub-cell. It therefore stays true if the species set, the kernels or the
-cell size change. Anne Scharf reran the script: 52 passed, 0 failed, 12 not
-resolvable — unchanged, the correction touches nothing but the caption.
-
-A stale comment in the same script ("3 km … 900 km" for the window sizes) was
-corrected at the same time; it was the source of the same wrong numbers in the
-document. 3 km was the short species' kernel *radius*, not its window, and
-900 km is *longifidelis*' window, not *longivagans*', which is about 3 000 km.
-
-
-## 2026-12-26 — Anne Scharf · The synthetic-species documents were reviewed by two independent readers, and twelve claims were wrong
-
-**"ask an external reviewer to go though the synthetic_species_figures.md and
-make sure all is correct"** — two reviewers were run, one auditing every number
-against the CSVs, rasters and scripts, one opening all nine PNGs and checking
-the document against the pictures. Neither was told what the assistant believed
-to be true, and neither could edit. Every finding below was re-verified before
-anything was changed; the corrections are in both documents, since six of them
-were inherited by the lay version.
-
-What was wrong:
-
-- ***mediofidelis*' reach map is a ring, not "darkest at the centre"** — centre
-  cell 3.9e-4 against 1.7e-2 at 1.84 km, a 44-fold difference. This one was an
-  **assistant correction made on 2026-12-25 that made the document worse**: the
-  original "ring" wording was right and was changed after eyeballing the PNG,
-  where the ring sits a pixel or two from the centre.
-- *brevifidelis*' neighbouring cells hold **0.0024** each, about 1 in 400 — not
-  "far below one in a million".
-- The Monte Carlo comparisons agree to **0.01 %–6.4 %** (median 0.7 %), not
-  "0.4–1.5 %". All still pass their own distance-scaled tolerances.
-- The window sizes were wrong and self-contradictory (see the entry above).
-- *longivagans* was called "149 km a day" in one place; it is 147 (149 is its
-  twin).
-- The heavy-tail median drift was blamed on the fitted quantity being a daily
-  maximum. The cause is the **lower truncation at L = 0.05 km**, which removes
-  a third of the mass at `sdlog = 2.447` and lifts the median of the remainder
-  to about 0.41 km. The short pair, same `meanlog`, narrow spread, loses almost
-  nothing.
-- The document said the figures quote what the fit recovered. **They quote the
-  drawn data**: measured median and drawn `sdlog`, not the kernel's parameters.
-  For *caudafidelis* the fit recovered a median of 0.108 km with sdlog 2.62
-  against the 0.40 km and 2.4 on the figure. Both honest, about different
-  things; now said out loud.
-- "Not five-fold because a random walk spreads with √t" is backwards — √t
-  spreading gives area ∝ t. The real reason is that the reach of day d is the
-  **(d+1)-fold** convolution: day 1 to day 5 is 2 to 6 smears, ×3 in area and
-  ×1.73 in radius, matching the q90's 9.26 → 16.01 km.
-- "*brevivagans* is visually almost identical to *brevifidelis*" is false. It is
-  *statistically* almost identical; the pictures differ plainly, and they do not
-  even share a window or a colour range.
-- "On day 1 the origin cell is empty" is true of the **roost** row only, and it
-  is in the raster — at that window one cell is a tenth of a pixel, so the
-  figure cannot show it either way.
-- Five of the twelve "not resolvable" rows are **q90s**, not medians.
-- "94.5 % in the start cell however long it wanders" is a decline from 98.9 %
-  on day 1, not a floor.
-
-Two things were added because both reviewers said a reader would be lost
-without them: **why the centre of several maps is pale** (the step density is
-shared over a circumference, so probability per cell peaks at
-`exp(meanlog − 2·sdlog²)` — 1.83 km predicted against 1.84 measured for
-*mediofidelis*, 106.9 against ~107 for *longifidelis*), and a short list of
-rough edges in the figures themselves (colliding axis labels, no grey swatch in
-the key).
-
-**What this says about the method**: a document written from a run can be
-internally consistent and still wrong about what the pictures show. The verbatim
-legend blocks — mechanically extracted and checked — were correct in all 17
-cases. Everything that was wrong was prose written by eye.
-
-
-## 2026-12-26 — Anne Scharf · One self-contained document for the synthetic species and their figures
-
-**"add to the syntethyc_species_figures.md all information needed from the
-systhetic_species.md so it is not necesary to open both"** —
-`spillover/docs/synthetic_species_figures.md` now carries the lay description
-(why the birds were invented, the two dials, the real-bird analogues, the
-caveats, the file locations) as well as the nine figures and, quoted verbatim,
-every word printed on them. The figures' captions are set at 7 pt and are
-mostly unreadable on screen or paper; the quoted blocks are the same text at a
-size that can be read.
-
-- The quoted blocks are **extracted mechanically**, not retyped: a scratch copy
-  of the script dumps the strings as it builds them, and a check confirms all
-  17 appear in the document character for character. That check is rerun after
-  every edit to either side.
-- `synthetic_species.md` is kept as the shorter, figure-free version rather than
-  deleted. Nothing in the record is removed, and it is the better entry point
-  for a reader who does not want the figures.
-- The "typical day / variation" table was being misread — "0.4 km" and
-  "enormous" sat in adjacent columns, so the spread looked like a claim about
-  the distance. It now carries `sdlog`, the ratio of the longest of 3 000
-  bird-days to an ordinary day, and that longest day, all measured on the
-  `-vagans` member of each pair so the row is internally consistent.
-
-
 ## 2026-12-27 — Anne Scharf · 06's figure: no cumulative column, and each row keeps its own colour bar
+
+> *Superseded the same day by "Two fixed colour ranges, one per script, and one
+> colour bar per PNG": once the ranges were fixed, each row's own bar became the
+> same bar, and 06 collects one per figure. Noted 2026-12-28.*
 
 Two corrections to the same day's changes, both Anne's:
 
@@ -476,7 +791,8 @@ concentration the first build saw at Donana is already visible.
 both are written to `community_species_dropped.csv` rather than done quietly: no
 fitted kernel, or a tail wider than `--max-tail-km` (default **500**). That cap
 is a machine limit, not a biological one, and **it is severe: at Haringvliet it
-drops 18 of 22 species**, including every long-distance migrant (*Cuculus
+drops 18 of the 38 species at the pixel** (*corrected 2026-12-28: this said
+"18 of 22", which took the `--max-species=4` trial cap for the tail cap*), including every long-distance migrant (*Cuculus
 canorus* 920 km, *Anser albifrons* 1104 km, *Calidris canutus* 951 km). A
 community run under the default cap is a community of residents and
 short-distance movers, and must be read as one.
@@ -489,6 +805,117 @@ unchanged.
 **Not yet run at full size.** Only a four-species trial exists. Whether the full
 community goes on this machine or the HPC is open - see the HPC note in the
 script's header.
+
+
+## 2026-12-26 — Anne Scharf · The curves caption was false for *brevivagans*; the exception is now worked out from the data
+
+`chain_curves.png` printed "A flat roost line at the floor is a species that
+never relocates (stay = 1)". *Synthavis brevivagans* has **stay = 0** and a
+roost line as flat as any faithful species, because every distance it travels
+is below one cell — so the figure stated a rule that was false for exactly the
+species it most needed to explain. Found by an external review of the figures
+document (see the entry below), confirmed against `chain_stats.csv`: all four
+of its series are flat, three on the 0.1 km floor and `reach q99` pinned at
+0.93 km on all five days.
+
+`check_1_convolution_synthetic.R` now derives the exception instead of
+asserting a rule: the species whose `max(roost_q90_km) <= km_floor` while
+`stay < 1` are named in the caption, and the clause disappears if no species
+is sub-cell. It therefore stays true if the species set, the kernels or the
+cell size change. Anne Scharf reran the script: 52 passed, 0 failed, 12 not
+resolvable — unchanged, the correction touches nothing but the caption.
+
+A stale comment in the same script ("3 km … 900 km" for the window sizes) was
+corrected at the same time; it was the source of the same wrong numbers in the
+document. 3 km was the short species' kernel *radius*, not its window, and
+900 km is *longifidelis*' window, not *longivagans*', which is about 3 000 km.
+
+
+## 2026-12-26 — Anne Scharf · The synthetic-species documents were reviewed by two independent readers, and twelve claims were wrong
+
+**"ask an external reviewer to go though the synthetic_species_figures.md and
+make sure all is correct"** — two reviewers were run, one auditing every number
+against the CSVs, rasters and scripts, one opening all nine PNGs and checking
+the document against the pictures. Neither was told what the assistant believed
+to be true, and neither could edit. Every finding below was re-verified before
+anything was changed; the corrections are in both documents, since six of them
+were inherited by the lay version.
+
+What was wrong:
+
+- ***mediofidelis*' reach map is a ring, not "darkest at the centre"** — centre
+  cell 3.9e-4 against 1.7e-2 at 1.84 km, a 44-fold difference. This one was an
+  **assistant correction made on 2026-12-25 that made the document worse**: the
+  original "ring" wording was right and was changed after eyeballing the PNG,
+  where the ring sits a pixel or two from the centre.
+- *brevifidelis*' neighbouring cells hold **0.0024** each, about 1 in 400 — not
+  "far below one in a million".
+- The Monte Carlo comparisons agree to **0.01 %–6.4 %** (median 0.7 %), not
+  "0.4–1.5 %". All still pass their own distance-scaled tolerances.
+- The window sizes were wrong and self-contradictory (see the entry above).
+- *longivagans* was called "149 km a day" in one place; it is 147 (149 is its
+  twin).
+- The heavy-tail median drift was blamed on the fitted quantity being a daily
+  maximum. The cause is the **lower truncation at L = 0.05 km**, which removes
+  a third of the mass at `sdlog = 2.447` and lifts the median of the remainder
+  to about 0.41 km. The short pair, same `meanlog`, narrow spread, loses almost
+  nothing.
+- The document said the figures quote what the fit recovered. **They quote the
+  drawn data**: measured median and drawn `sdlog`, not the kernel's parameters.
+  For *caudafidelis* the fit recovered a median of 0.108 km with sdlog 2.62
+  against the 0.40 km and 2.4 on the figure. Both honest, about different
+  things; now said out loud.
+- "Not five-fold because a random walk spreads with √t" is backwards — √t
+  spreading gives area ∝ t. The real reason is that the reach of day d is the
+  **(d+1)-fold** convolution: day 1 to day 5 is 2 to 6 smears, ×3 in area and
+  ×1.73 in radius, matching the q90's 9.26 → 16.01 km.
+- "*brevivagans* is visually almost identical to *brevifidelis*" is false. It is
+  *statistically* almost identical; the pictures differ plainly, and they do not
+  even share a window or a colour range.
+- "On day 1 the origin cell is empty" is true of the **roost** row only, and it
+  is in the raster — at that window one cell is a tenth of a pixel, so the
+  figure cannot show it either way.
+- Five of the twelve "not resolvable" rows are **q90s**, not medians.
+- "94.5 % in the start cell however long it wanders" is a decline from 98.9 %
+  on day 1, not a floor.
+
+Two things were added because both reviewers said a reader would be lost
+without them: **why the centre of several maps is pale** (the step density is
+shared over a circumference, so probability per cell peaks at
+`exp(meanlog − 2·sdlog²)` — 1.83 km predicted against 1.84 measured for
+*mediofidelis*, 106.9 against ~107 for *longifidelis*), and a short list of
+rough edges in the figures themselves (colliding axis labels, no grey swatch in
+the key).
+
+**What this says about the method**: a document written from a run can be
+internally consistent and still wrong about what the pictures show. The verbatim
+legend blocks — mechanically extracted and checked — were correct in all 17
+cases. Everything that was wrong was prose written by eye.
+
+
+## 2026-12-26 — Anne Scharf · One self-contained document for the synthetic species and their figures
+
+**"add to the syntethyc_species_figures.md all information needed from the
+systhetic_species.md so it is not necesary to open both"** —
+`spillover/docs/synthetic_species_figures.md` now carries the lay description
+(why the birds were invented, the two dials, the real-bird analogues, the
+caveats, the file locations) as well as the nine figures and, quoted verbatim,
+every word printed on them. The figures' captions are set at 7 pt and are
+mostly unreadable on screen or paper; the quoted blocks are the same text at a
+size that can be read.
+
+- The quoted blocks are **extracted mechanically**, not retyped: a scratch copy
+  of the script dumps the strings as it builds them, and a check confirms all
+  17 appear in the document character for character. That check is rerun after
+  every edit to either side.
+- `synthetic_species.md` is kept as the shorter, figure-free version rather than
+  deleted. Nothing in the record is removed, and it is the better entry point
+  for a reader who does not want the figures.
+- The "typical day / variation" table was being misread — "0.4 km" and
+  "enormous" sat in adjacent columns, so the spread looked like a claim about
+  the distance. It now carries `sdlog`, the ratio of the longest of 3 000
+  bird-days to an ordinary day, and that longest day, all measured on the
+  `-vagans` member of each pair so the row is internally consistent.
 
 
 ## 2026-12-26 — Anne Scharf · A fourth variant (habitat AND viraemia), and two species per site chosen by step length
@@ -660,8 +1087,10 @@ Found by the table and recorded here because they change numbers:
 - **The maps ship seven species twice**, under two names each
   (`Parus_montanus` *and* `Poecile_montanus`, `Microcarbo_pygmeus` *and*
   `pygmaeus`, `Acanthis_flammea` *and* `hornemanni`, `Anas_carolinensis` *and*
-  `crecca`, three `Sylvia`/`Curruca` pairs). `name_as()` warns and takes the
-  first. Written into `hsm/docs/improvements_next_run.md` for the next HSM run,
+  `crecca`, two `Sylvia`/`Curruca` pairs — *cantillans* and *melanocephala* —
+  and `Muscicapa_striata` *and* `tyrrhenica`). `name_as()` warns and takes the
+  first. *(List corrected 2026-12-28: it said three `Sylvia`/`Curruca` pairs and
+  missed the flycatcher; the total of seven was right.)* Written into `hsm/docs/improvements_next_run.md` for the next HSM run,
   where the real fix belongs — the two copies are modelled on split records.
 - **75 species are in both the Positive and the Negative prevalence folders.**
   Not investigated.
@@ -2239,6 +2668,43 @@ Whether the chain should instead stop at the last day somebody is infectious is 
 real question, not a bug; it is now **open question 3.13** and the trailing empty
 days stay, written as zero surfaces with `total_weight = 0`.
 
+## 2026-12-22 — assistant default · The documents were audited against the code
+
+Every live document was checked claim by claim against the scripts, not against
+the other documents. Seven things were wrong and are fixed: `for_collaborators.md`
+said abundance, prevalence and competence were "still to be added" (they are in
+08/09 since 2026-12-21) and that a run "fails outright" when the chain disagrees
+with the tracking data (it reports the ratio; `check_6`, run per kernel set, is
+what fails); the tail rule had changed in the code without an entry (see below);
+`how_it_works.md` and `limitations.md` described off-map mass as redistributed,
+which the reachable-set normalisation changed — the weighted step now never puts
+mass on an undefined cell, and the 9.7 %/22 % figures belong to the older scheme;
+`scripts/README.md` said 09 uses the DEGURBA classes (it is 10), still told the
+reader to unzip the PROBA archive and fetch Ramsar by hand, and implied all four
+report sites were configured when only Doñana is; `results/simulated/README.md`
+still used the pre-renumbering script and folder names and said nothing read
+`epi_file`, which has been load-bearing since 2026-12-18.
+
+Mechanical checks that now pass: every setting, function and file name in
+backticks exists in the code; every path named exists on disk; no document names
+a retired script or folder. The numbers were re-measured rather than copied — 99
+species with a kernel and a July map, 191 kernel deliveries, 4705 suitability
+maps, run lengths 3–10 days, `stay_km` 0.5, `urban_levels` 0.1/1/5 %.
+
+## 2026-12-22 — assistant default, recorded late · The tail is cut at the empirical 99.9 %, not at the largest observed step
+
+Found while auditing the documents against the code: `tail_rule` has been
+`"quantile_obs"` with `tail_quant = 0.999` since the full kernel set arrived (it
+is already `quantile_obs` in commit fda6be8, 2026-12-21), which **reverses the
+entry of 2026-12-17 below**, and no entry was written at the time. The reason is
+in `00_settings.R` and was demonstrated by the 100-species run: under
+`max_observed` one absurd step sets the kernel radius, and a single GPS outlier
+made a run impossible. Over the 99 species of the July run the truncation
+distance is median 362 km / max 1209 km under `quantile_obs` against median
+631 km / max 1685 km under `max_observed`. Open question 2.2 stays open — this is
+what the code does meanwhile, not the final rule. `how_it_works.md` and 2.2 said
+the old rule until today and now say this one.
+
 ## 2026-12-21 — Anne Scharf (asked), format an assistant default · `run_site.sh` times every step
 
 Asked for: a table of how long each script took, as a guide to how long the next
@@ -2281,43 +2747,6 @@ priority, question, status. Who could answer a question was judged not relevant
 to keep per row — it was mostly "project" anyway, and for the settled ones who
 decided is in this log. The number and priority columns are given tiny relative
 widths in the separator row, so the question and the status share the page.
-
-## 2026-12-22 — assistant default · The documents were audited against the code
-
-Every live document was checked claim by claim against the scripts, not against
-the other documents. Seven things were wrong and are fixed: `for_collaborators.md`
-said abundance, prevalence and competence were "still to be added" (they are in
-08/09 since 2026-12-21) and that a run "fails outright" when the chain disagrees
-with the tracking data (it reports the ratio; `check_6`, run per kernel set, is
-what fails); the tail rule had changed in the code without an entry (see below);
-`how_it_works.md` and `limitations.md` described off-map mass as redistributed,
-which the reachable-set normalisation changed — the weighted step now never puts
-mass on an undefined cell, and the 9.7 %/22 % figures belong to the older scheme;
-`scripts/README.md` said 09 uses the DEGURBA classes (it is 10), still told the
-reader to unzip the PROBA archive and fetch Ramsar by hand, and implied all four
-report sites were configured when only Doñana is; `results/simulated/README.md`
-still used the pre-renumbering script and folder names and said nothing read
-`epi_file`, which has been load-bearing since 2026-12-18.
-
-Mechanical checks that now pass: every setting, function and file name in
-backticks exists in the code; every path named exists on disk; no document names
-a retired script or folder. The numbers were re-measured rather than copied — 99
-species with a kernel and a July map, 191 kernel deliveries, 4705 suitability
-maps, run lengths 3–10 days, `stay_km` 0.5, `urban_levels` 0.1/1/5 %.
-
-## 2026-12-22 — recorded late · The tail is cut at the empirical 99.9 %, not at the largest observed step
-
-Found while auditing the documents against the code: `tail_rule` has been
-`"quantile_obs"` with `tail_quant = 0.999` since the full kernel set arrived (it
-is already `quantile_obs` in commit fda6be8, 2026-12-21), which **reverses the
-entry of 2026-12-17 below**, and no entry was written at the time. The reason is
-in `00_settings.R` and was demonstrated by the 100-species run: under
-`max_observed` one absurd step sets the kernel radius, and a single GPS outlier
-made a run impossible. Over the 99 species of the July run the truncation
-distance is median 362 km / max 1209 km under `quantile_obs` against median
-631 km / max 1685 km under `max_observed`. Open question 2.2 stays open — this is
-what the code does meanwhile, not the final rule. `how_it_works.md` and 2.2 said
-the old rule until today and now say this one.
 
 ## 2026-12-21 — Anne Scharf · New open question 4.11: which species the analysis uses
 
@@ -2370,10 +2799,14 @@ were updated across 27 files, and `run_site.sh` calls the wetlands step as 03
 
 ## 2026-12-21 — Anne Scharf · The PROBA water layers are downloaded by script, not by hand
 
-02 was `02_download_layers.R` and is now `02_download_layers.R`: it fetches both
-data sets the chain needs but does not make — the PROBA/Copernicus surface water
-of Zenodo 11164943 (for 03) and the GHSL layers (for 10) — so `spillover/data/`
-can be rebuilt without anyone downloading anything by hand. `--skip=proba` and
+A download script fetches both data sets the chain needs but does not make —
+the PROBA/Copernicus surface water of Zenodo 11164943 and the GHSL layers — so
+`spillover/data/` can be rebuilt without anyone downloading anything by hand.
+*(2026-12-28: the first sentence of this entry read "02 was
+`02_download_layers.R` and is now `02_download_layers.R`", which says nothing —
+a renumbering sed sweep rewrote both halves. git shows the file was added at
+`spillover/scripts/02_download_layers.R`; it is `01_download_layers.R` today,
+and the layers it fetches are read by 05, 08 and 09.)* `--skip=proba` and
 `--skip=ghsl` do one half; files already present are left alone.
 
 The record turned out to be a single 446 MB archive rather than separate files,

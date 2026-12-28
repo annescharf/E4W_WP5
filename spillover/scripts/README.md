@@ -11,7 +11,7 @@ The number is the whole convention:
 | prefix | meaning |
 |:--|:--|
 | `00_` | **sourced, never run.** Shared settings and functions. Running one does nothing useful |
-| `01_`–`09_` | **the pipeline**, in that order. Each needs the ones before it |
+| `01_`–`09_` | **the pipeline**, in that order. Not every step needs every earlier one — the "needs" column below is the truth (07 does not need 06, 04 does not need 03, and 01 is needed only by 05, 08 and 09) |
 | `side_` | **not the pipeline.** Nothing downstream reads their output; they can be run at any time, or never |
 
 ---
@@ -20,15 +20,15 @@ The number is the whole convention:
 
 | # | script | what it does | needs | writes |
 |:--|:--|:--|:--|:--|
-| 01 | `01_download_layers.R` | fetches the external layers (Ramsar, PROBA surface water, GHSL) into `data/`. **Run once**, and only if those folders are missing — it downloads about a gigabyte | the internet | `data/ramsar/`, `data/ERProbaLLC2019Water/`, `data/ghsl/` |
+| 01 | `01_download_layers.R` | fetches the external layers (Ramsar, PROBA surface water, GHSL) into `data/`. **Run once**, and only if those folders are missing — it downloads about a gigabyte | the internet | `data/ramsar/`, `data/ERProbaLLC2019Water/`, `data/ghsl/`, and the cropped 1 km layers 08/09 actually read: `results/urban/ghsl_smod_{epoch}.tif`, `ghsl_pop_{epoch}.tif`, `download_log.txt` |
 | 02 | `02_species_names.R` | resolves every species name the four deliveries use against the eBird 2024 taxonomy: one row per species, one column per delivery | `data/abundance/eBird_taxonomy_v2024.xlsx`, the four deliveries | `results/species_names/species_names.csv` (+ `_review`, `_unresolved`) |
-| 03 | `03_epi_parameters.R` | checks the delivered WNV table and turns *L* and *D* into the viraemic window each species is flown for | 02, `data/estimated_WNV_infection_parameters/` | `results/epidemiology/wnv_epi_parameters_kernel_species.csv` |
+| 03 | `03_epi_parameters.R` | checks the delivered WNV table and turns *L* and *D* into the viraemic window each species is flown for | 02, `data/estimated_WNV_infection_parameters/`, `data/kernels/Studies/` (the folder names are the species list) | `results/epidemiology/wnv_epi_parameters_kernel_species.csv` |
 | 04 | `04_kernel_steps.R` | what the delivered tracking steps actually look like, per species: the quantiles the tail is cut at and the roost-fidelity share | `data/kernels/` (02, for the accepted names) | `results/kernels/kernels_ranges.csv` |
 | 05 | `05_start_pixels.R` | picks **one 1 km start pixel per site** and the week: the pixel where the most species have all four data sets, in one week shared by the three sites | 02, 03, 04 is not needed; `data/sample_areas.gpkg`, water, maps, abundance | `results/start_pixels/` (the chosen pixels, the species at each, `start_pixels.png` and `start_pixels_overview.png` — the three sites on one map of Europe) |
 | 06 | `06_species_spread.R` | the chain: from that pixel outwards, day by day, in four variants (kernel / + habitat / + viraemia / + both), for two species per site — one medium-stepping, one long-stepping | 02, 03, **04**, 05 | `results/spread/` (rasters per species, `spread_stats.csv`, `chain_checks.csv`, figures) |
-| 07 | `07_community_spread.R` | the same chain for **every species at the pixel**, summed into one surface per day, in five variants — the fifth adds abundance. Needs more machine than 06: read its HPC note before running all three sites | 02, 03, **04**, 05 | `results/community/` (per site: the day surfaces, who was in and who was left out; `community_stats.csv`, `community_contribution.csv`, a figure per site) |
-| 08 | `08_urban_arrival_species.R` | how much of **one species'** day surfaces sits in urban, suburban and rural cells, which towns, and how many people live there. Measures the fullest chain only (`kernel_hsm_viremia`; `--variant=` picks another). No arrival *date*: the first day each stated level is passed, and whether it stays passed | 06, and 01 for the GHSL layers | `results/urban_arrival/urban_arrival_species.csv`, `urban_first_day_species.csv`, `urban_patches_species.csv`, a figure per species and site |
-| 09 | `09_urban_arrival_community.R` | the same for **the community** surfaces of 07, for the fullest chain only (`kernel_hsm_viremia_abund`; `--variant=` picks another). Unlike in 08 the variants here really do differ — the weight is per species, so it changes which birds the sum is made of — so comparing two of them means two runs | 07, and 01 for the GHSL layers | `results/urban_arrival/urban_arrival_community.csv`, `urban_first_day_community.csv`, `urban_patches_community.csv`, a figure per site |
+| 07 | `07_community_spread.R` | the same chain for **every species at the pixel that passes the tail cap**, summed into one surface per day, in five variants — the fifth adds abundance. `--max-tail-km=500` is a machine limit and it is severe: 15 of 42 species dropped at Doñana, leaving 27; 18 of 38 at Haringvliet, leaving 20 — every long-distance migrant among them, so a default run is a community of residents and short-distance movers. Needs more machine than 06: read its HPC note before running all three sites | 02, 03, **04**, 05 | `results/community/` (per site: the day surfaces, who was in and who was left out; `community_stats.csv`, `community_contribution.csv`, `community_species_urban.csv`, a figure per site) |
+| 08 | `08_urban_arrival_species.R` | how much of **one species'** day surfaces sits in urban, suburban and rural cells, which towns, and how many people live there. Measures the fullest chain only (`kernel_hsm_viremia`; `--variant=` picks another). No arrival *date*: the first day each stated level is passed, and whether it stays passed | 06, and 01 for the GHSL layers | `results/urban_arrival_species/urban_arrival_species.csv`, `urban_first_day_species.csv`, `urban_patches_species.csv`, a figure per species and site |
+| 09 | `09_urban_arrival_community.R` | the same for **the community** surfaces of 07, for the fullest chain only (`kernel_hsm_viremia_abund`; `--variant=` picks another). Unlike in 08 the variants here really do differ — the weight is per species, so it changes which birds the sum is made of — so comparing two of them means two runs | 07, and 01 for the GHSL layers | `results/urban_arrival_community/urban_arrival_community.csv`, `urban_first_day_community.csv`, `urban_patches_community.csv`, a figure per site whose bottom row is the per-species contribution curves (from 07's `community_species_urban.csv`) |
 
 **04 is easy to forget and 06 stops without it** — it holds the tail cut and the
 roost-fidelity share for every species. It used to be called
@@ -45,7 +45,7 @@ Rscript spillover/scripts/05_start_pixels.R       # ~35 seconds
 Rscript spillover/scripts/06_species_spread.R     # ~35 minutes, ~500 MB of rasters
 Rscript spillover/scripts/07_community_spread.R   # hours - read its HPC note first
 Rscript spillover/scripts/08_urban_arrival_species.R      # ~1 minute a species
-Rscript spillover/scripts/09_urban_arrival_community.R    # ~2 minutes a site
+Rscript spillover/scripts/09_urban_arrival_community.R    # ~30 seconds a site
 ```
 
 08 and 09 read the settlement layers `01` writes into `results/urban/`. If that
@@ -53,18 +53,55 @@ folder is empty, `Rscript spillover/scripts/01_download_layers.R
 --skip=ramsar,proba` builds them from the zips already in `data/ghsl/` without
 downloading anything.
 
-`06 redraw` rebuilds the figures from the rasters on disk without recomputing
-the chain. 07 has no such switch: redrawing it means running the site again.
+**`redraw` — every one of 06, 07, 08 and 09 takes it** (2026-12-28): the
+figures again from the rasters and tables already on disk, computing and
+measuring nothing and writing no table. Use it whenever only plotting code has
+changed.
+
+```sh
+Rscript spillover/scripts/07_community_spread.R redraw --sites=Donana
+```
+
+What it is worth, measured on this machine:
+
+| script | full | `redraw` |
+|:--|--:|--:|
+| 07, Doñana (27 species) | 25 min of convolution | **74 s** |
+| 09, one site | ~32 s | 13 s |
+| 08, one species | 19 s | 17 s |
+
+So it is 07 that it exists for. In 08 and 09 the cost was never the measuring —
+it is ggplot rendering the maps, which a redraw still has to do — and the switch
+buys certainty rather than time: nothing is re-measured and no table is
+rewritten. 07's redrawn figure was checked byte-for-byte against the full run's.
+
+08 and 09 keep the one piece of drawing furniture that would otherwise cost a
+settlement context — the town outlines — in `cache/*.gpkg` beside their figures,
+named by GHSL epoch. A redraw therefore opens no GHSL layer at all; a cache miss
+builds that one context and says so.
+
+**Every map in 06-09 colours a probability** (2026-12-28): the chance that an
+infectious bird is in that 1 km cell **on that day**. For one species that is
+`p_d(x) · P(s) · f(s,d)`, written by 06 as `{variant}_prob_day{d}.tif`; for a
+community it is `1 − ∏_s (1 − q_s)`, written by 07 as the same file name. Both
+are exact — no Poisson step — and the intensity `I(s)` is deliberately not in
+either, because `I = AUC excess / D` is a viral load and cannot stand in a
+probability. The bird-days and share surfaces the maps used to show are still
+written (`_reach_` in 06, `_abs_` and the normalised file in 07) and are where
+`I` lives. A per-day row can fade at its right-hand end as a species stops being
+infectious; that is the epidemiology ending, not the virus retreating.
 
 **The map colours are fixed**, on two ranges (`00_kernel_functions.R`,
 2026-12-27): `prob_lims_species` = 10⁻⁸ … 1 for every day surface 06 draws, and
 `prob_lims_community` = 10⁻⁶ … 1 for 07's. Within a script two days, two species
 and two sites can be compared by colour, and each figure carries **one** bar;
-across the two scripts they cannot, because a community sum spread over millions
-of cells does not reach as far down as one species' faintest day, and a range
-wide enough for both leaves each of them flat. Figures made before that date
+across the two scripts they cannot, because a community of some 27 species
+reaches much higher than one bird does, and a range wide enough for both leaves
+each of them flat. Figures made before that date
 were stretched to their own maximum and have to be redrawn before they are shown
-beside a new one. 08 and 09 draw their maps on the same two ranges — 08 on
+beside a new one. The **synthetic** figures are the one exception and are meant
+to be: `side_check_convolution.R` stretches each to its own range, because the
+eight invented species span ranges no shared scale could hold. 08 and 09 draw their maps on the same two ranges — 08 on
 `prob_lims_species`, 09 on `prob_lims_community` — so an urban panel and the
 spread panel it came from carry the same colours. 07's day window is the longest
 viraemic period among the species that survive its drops, under the provider's
@@ -75,7 +112,7 @@ cap `n_days_max` = 6 (2026-12-27; it does not bind on the delivered table, and
 
 | script | holds |
 |:--|:--|
-| `00_settings.R` | the paths and constants more than one script needs, the two vintages (`abundance_year`, `hsm_set`), `grid_template()`, the species-name helpers (`read_names()`, `name_key()`, `name_as()`) and the epidemiology helpers (`epi_days()`, `epi_weights()`) |
+| `00_settings.R` | the paths and constants more than one script needs, the two vintages (`abundance_year`, `hsm_set`), `grid_template()`, the species-name helpers (`read_names()`, `name_key()`, `name_as()`) and the epidemiology helpers (`epi_days()`, `epi_weights()`, which returns both the bird-days weight `weight` and the probability weight `weight_prob`) |
 | `00_kernel_functions.R` | the kernel maths: the distance families, `kernel_matrix()`, `kernel_pair()`, the FFT convolution, `conv_day()` (the habitat-weighted day) and the shared map scales |
 | `00_urban_functions.R` | everything 08 and 09 share: the GHS-SMOD zones, `urban_levels`, `urban_context()` (mask, people, town patches and distances for one window), `urban_row()` (what a day surface is worth in each zone), `first_day_table()` and the figure pieces |
 
@@ -87,11 +124,34 @@ place — `W(s,d)` is in `00_settings.R` and nowhere else.
 
 | script | what it is for |
 |:--|:--|
-| `side_synthetic_kernels.R` | invents four species whose truth is known and writes them in the delivered shape, so the chain can be run on data whose answer can be computed by hand |
+| `side_synthetic_kernels.R` | invents eight species whose truth is known and writes them in the delivered shape, so the chain can be run on data whose answer can be computed by hand |
 | `side_check_convolution.R` | runs the chain on those synthetic species and checks the closed-form identities. Needs `side_synthetic_kernels.R` first. The same identities run inside 06 on the real species, into `chain_checks.csv` |
 
 Neither is read by the pipeline. They exist so that a claim about the chain can
 be tested where the right answer is known rather than argued about.
+
+---
+
+## The summary tables accumulate (2026-12-27)
+
+`spread_stats.csv`, `chain_checks.csv`, `community_stats.csv`,
+`community_contribution.csv` and the three tables of each of
+`results/urban_arrival_species/` and `results/urban_arrival_community/`
+used to be rewritten whole on every run, so a run with `--sites=` or
+`--species=` left the table holding that subset while the figures of everything
+else sat beside it. They now go through `write_keyed()` (`00_settings.R`): the
+rows this run produced **replace the rows with the same keys and leave the rest
+alone**. Re-running a case updates it; running one case no longer erases the
+others.
+
+For the same reason **08 takes its work list from the folders**, not from
+`spread_stats.csv` — one `run_settings.csv` per site, the species are its
+subfolders, the days are the rasters in them. 09 already did this for 07.
+
+One column was renamed with it: `week_from_03` → `week_from_05` in
+`spread_stats.csv` and `run_settings.csv`. The week comes from 05; "03" was the
+archived number of that step. An older `spread_stats.csv` on disk will not be
+read by `06 redraw` until 06 has been run once to rewrite it.
 
 ---
 

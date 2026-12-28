@@ -93,7 +93,7 @@ at **0.00** and *Tragopan satyra* at **0.99**; the middling species is at 0.54.
 
 ---
 
-## The six
+## The eight
 
 | name | typical day | variation | same roost? | day 1 reach (q90) | day 5 reach (q90) |
 |:--|--:|:--|:--|--:|--:|

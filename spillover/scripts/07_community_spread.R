@@ -30,6 +30,15 @@
 ###     | 4 | kernel_hsm_viremia       | habitat  | W(s,d)          | infectious bird-days |
 ###     | 5 | kernel_hsm_viremia_abund | habitat  | A(s) * W(s,d)   | infectious birds |
 ###
+###   AND, SINCE 2026-12-28, a probability beside each of those sums:
+###
+###     Prob_d(cell) = 1 - prod_s (1 - q_s)   q_s as in the _prob_ files above
+###
+###   The sum answers "how many infectious birds are here"; the product answers
+###   "is at least one here". Only the second is what the figures claim to show,
+###   and only the second can be read against 06's one-species maps. Both are
+###   written; neither replaces the other.
+###
 ###   W(s,d) = P(s) I(s) f(s,d) is the daily epidemiological weight (03), A(s)
 ###   the species' weekly eBird abundance index AT THE START PIXEL in the chosen
 ###   week (05). Variants 1 and 2 weight every species the same, so they say
@@ -41,7 +50,8 @@
 ###   from a 3 km cell, not a count of birds in a 1 km pixel, and it is open
 ###   question 4.2 whether it is comparable BETWEEN species at all - the whole
 ###   weighting rests on that. Prevalence (the share of birds of that species
-###   carrying WNV) is NOT in the weight: it is open question 4.3 and the
+###   carrying WNV) is NOT in the weight: open question 4.3, which is now void
+###   (nothing reads a prevalence value), and the
 ###   delivered values are global ratios. So variant 5 is "weighted by how many
 ###   birds of each kind are there", not "the expected number of infected
 ###   birds". At Donana in the first build three species held 58 % of the weight.
@@ -78,21 +88,44 @@
 ###           spillover/results/kernels/kernels_ranges.csv                  (04)
 ###           spillover/data/kernels/Studies/{Genus_species}/9_distance_fits/
 ###           spillover/data/hsm_maps/{hsm_set}/{Genus_species}_{MM}.tif
+###           (variant 5's abundance comes from 05's table, not from the
+###            abundance delivery: this script opens no abundance raster)
+###           spillover/data/europe/Europe.gpkg                   (the land mask)
 ###   Output: spillover/results/community/{site}__{start tag}/
 ###             {variant}_day{d}.tif         the normalised surface C_d / sum C_d
 ###             {variant}_abs_day{d}.tif     C_d itself, in the units above
+###             {variant}_prob_day{d}.tif    1 - prod_s (1 - q_s): the chance at
+###               least one infectious bird of the community is in that cell on
+###               that day. THIS is what the figure colours (2026-12-28), and
+###               it is a probability where the two files above are a share and
+###               an expected count. q_s = p_{s,d} * P(s) * f(s,d), and for
+###               variant 5 each of the A(s) birds contributes independently,
+###               (1 - q_s)^A(s).
 ###             envelope_{variant}_day{d}.tif  the highest single-species value
 ###             community_species.csv        who is in, with their weights
 ###             community_species_dropped.csv who is out, and why
 ###             run_settings.csv
 ###           spillover/results/community/community_stats.csv
 ###           spillover/results/community/community_contribution.csv
+###           spillover/results/community/community_species_urban.csv
+###             one row per site, species and day: how much of THAT species'
+###             own day surface sits in urban, suburban and rural cells, with
+###             its abundance and both epidemiological weights beside it. 09
+###             draws the per-species curves from this (2026-12-28) - the
+###             measurement has to happen here, because the per-species
+###             surfaces are freed as soon as they are summed
 ###           spillover/results/community/{site}_community.png
 ###             six rows: the five variants, plus variant 5 again zoomed to the
-###             box holding 99 % of it. One colour bar for all of them - every
-###             surface is normalised, so they share a unit - and it is the
-###             FIXED bar (prob_lims_community), the same in every site's figure
-###             in 06's, so any two panels of this project can be compared.
+###             box holding 99 % of it, drawn from the _prob_ surfaces. One
+###             colour bar for all of them - every row is an arrival
+###             probability, so they share a unit - and it is the FIXED bar
+###             (prob_lims_community), the same in every site's figure, so any
+###             two community panels can be compared. Since 2026-12-28 a
+###             community panel and one of 06's are the same kind of number too,
+###             but the two scripts keep DIFFERENT RANGES (prob_lims_species is
+###             10^-8..1, this one 10^-6..1): a community of 27 species reaches
+###             much higher than one bird, and a range wide enough for both
+###             leaves each of them flat.
 ###
 ###   Options:
 ###     --sites=Donana          only these sites (comma separated)
@@ -100,6 +133,10 @@
 ###                             community comes in, more slowly
 ###     --max-species=10        only the first n species (by abundance), to try
 ###                             the script out without running the whole pixel
+###     redraw                  the figures again from the rasters and tables on
+###                             disk: NOTHING is computed and no table written
+###                             (2026-12-28). The one switch that saves real
+###                             time here - a three-site run is hours
 ###     --keep-species          also write every per-species day surface
 ###     --date=, --hsm-set=, --hsm-month=   as in 06
 ###     --no-figure
@@ -112,7 +149,7 @@
 ###   site first and read the printed grid sizes before starting all three.
 ###
 ### Run from the project folder (E4W/), after 02, 03, 04 and 05:
-###   Rscript spillover/scripts/07_community_spread.R --sites=Donana --max-species=5
+###   Rscript spillover/scripts/07_community_spread.R --sites=Donana --max-tail-km=500 
 ###############################################################################
 
 suppressPackageStartupMessages({
@@ -125,6 +162,14 @@ suppressPackageStartupMessages({
 
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
+# WHY 07 SOURCES THE URBAN HELPERS (Anne Scharf, 2026-12-28). Measuring
+# settlement zones is 08's and 09's job, and the logic stays there. But the
+# PER-SPECIES day surfaces exist only inside this script's loop - they are
+# freed as soon as they are added into the sums, and writing them all out is
+# the several gigabytes --keep-species warns about. So the measurement is taken
+# here, where the surface is in memory, with the same helpers 09 uses, and only
+# the resulting table leaves: community_species_urban.csv.
+source(file.path("spillover", "scripts", "00_urban_functions.R"))
 
 #-------------------------------------------------------------------------------
 # Settings
@@ -132,8 +177,12 @@ source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 # the same fit as 06, or the two are not comparable
 sl_var      <- "sl_max"
 nsd_filter  <- TRUE
-fit_key     <- sprintf("3_active_moves_cleaned%s_%s",
-                       if (nsd_filter) "_filter_nsd" else "", sl_var)
+# the SAME template as 06 (fixed 2026-12-28). Both yield
+# ..._filter_nsd_sl_max today, but 07's old template dropped the "filter_none"
+# half, so with nsd_filter = FALSE it asked for a fit id the delivery does not
+# have - the delivered ids are ..._filter_none_* and ..._filter_nsd_*.
+fit_key     <- sprintf("3_active_moves_cleaned_filter_%s_%s",
+                       if (nsd_filter) "nsd" else "none", sl_var)
 kernel_pick <- "best"
 L_km        <- 50 / 1000
 tail_rule   <- "quantile_obs"
@@ -169,6 +218,12 @@ hsm_set     <- .arg("hsm-set", hsm_set)
 date_arg    <- .arg("date", NA_character_)
 month_arg   <- suppressWarnings(as.integer(.arg("hsm-month", NA)))
 keep_sp     <- "--keep-species" %in% .args
+# REDRAW: the figures again from the rasters and tables on disk, computing
+# NOTHING (Anne Scharf, 2026-12-28; 06, 08 and 09 have the same switch). This
+# is the one that matters - a full three-site run is hours of convolution and
+# seconds of drawing, so a change to a title or a colour must not pay for the
+# chain again. Nothing is written but the .png files.
+redraw      <- "redraw" %in% .args
 make_fig    <- !"--no-figure" %in% .args
 if (!is.na(only_sites)) only_sites <- trimws(strsplit(only_sites, ",")[[1]])
 if (!is.na(date_arg)) date_arg <- as.Date(date_arg)
@@ -268,6 +323,33 @@ add_into <- function(acc, v, w) {
   x   <- extend(x, e);   x[is.na(x)]   <- 0
   acc + x
 }
+# THE PROBABILITY ACCUMULATOR (Anne Scharf, 2026-12-28), beside the sums above.
+# A sum over species is an expected number of birds, not a chance; the chance
+# that AT LEAST ONE species has an infectious bird in the cell is
+#
+#   1 - prod_s (1 - q_s),   q_s = p_{s,d}(cell) * P(s) * f(s,d)
+#
+# and this carries the surviving product prod_s (1 - q_s). It is EXACT given
+# that the species are independent of one another - no Poisson step, no
+# 1 - exp(-lambda), and nothing that needs the weight to be a count. It is also
+# the one place where an absent species must extend the grid with ONES and not
+# with zeros: a species that never reaches a cell leaves (1 - 0) = 1 there, and
+# padding with 0 would say instead that it is certainly present.
+#
+# `pow` is for variant 5 only: A(s) birds of that species, each independently,
+# give (1 - q_s)^A(s). A(s) is an eBird RELATIVE index and not a head count, so
+# variant 5's absolute level is not calibrated - see WHAT VARIANT 5 IS NOT.
+mult_into <- function(acc, v, w, pow = 1) {
+  q <- v * w
+  q[is.na(q)] <- 0
+  q <- terra::ifel(q > 1, 1, q)       # a weight can never push a chance over 1
+  srv <- (1 - q)^pow
+  if (is.null(acc)) { srv[is.na(srv)] <- 1; return(srv) }
+  e   <- union(ext(acc), ext(srv))
+  acc <- extend(acc, e); acc[is.na(acc)] <- 1
+  srv <- extend(srv, e); srv[is.na(srv)] <- 1
+  acc * srv
+}
 # the envelope: the highest single-species value per cell, NOT a sum
 max_into <- function(acc, v) {
   if (is.null(acc)) { v[is.na(v)] <- 0; return(v) }
@@ -283,8 +365,11 @@ max_into <- function(acc, v) {
 tag  <- function(x) gsub("[^A-Za-z0-9]+", "_", x)
 stag <- function(lon, lat) sprintf("p%+06.0f_%+06.0f", lon * 10000, lat * 10000)
 
-stats <- list(); contrib <- list()
-for (s in chosen$site) {
+stats_file   <- file.path(out_dir, "community_stats.csv")
+contrib_file <- file.path(out_dir, "community_contribution.csv")
+
+stats <- list(); contrib <- list(); sp_urban <- list()
+for (s in if (redraw) character() else chosen$site) {
   cs0 <- chosen[site == s]
   here <- at_site[site == s]
   site_dir <- file.path(out_dir, sprintf("%s__%s", tag(s), stag(cs0$lon, cs0$lat)))
@@ -332,7 +417,8 @@ for (s in chosen$site) {
   # details_table.txt allows "a maximum of 5 or 6 days post-infection", and
   # n_days_max is the upper of the two; the instruction is followed here as it
   # is in 03 and 06, rather than this one script running uncapped. It costs
-  # nothing today - the longest window in the delivery is 4.42 days - and
+  # nothing today - the longest window in the delivery is 4.42 days
+  # (Sarkidiornis melanotos) - and
   # epi_days() now WARNS if the cap ever binds, which was the reason for
   # cap = Inf in the first place: a truncation that nobody is told about.
   nd_sp <- epi_days(sp = com$species, epi = epi)             # each species' own
@@ -360,8 +446,35 @@ for (s in chosen$site) {
   cs  <- list(grid = g0, centre = ctr, dx = ckm[["x"]], dy = ckm[["y"]],
               month = cs0$month, fits = fits)
 
+  # ---- the settlement context for the PER-SPECIES measurement ---------------
+  # ONE context per site, not one per species: urban_context() crops the GHSL
+  # layers and computes a distance-to-built-up surface, which is far too costly
+  # to repeat for every species and day. The window is the box every species
+  # must fit inside - the start pixel plus the tail cap, which is exactly what
+  # the drop rule above enforces - so no species can reach past it, and a
+  # species that somehow did would be reported by urban_row()'s
+  # mass_outside_window rather than silently mis-measured.
+  sp_urb <- list()
+  ctx_sp <- try({
+    mkm  <- max_tail_km * 1.05 + 5                 # the cap, with a small margin
+    dlat <- mkm / 111.32
+    dlon <- mkm / (111.32 * max(cos(ctr[2] * pi / 180), 0.2))
+    win_sp <- ext(max(cs0$lon - dlon, urban_extent[1]), min(cs0$lon + dlon, urban_extent[2]),
+                  max(cs0$lat - dlat, urban_extent[3]), min(cs0$lat + dlat, urban_extent[4]))
+    urban_context(win = win_sp, centre = c(cs0$lon, cs0$lat))
+  }, silent = TRUE)
+  if (inherits(ctx_sp, "try-error")) {
+    warning("no settlement context at ", s, " - the per-species urban table is ",
+            "skipped (01 writes the GHSL layers): ", conditionMessage(attr(ctx_sp, "condition")))
+    ctx_sp <- NULL
+  }
+
   # the accumulators: one per variant per day, plus one envelope per chain
   acc <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
+                  variants$variant)
+  # the survival products, one per variant per day: prod_s (1 - q_s), turned
+  # into the drawn probability 1 - prod below (2026-12-28)
+  pac <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
                   variants$variant)
   env <- list(kernel = vector("list", nd), hsm = vector("list", nd))
   n_in <- 0L
@@ -379,6 +492,10 @@ for (s in chosen$site) {
     for (d in seq_len(nd)) {
       w_epi <- wt[species == sp & day == d, weight]
       if (!length(w_epi)) stop("no weight for ", sp, " on day ", d)
+      # the probability weight of the same species and day, P * f without the
+      # intensity I (2026-12-28): see 00_settings.R for why I cannot stand in a
+      # probability
+      w_epi_p <- wt[species == sp & day == d, weight_prob]
       for (vi in seq_len(nrow(variants))) {
         vr <- variants$variant[vi]
         v  <- ch$days[[variants$chain[vi]]][[d]]
@@ -386,6 +503,15 @@ for (s in chosen$site) {
         w  <- 1
         if (variants$use_epi[vi]) w <- w * w_epi
         if (variants$use_ab[vi])  w <- w * a_s
+        # the two accumulators run side by side on the SAME surface: a weighted
+        # sum (expected birds or bird-days) and a product of survivals (the
+        # chance at least one of them is infectious and here)
+        w_p <- if (variants$use_epi[vi]) w_epi_p else 1
+        pw  <- if (variants$use_ab[vi])  a_s     else 1
+        # w_p = 0 leaves (1 - 0)^pw = 1 and changes nothing, so skipping it
+        # costs no accuracy and saves an extend
+        if (w_p > 0 && pw > 0)
+          pac[[vr]][[d]] <- mult_into(pac[[vr]][[d]], v, w_p, pw)
         if (w == 0) next                    # nothing to add, and extending costs
         acc[[vr]][[d]] <- add_into(acc[[vr]][[d]], v, w)
       }
@@ -409,6 +535,24 @@ for (s in chosen$site) {
             day = d, band = bb, p = p[kk] * w_epi * a_s)[
               , .(mass = sum(p)), by = .(site, species, species_ebird_2024, day, band)]
         }
+      }
+      # WHICH SPECIES PUTS THE VIRUS IN TOWN (Anne Scharf, 2026-12-28, restoring
+      # what archive/scripts/10_urban_arrival.R drew). The species' OWN surface
+      # is measured - the habitat chain, the one the community's fullest variant
+      # is built from - so `share_urban` is "of this bird's probability, how
+      # much is over a town", a number that does not depend on how many other
+      # species are in the run. The weights are carried beside it so 09 can
+      # also ask the other question, how much of the COMMUNITY's urban mass this
+      # species accounts for.
+      if (!is.null(ctx_sp) && !is.null(ch$days$hsm[[d]])) {
+        vv_u <- try(on_window(r = ch$days$hsm[[d]], ctx = ctx_sp), silent = TRUE)
+        if (!inherits(vv_u, "try-error"))
+          sp_urb[[length(sp_urb) + 1]] <- cbind(
+            data.table(site = s, species = sp,
+                       species_ebird_2024 = com$species_ebird_2024[k],
+                       day = d, abundance = a_s,
+                       epi_weight = w_epi, epi_weight_prob = w_epi_p),
+            urban_row(v = vv_u, ctx = ctx_sp, r = ch$days$hsm[[d]]))
       }
       if (keep_sp) {
         sd_ <- file.path(site_dir, "species", tag(sp))
@@ -441,6 +585,12 @@ for (s in chosen$site) {
                 union(full, ext(acc[[vr]][[d]]))
   for (cn in c("kernel", "hsm")) for (d in seq_len(nd))
     if (!is.null(env[[cn]][[d]])) full <- union(full, ext(env[[cn]][[d]]))
+  # and the probability accumulators, which grow on the same species surfaces
+  # but need not be asked to: a variant whose weights are all 0 on a day is
+  # skipped in one and not the other, so the union is taken over both rather
+  # than assumed equal (2026-12-28)
+  for (vr in variants$variant) for (d in seq_len(nd))
+    if (!is.null(pac[[vr]][[d]])) full <- union(full, ext(pac[[vr]][[d]]))
   zero_grid <- function() {
     z <- extend(crop(grid_template(), full), full)
     values(z) <- 0
@@ -463,6 +613,21 @@ for (s in chosen$site) {
       names(a) <- sprintf("%s_abs_day%d", vr, d)
       writeRaster(a, file.path(site_dir, sprintf("%s_abs_day%d.tif", vr, d)),
                   overwrite = TRUE)
+
+      # THE PROBABILITY SURFACE (2026-12-28): 1 - prod_s (1 - q_s), what the
+      # figures colour. An untouched accumulator means no species carried a
+      # weight that day, so the survival is 1 everywhere and the chance is 0 -
+      # the same all-zero grid the sum gets, and for the same reason. Cells
+      # outside any species' reach extend with ONE, not zero, because that is
+      # the survival there.
+      pz <- pac[[vr]][[d]]
+      pz <- if (is.null(pz)) zero_grid() else {
+        y <- extend(pz, full); y[is.na(y)] <- 1; 1 - y
+      }
+      names(pz) <- sprintf("%s_prob_day%d", vr, d)
+      writeRaster(pz, file.path(site_dir, sprintf("%s_prob_day%d.tif", vr, d)),
+                  overwrite = TRUE)
+      p_max <- global(pz, "max", na.rm = TRUE)[1, 1]
       tot <- global(a, "sum", na.rm = TRUE)[1, 1]
       if (tot > 0) {
         n_r <- a / tot
@@ -480,7 +645,10 @@ for (s in chosen$site) {
       if (is.null(sx)) sx <- na_stats(qs = stat_qs)
       stats[[length(stats) + 1]] <- data.table(
         site = s, variant = vr, day = d, as.data.table(sx),
-        total = tot, n_species = n_in,
+        total = tot,
+        # the highest arrival probability anywhere on that day's map: the one
+        # number that says how far from certainty the drawn surface is
+        prob_max = p_max, n_species = n_in,
         n_infectious = n_pos[day == d, n_infectious], n_dropped = nrow(dropped),
         lon = cs0$lon, lat = cs0$lat, date = format(cs0$date),
         week_from_05 = cs0$week, hsm_set = hsm_set, hsm_month = cs0$month,
@@ -503,16 +671,41 @@ for (s in chosen$site) {
                     n_species = n_in, n_dropped = nrow(dropped), fit_key = fit_key,
                     tail_rule = tail_rule, min_p = min_p),
          file.path(site_dir, "run_settings.csv"))
-  rm(acc, env); gc(verbose = FALSE)
+  if (length(sp_urb)) sp_urban[[s]] <- rbindlist(sp_urb)
+  rm(acc, pac, env, sp_urb); gc(verbose = FALSE)
 }
 
+if (redraw) {
+  if (!file.exists(stats_file))
+    stop("redraw: nothing has been computed yet - run the script once without `redraw`")
+  st <- fread(stats_file, colClasses = c(date = "character", week_from_05 = "character"))
+  st <- st[site %in% chosen$site]
+  if (!nrow(st))
+    stop("redraw: ", stats_file, " holds no row for ",
+         paste(chosen$site, collapse = ", "), " - run those sites once without `redraw`")
+  if (file.exists(contrib_file)) cb <- fread(contrib_file)[site %in% chosen$site]
+  cat("redraw: reading ", stats_file, " - nothing is computed\n", sep = "")
+} else {
+
 st <- rbindlist(stats)
-fwrite(st, file.path(out_dir, "community_stats.csv"))
+# the rows of the sites this run touched replace theirs; the other sites stay in
+# the table (2026-12-27). Rewriting it whole is what left Haringvliet's panels
+# without their "x of N species infectious" label after a Donana-only run.
+write_keyed(dt = st, file = stats_file, keys = c("site", "variant"))
+# WHICH SPECIES IS OVER A TOWN, day by day (2026-12-28). Keyed by site, so a
+# run of one site replaces that site's rows and leaves the others standing, the
+# same rule as the two tables above.
+if (length(sp_urban)) {
+  su <- rbindlist(sp_urban)
+  write_keyed(dt = su, file = file.path(out_dir, "community_species_urban.csv"),
+              keys = c("site", "species"))
+}
 if (length(contrib)) {
   cb <- rbindlist(contrib)
   cb <- cb[, .(mass = sum(mass)), by = .(site, species, species_ebird_2024, day, band)]
   cb[, share := mass / sum(mass), by = .(site, day)]
-  fwrite(cb, file.path(out_dir, "community_contribution.csv"))
+  write_keyed(dt = cb, file = contrib_file, keys = c("site", "species"))
+}
 }
 
 #-------------------------------------------------------------------------------
@@ -557,7 +750,17 @@ if (make_fig) {
     # cell at the top of the scale and the map comes out solid black.
     p <- ggplot() +
       geom_spatraster(data = log10(ifel(r <= 0, NA, r)), maxcell = 2.5e5) +
-      scale_fill_prob(lims = lims, name = NULL)
+      # titled (2026-12-27), and since 2026-12-28 every row carries the same
+      # quantity, so the title no longer has to name a unit per row. The sums
+      # the rows used to show - bird-equivalents, bird-days, abundance-weighted
+      # birds - are still written as {variant}_abs_day{d}.tif.
+      scale_fill_prob(lims = lims,
+                      # the drawn surface is 1 - prod_s (1 - q_s), an arrival
+                      # probability, so the bar says so (2026-12-28). It read
+                      # "share of that day's community" while the normalised
+                      # sums were drawn, which was true of those and is not
+                      # true of these.
+                      name = prob_fill_name(what = "an infectious bird\nof this community"))
     if (!is.null(eu))
       p <- p + geom_spatvector(data = eu, fill = NA, colour = "grey45", linewidth = 0.15)
     if (mark_start && !is.null(centre))
@@ -584,25 +787,27 @@ if (make_fig) {
     cs0 <- chosen[site == s]
     site_dir <- file.path(out_dir, sprintf("%s__%s", tag(s), stag(cs0$lon, cs0$lat)))
     nd <- max(st[site == s, day])
-    # A day with no infectious bird has no normalised surface - there is nothing
-    # to divide by - so its ABSOLUTE file, which is all zeros on the same grid,
-    # is drawn instead. log10() turns those zeros into NA, so the panel comes
-    # out as an empty map of exactly the size of its neighbours, which is the
-    # honest picture of "nobody is infectious yet" (2026-12-27). Before this it
-    # was a hole in the figure.
+    # THE FIGURE DRAWS THE PROBABILITY SURFACES (Anne Scharf, 2026-12-28), not
+    # the normalised sums it drew until that date. A normalised sum is a SHARE
+    # of the day's community and says nothing about how likely the virus is to
+    # be anywhere; 1 - prod_s (1 - q_s) is the chance at least one infectious
+    # bird of the community is in the cell, which is the question the whole
+    # chain exists to answer, and it is on the same 0-1 scale as 06's maps.
+    # A day on which nobody is infectious has an all-zero file, written on the
+    # same grid; log10() turns those zeros into NA, so the panel comes out as
+    # an empty map exactly the size of its neighbours - the honest picture of
+    # "nobody is infectious yet" (2026-12-27), and better than a hole.
     day_r <- lapply(variants$variant, function(vr)
       lapply(seq_len(nd), function(d) {
-        f <- file.path(site_dir, sprintf("%s_day%d.tif", vr, d))
-        if (file.exists(f)) return(rast(f))
-        fa <- file.path(site_dir, sprintf("%s_abs_day%d.tif", vr, d))
-        if (file.exists(fa)) rast(fa) else NULL
+        f <- file.path(site_dir, sprintf("%s_prob_day%d.tif", vr, d))
+        if (file.exists(f)) rast(f) else NULL
       }))
     names(day_r) <- variants$variant
     # ONE colour scale and ONE window for the whole figure (2026-12-27). Every
-    # row here is a surface NORMALISED to itself - a probability over the cells,
-    # the same unit in all five - so one bar is right and five would invite
-    # reading a difference that is not there. The bar is now the FIXED one, so
-    # it is also the same bar as the other sites' figures and as 06's.
+    # row is now an arrival probability per cell - the same unit in all five -
+    # so one bar is right and five would invite reading a difference that is
+    # not there. The bar is the FIXED one, so it is also the same bar as the
+    # other sites' figures.
     cm <- common(unlist(day_r, recursive = FALSE))
     # the sixth row: variant 5 again, in the box holding 99 % of it, grown to
     # the shape of the rows above so patchwork's equal row heights do not make
@@ -640,8 +845,10 @@ if (make_fig) {
           " | %d species left out (see community_species_dropped.csv)\n",
           "every species flies all %d days; rows 1-2 weight them all alike, rows 3-6 drop",
           " a species as its viraemic weight falls to 0\n",
-          "each surface is normalised to itself - WHERE the virus is on that day, given that ",
-          "it is somewhere - so all six rows share ONE colour bar\n",
+          "each cell is 1 - prod over species of (1 - chance that species has an infectious ",
+          "bird here): a PROBABILITY, not a share of the day, so all six rows share ONE bar\n",
+          "exact if the species are independent of one another; the intensity I is left out ",
+          "of it (a viral load is not a count) and lives in the _abs_ rasters instead\n",
           "that bar is FIXED and is this script's own: every site's community figure carries ",
           "the same colours, but 06's single-species figures run on a different range\n",
           "row 6 is row 5 again, in the box holding 99 %% of it. Every panel of a site is on ",

@@ -167,7 +167,7 @@ cat(sprintf("%d species in %s (threshold %s log10 PFU/mL)\n",
 if (!dir.exists(kernel_studies)) stop("no kernel folder: ", kernel_studies)
 sp_tag <- list.dirs(path = kernel_studies, full.names = FALSE, recursive = FALSE)
 if (!length(sp_tag)) stop("no species folders in ", kernel_studies)
-# BOTH fit files, as kernel_species() in 00_settings.R requires: testing only the
+# BOTH fit files, as read_fits() in 00_kernel_functions.R requires: testing only the
 # parameters file would make this column, and the count printed below, looser than
 # the rule the pipeline actually selects on
 has_fit <- file.exists(file.path(kernel_studies, sp_tag, "9_distance_fits",
@@ -259,10 +259,25 @@ ex <- src[species == "Acanthis flammea"]
 if (nrow(ex)) {
   from <- ex$latent_period_mean_cond
   to   <- ex$infectious_end_mean_cond
-  dd   <- 1:5
+  # as many days as the window needs, not a hardcoded 5: a redelivery with a
+  # longer window would otherwise be checked on a truncated example
+  dd   <- seq_len(max(5L, as.integer(ceiling(to))))
   f    <- pmax(0, pmin(dd, to) - pmax(dd - 1, from))
+  w    <- ex$prob_exceedance * ex$mean_excess_viremia * f
   cat(sprintf("check (details_table.txt example, Acanthis flammea; expected f 0.000 0.188 1.000 0.867 0.000, total W 1.036)\n  f = %s, W = %s, total W %.3f\n",
               paste(sprintf("%.3f", f), collapse = " "),
-              paste(sprintf("%.3f", ex$prob_exceedance * ex$mean_excess_viremia * f), collapse = " "),
-              sum(ex$prob_exceedance * ex$mean_excess_viremia * f)))
+              paste(sprintf("%.3f", w), collapse = " "), sum(w)))
+  # AND IT IS A CHECK, not a print (2026-12-27): until today the expected values
+  # were only quoted in the message and nothing compared them, so the one
+  # regression guard on W(s,d) depended on a human reading stdout.
+  f_exp <- c(0.000, 0.188, 1.000, 0.867, 0.000)
+  d_f <- max(abs(f[seq_along(f_exp)] - f_exp))
+  d_w <- abs(sum(w) - 1.036)
+  if (d_f > 5e-4 || d_w > 5e-4)
+    stop("the worked example of details_table.txt no longer reproduces: f differs by ",
+         signif(d_f, 3), ", total W by ", signif(d_w, 3),
+         " - the formula and the delivery disagree, or the delivery changed")
+  if (length(f) > length(f_exp) && any(f[-seq_along(f_exp)] > 0))
+    warning("the example species now has a window longer than the 5 days ",
+            "details_table.txt tabulates - check the delivery's own example")
 }

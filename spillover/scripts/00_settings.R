@@ -13,8 +13,8 @@
 ### of `spillover/archive/scripts/00_settings.R` (it was moved to this path on
 ### 2026-12-25, so `git log --follow` reaches it).
 ###
-### What was kept, and why: `01_download_layers.R` is the only script that
-### sources this file, and `codetools::findGlobals` says it needs exactly five
+### What was kept, and why: when this file was stripped, `01_download_layers.R`
+### was the only script that sourced it (every script 01-09 does now), and `codetools::findGlobals` says it needs exactly five
 ### variables from it - ghsl_dir, ghsl_epoch, proba_raw_dir, ramsar_file and
 ### urban_extent - plus region_name (assigned conditionally in the original, so
 ### the automatic scan missed it) and the function grid_template(), which
@@ -42,7 +42,8 @@
 ### are not the same year and now say so; epi_days() and epi_weights() came with
 ### 03, so that W(s,d) is computed in ONE place and not once per script.
 ###
-### NEVER RUN: sourced by 01-06 and by the side scripts. See scripts/README.md
+### NEVER RUN: sourced by 01-09 (08 and 09 through 00_urban_functions.R). The
+### two side_*.R scripts do NOT source it. See scripts/README.md
 ### for which scripts are the pipeline and in what order.
 
 #-------------------------------------------------------------------------------
@@ -68,7 +69,7 @@ kernel_dir <- file.path("spillover", "data", "kernels")
 names_file <- file.path("spillover", "results", "species_names", "species_names.csv")
 
 # The estimated WNV infection parameters as delivered (03 reads this), and the
-# per-species table 01 writes from them (03 and 04 read that).
+# per-species table 03 writes from them (05, 06 and 07 read that).
 epi_source_file <- file.path("spillover", "data", "estimated_WNV_infection_parameters",
                              "WNV_uncalibrated_T6_dispersal_parameters.xlsx")
 epi_file <- file.path("spillover", "results", "epidemiology",
@@ -103,13 +104,13 @@ hsm_month <- 1L
 #                   the maps are monthly, not dated.
 #
 # They are settings and not constants because the answer to "which year is this
-# result for?" is "neither, and here is which vintage each layer has". 03 and 04
-# take --abundance-year= and --hsm-set= to override them for one run, and both
-# write what they used into their output.
+# result for?" is "neither, and here is which vintage each layer has".
+# --abundance-year= is taken by 02 and 05, --hsm-set= by 05, 06 and 07, and each
+# writes what it used into its output.
 abundance_year <- 2023L
 
 #-------------------------------------------------------------------------------
-# the epidemiology (01, read by 03 and 04)
+# the epidemiology (written by 03, read by 05, 06 and 07)
 #
 # THE PROVIDER'S CAP, and it is theirs, not ours. details_table.txt says: "You
 # can use a maximum of 5 or 6 days post-infection, as any species go over 5 days
@@ -120,7 +121,8 @@ abundance_year <- 2023L
 # SIX, the upper of the two the txt allows (Anne Scharf, 2026-12-27, restoring
 # the archived default after it had been tightened to 5 during the rebuild
 # without an entry in the log). The longest window in the delivered table is
-# 4.42 days (Anas platyrhynchos), so the cap does not bind on these data at
+# 4.42 days (Sarkidiornis melanotos; 4.23 days, Mareca penelope, among the 191
+# species that have a kernel), so the cap does not bind on these data at
 # either value; 6 keeps it a guard rail that sits one day above the data rather
 # than one that could cut a recalibrated table short. epi_days() warns when it
 # ever does bind, so a truncation can never be silent.
@@ -129,23 +131,23 @@ n_days_max <- 6L
 #-------------------------------------------------------------------------------
 # where output goes
 
-# 02 writes the cropped GHSL layers here (the raw zips go to data/ghsl/, a path
-# 02 defines itself). 10 reads these.
+# 01 writes the cropped GHSL layers here (the raw zips go to data/ghsl/, a path
+# 01 defines itself). 08 and 09 read these, through 00_urban_functions.R.
 ghsl_dir <- file.path("spillover", "results", "urban")
 
 #-------------------------------------------------------------------------------
 # the study area and the layers' vintage
 
-# The whole modelled area, as xmin, xmax, ymin, ymax in degrees. 02 crops the
+# The whole modelled area, as xmin, xmax, ymin, ymax in degrees. 01 crops the
 # downloaded layers to it. This is the extent of grid_template_1km.tif.
 urban_extent <- c(-10, 31.5, 35, 71)
 
-# Only a label: it names the area in 02's log messages. The first build set it
+# Only a label: it names the area in 01's log messages. The first build set it
 # from the active site, and fell back to "EU" when there was none; with the site
 # machinery gone, "EU" is all that is left.
 region_name <- "EU"
 
-# GHS-SMOD and GHS-POP epoch (JRC release R2023A, named in 02 itself).
+# GHS-SMOD and GHS-POP epoch (JRC release R2023A, named in 01 itself).
 ghsl_epoch <- 2020L
 
 #-------------------------------------------------------------------------------
@@ -187,7 +189,7 @@ hsm_grid <- function(month = hsm_month, set = hsm_set, dir = hsm_dir) {
 # becomes infectious wherever it has got to by then.
 #
 # This lives here, and not in a script, so that the formula exists ONCE. Both
-# functions read 01's table (epi_file), never the delivered xlsx.
+# functions read 03's table (epi_file), never the delivered xlsx.
 
 read_epi <- function(file = epi_file) {
   if (!file.exists(file))
@@ -217,7 +219,27 @@ epi_days <- function(sp, epi = read_epi(), cap = n_days_max) {
 }
 
 # one row per species and day: inf_fraction f, p_exceed P, intensity I, and the
-# weight W the surfaces are multiplied by
+# TWO weights a surface can be multiplied by.
+#
+#   weight       W(s,d)  = P(s) * I(s) * f(s,d)   expected infectious bird-days
+#   weight_prob  Wp(s,d) = P(s) *        f(s,d)   a PROBABILITY, in [0, 1]
+#
+# WHY TWO (Anne Scharf, 2026-12-28). The maps are drawn as the chance the virus
+# is in a cell, so the quantity they colour has to be a probability. W is not
+# one: I(s) = AUC excess / D is a mean excess viraemia, a viral LOAD, so
+# p_d(x) * W(s,d) is an intensity-weighted expectation and p_d(x) * W(s,d) can
+# exceed 1 in principle. Dropping I leaves
+#   p_d(x) * P(s) * f(s,d) = Pr(the bird is in cell x on day d AND is
+#                               infectious on day d),
+# which is EXACT - two independent facts about one bird, no Poisson step and no
+# approximation - and lies in [0, 1] because p_d sums to 1 over the grid and
+# P, f are both in [0, 1].
+#
+# I is NOT discarded: the bird-days surfaces are still built with W and still
+# written, and the two differ by exactly the constant I(s) (0.62 .. 1.39 over
+# the 150 species flown, median 1.01), so either can be had from the other.
+# See the decision log, 2026-12-28, and the comparison in
+# spillover/results/checks/option1_vs_option2/.
 epi_weights <- function(sp, days = NULL, epi = read_epi()) {
   if (is.null(days)) days <- epi_days(sp = sp, epi = epi)
   data.table::rbindlist(lapply(seq_along(sp), function(i) {
@@ -225,7 +247,7 @@ epi_weights <- function(sp, days = NULL, epi = read_epi()) {
     dd <- seq_len(days[[i]])
     if (nrow(r) != 1 || is.na(r$prob_exceedance))
       stop("no WNV parameters for ", sp[i], " in ", epi_file,
-           " - it cannot be modelled (01 reports which species are uncovered)")
+           " - it cannot be modelled (03 reports which species are uncovered)")
     f <- pmax(0, pmin(dd, r$infectious_to_day) - pmax(dd - 1, r$infectious_from_day))
     data.table::data.table(species = sp[i], day = dd, inf_fraction = f,
                            p_exceed = r$prob_exceedance,
@@ -233,7 +255,8 @@ epi_weights <- function(sp, days = NULL, epi = read_epi()) {
                            latent_days = r$latent_period_days,
                            infectious_days = r$infectious_duration_days,
                            n_days = days[[i]],
-                           weight = r$prob_exceedance * r$infectious_intensity * f)
+                           weight = r$prob_exceedance * r$infectious_intensity * f,
+                           weight_prob = r$prob_exceedance * f)
   }))
 }
 
@@ -310,4 +333,45 @@ grid_template <- function(ext = NULL, file = grid_template_file) {
   r <- terra::rast(x = file)
   if (!is.null(ext)) r <- terra::crop(x = r, y = terra::ext(ext))
   terra::rast(r)                             # geometry only, no values
+}
+
+#-------------------------------------------------------------------------------
+# Writing a shared table without erasing the rest of it
+#
+# Every summary table in this project used to be written whole by `fwrite()`, so
+# a run with --sites= or --species= left the table holding that subset while the
+# figures of the other sites sat beside it, and nothing said so. The rows this
+# run produced REPLACE the rows with the same keys and leave the others alone
+# (2026-12-27). Deliberately re-running a case therefore updates it; running one
+# case no longer erases the rest.
+write_keyed <- function(dt, file, keys) {
+  if (file.exists(file) && nrow(dt)) {
+    old <- tryCatch(data.table::fread(file, colClasses = list(character = keys)),
+                    error = function(e) NULL)
+    if (!is.null(old) && nrow(old) && all(keys %in% names(old)) &&
+        identical(sort(names(old)), sort(names(dt)))) {
+      new_keys <- unique(dt[, ..keys])
+      keep <- old[!new_keys, on = keys]
+      # TYPES MUST BE RECONCILED FIRST (fixed 2026-12-28). `fread` guesses, and
+      # it reads a written date back as IDate - an integer. rbindlist then
+      # coerces the new character "2023-08-30" to integer, warns, and writes NA:
+      # between 2026-12-27 and today that silently emptied the `date` and
+      # `week_from_05` columns of spread_stats.csv and community_stats.csv.
+      # Where the two disagree, both sides become character, which every column
+      # of these tables survives without loss.
+      for (cn in intersect(names(keep), names(dt))) {
+        if (!identical(class(keep[[cn]]), class(dt[[cn]]))) {
+          data.table::set(keep, j = cn, value = as.character(keep[[cn]]))
+          data.table::set(dt,   j = cn, value = as.character(dt[[cn]]))
+        }
+      }
+      dt <- data.table::rbindlist(list(keep, dt), use.names = TRUE, fill = TRUE)
+    } else if (!is.null(old) && nrow(old)) {
+      message("  the table on disk has other columns - it is replaced, not merged: ",
+              basename(file))
+    }
+  }
+  data.table::setorderv(dt, keys)
+  data.table::fwrite(dt, file)
+  invisible(dt)
 }

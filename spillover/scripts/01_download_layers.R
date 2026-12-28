@@ -34,7 +34,7 @@
 ###     - GHS-SMOD: degree of urbanisation (the EU/UN DEGURBA standard), 1 km.
 ###       Classes: 30 urban centre; 23 dense, 22 semi-dense, 21 suburban urban
 ###       cluster; 13 rural cluster, 12 low density rural, 11 very low density
-###       rural; 10 water. Script 10 counts class 30 as urban, 21-23 as suburban
+###       rural; 10 water. 08 and 09 count class 30 as urban, 21-23 as suburban
 ###       and 12-13 as rural (classes 11 and 10 are left out).
 ###     - GHS-POP: people per cell, used to weight the result by how many people
 ###       live where the birds are.
@@ -70,11 +70,11 @@
 ###           spillover/data/ghsl/   (the downloaded zips and their contents)
 ###
 ###   Order: 01 comes before 05, which reads the water
-###   layers. It is a download step, run once and not per site (run_site.sh does
+###   layers. It is a download step, run once and not per site (the chain does
 ###   not call it).
 ###
 ### HPC: No. The GHSL files are a few hundred MB; the download is the slow part.
-###   Run it once; 10 then only reads the two cropped outputs.
+###   Run it once; 08 and 09 then only read the two cropped outputs.
 ###
 ### Run from the project folder (e4w):
 ###   Rscript spillover/scripts/01_download_layers.R
@@ -208,10 +208,14 @@ if ("ramsar" %in% skip) {
   say("Ramsar sites: skipped (--skip=ramsar)")
 } else {
   say("Ramsar sites, RSIS GeoServer:")
+  # A RAMSAR FAILURE IS NOT FATAL (2026-12-27). Nothing in the live chain reads
+  # these polygons, and quitting here - as this did - meant an RSIS outage also
+  # blocked the water layers 05 needs and the settlement layers 08 and 09 need.
   if (!get_ramsar()) {
     say("")
-    say("Ramsar is not read by the live chain; 05 uses data/sample_areas.gpkg.")
-    quit(save = "no", status = 1)
+    say("Ramsar failed, and is not read by the live chain (05 uses")
+    say("data/sample_areas.gpkg). Carrying on with the layers that are read.")
+    ramsar_failed <- TRUE
   }
 }
 
@@ -271,7 +275,7 @@ get_proba <- function() {
     return(FALSE)
   }
   # junkpaths: the layers go straight into proba_raw_dir, whatever folder the
-  # archive wraps them in, because 02 reads them by name from there.
+  # archive wraps them in, because 05 reads them by name from there.
   utils::unzip(zipfile = zip, files = want, exdir = proba_raw_dir, junkpaths = TRUE)
   for (f in proba_files) say("  -> ", file.path(proba_raw_dir, f))
   if (!proba_keep_zip) {
@@ -289,7 +293,7 @@ if ("proba" %in% skip) {
 say("PROBA surface water, Zenodo record ", proba_record, ":")
   if (!get_proba()) {
     say("")
-    say("The water layers are missing, so 03 cannot build the wet start cells.")
+    say("The water layers are missing, so 05 cannot build the wet start cells.")
     quit(save = "no", status = 1)
   }
 }
@@ -336,8 +340,8 @@ if (anyNA(unlist(src))) {
   say("")
   say("At least one product could not be downloaded (see above).")
   manual_links()
-  # non-zero: run_site.sh and any other driver has to be able to tell a failed
-  # download from a successful one, and 10 stops outright without these layers
+  # non-zero: a driver script has to be able to tell a failed
+  # download from a successful one, and 08 and 09 stop outright without these layers
   quit(save = "no", status = 1)
 }
 
@@ -357,27 +361,27 @@ smod <- rast(src$smod)
 smod <- project(x = smod, y = tmpl, method = "near")
 names(smod) <- sprintf("GHS_SMOD_%d", ghsl_epoch)
 smod_out <- file.path(ghsl_dir, sprintf("ghsl_smod_%d.tif", ghsl_epoch))
-writeRaster(smod, smod_out, overwrite = TRUE, datatype = "INT1U")
-tab <- freq(smod)
+writeRaster(x = smod, filename = smod_out, overwrite = TRUE, datatype = "INT1U")
+tab <- freq(x = smod)
 say("  classes (cells): ", paste(sprintf("%s=%d", tab$value, tab$count), collapse = ", "))
 say("  -> ", smod_out)
 
 # ---- POP: counts -> density -> resample -> counts -------------------------------
 say("POP:")
 pop <- rast(src$pop)
-pop_crop <- crop(pop, ext(urban_extent) + 1)        # a margin, so edge cells are complete
+pop_crop <- crop(x = pop, y = ext(urban_extent) + 1)   # a margin, so edge cells are complete
 dens <- pop_crop / cellSize(pop_crop, unit = "km")  # people per km²
 dens <- project(x = dens, y = tmpl, method = "average")
 pop_t <- dens * cellSize(tmpl, unit = "km")         # back to people per cell
 names(pop_t) <- sprintf("GHS_POP_%d", ghsl_epoch)
 pop_out <- file.path(ghsl_dir, sprintf("ghsl_pop_%d.tif", ghsl_epoch))
-writeRaster(pop_t, pop_out, overwrite = TRUE)
+writeRaster(x = pop_t, filename = pop_out, overwrite = TRUE)
 # Conservation check. Both totals must be taken over the SAME window: the crop
 # above carries a 1 degree margin so that edge cells are complete, and comparing
 # that against the margin-free output always reported a loss that was not real.
 cmp_ext <- ext(tmpl)
-tot_before <- global(crop(pop, cmp_ext), fun = "sum", na.rm = TRUE)[[1]]
-tot_after  <- global(crop(pop_t, cmp_ext), fun = "sum", na.rm = TRUE)[[1]]
+tot_before <- global(x = crop(x = pop, y = cmp_ext), fun = "sum", na.rm = TRUE)[[1]]
+tot_after  <- global(x = crop(x = pop_t, y = cmp_ext), fun = "sum", na.rm = TRUE)[[1]]
 say(sprintf("  population in the window: %.0f before, %.0f after resampling (%+.2f %%)",
             tot_before, tot_after, 100 * (tot_after / tot_before - 1)))
 if (abs(tot_after / tot_before - 1) > 0.01)
@@ -385,6 +389,8 @@ if (abs(tot_after / tot_before - 1) > 0.01)
 say("  -> ", pop_out)
 
 say("")
-say("Done. 03 reads the Ramsar polygons and, with wet_source <- \"proba\", the")
-say("water layers; 10 reads the GHSL layers with urban_source <- \"ghsl\".")
+say("Done. 05 reads the water layers (start-pixel eligibility); 08 and 09 read")
+say("the GHSL layers through 00_urban_functions.R. The Ramsar polygons are kept")
+say("for context and are read by no script in the live chain.")
+if (exists("ramsar_failed")) say("NOTE: the Ramsar download failed; everything else is in place.")
 cat("Log:", log_file, "\n")

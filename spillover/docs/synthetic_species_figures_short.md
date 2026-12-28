@@ -105,7 +105,7 @@ Numbers above are rounded for quick reading and visual comparison; the exact val
 
 ---
 
-# Median step species
+# Medium step species
 
 ## Synthavis mediofidelis — "the ordinary commuter"
 
@@ -192,7 +192,7 @@ Numbers above are rounded for quick reading and visual comparison; the exact val
 
 ---
 
-# Long step species
+# Heavy tail species
 
 ## Synthavis caudafidelis — "the occasional wanderer, home by dark"
 
@@ -278,7 +278,7 @@ Numbers above are rounded for quick reading and visual comparison; the exact val
 
 ---
 
-# Heavy tail species
+# Long step species
 
 ## Synthavis longifidelis — "the commuter"
 

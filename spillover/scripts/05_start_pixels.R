@@ -50,9 +50,9 @@
 ###   NAMES. The four sources follow two checklists (open question 6.1): the
 ###   kernel folders use the older names, the maps, the eBird layers and the WNV
 ###   table the newer ones (Larus ridibundus = Chroicocephalus ridibundus). The
-###   synonym list lives in 03_epi_parameters.R and is read back from its output
-###   is resolved by the crosswalk 02_species_names.R writes, against the eBird
-###   2024 taxonomy, so it exists ONCE and no script carries a synonym list. The
+###   Every name is resolved by the crosswalk 02_species_names.R writes, against
+###   the eBird 2024 taxonomy, so the translation exists ONCE and no script
+###   carries a synonym list of its own. The
 ###   `*_name` columns say which spelling each delivery uses, and
 ###   `species_ebird_2024` is the accepted name the row is keyed by.
 ###
@@ -60,7 +60,7 @@
 ###   polygon and whose PROBA water share (seasonal + permanent, 2019) is at
 ###   least wet_min_share_pct - "one pixel of a wetland", the rule the archived
 ###   03_ramsar_wetlands.R used (user, 2026-12-25). The threshold itself is still
-###   open question 7.7; --wet=0 turns the test off and counts every pixel of the
+###   open question 7.7b; --wet=0 turns the test off and counts every pixel of the
 ###   polygon.
 ###
 ###   THE CHOICE IS ONE SHARED WEEK (user, 2026-12-25): all three sites use the
@@ -84,7 +84,12 @@
 ###           spillover/data/hsm_maps/{hsm_set}/{Genus_species}_{MM}.tif
 ###           spillover/data/abundance/{Competence,Prevalenc} Species/Weekly/...
 ###   Output: spillover/results/start_pixels/start_pixels_chosen.csv
-###             one row per site and per rule (per-site week / shared week)
+###             one row per site: the pixel the rest of the chain starts from,
+###             always the SHARED-week choice. The per-site-week alternative is
+###             written beside it, for comparison only:
+###           spillover/results/start_pixels/start_pixels_per_site_week.csv
+###           spillover/results/start_pixels/start_pixel_species_by_site.csv
+###             which species each site's pixel has, long form
 ###           spillover/results/start_pixels/start_pixel_species.csv
 ###             the species behind each chosen pixel, with their four values
 ###           spillover/results/start_pixels/start_pixel_counts.csv
@@ -107,9 +112,10 @@
 ###                       its START date, so the winning week 2023-08-30 runs on
 ###                       into 5 September. The last week lying wholly inside
 ###                       August is 2023-08-23, and it is three species worse
-###                       (119 against 122). May-October was measured too: its
-###                       optimum is 2023-09-06 with 124, i.e. the count is still
-###                       rising when this season ends
+###                       (119 against 123, measured 2026-12-27 from
+###                       start_pixel_weeks.csv). May-October was measured too on
+###                       an earlier species pool and put the optimum later
+###                       still, i.e. the count is rising when this season ends
 ###     --wet=10          minimum PROBA water share in % of the cell; 0 = every
 ###                       pixel of the polygon
 ###     --hsm-min=0       suitability must be strictly greater than this
@@ -120,8 +126,9 @@
 ###                       ONLY: it never changes the count or the choice
 ###     --no-figure       write the tables, not the figure
 ###
-### HPC: No. About two minutes: 6 suitability maps and 26 weekly layers for each
-###      of the species that get that far, read at a few hundred points each.
+### HPC: No. About two minutes: with the default --months=6:8 that is 3
+###      suitability maps and 14 weekly layers for each of the species that get
+###      that far, read at a few hundred points each.
 ###      --kernel-months adds about a minute for the step tables.
 ###
 ### Run from the project folder (E4W/):
@@ -141,12 +148,11 @@ source(file.path("spillover", "scripts", "00_settings.R"))
 #-------------------------------------------------------------------------------
 # Settings of this script
 #
-# The paths below are NOT in 00_settings.R. That file was stripped on 2026-12-25
-# to what the scripts of the day used, to be grown "one entry at a time as each
-# is needed"; this is the first script to need the kernels, the abundance layers
-# and the WNV table, and nothing else reads them yet. The moment a SECOND script
-# does, they move to 00_settings.R - not before, so the file does not fill up
-# again with entries only one script uses.
+# The paths below are NOT in 00_settings.R, because only this script reads them:
+# that file holds what SEVERAL scripts share (kernel_dir, epi_file, hsm_dir and
+# the rest moved there as soon as 06 and 07 needed them too). Anything here that
+# a second script comes to need moves across - not before, so the file does not
+# fill up again with entries only one script uses.
 
 # kernel_dir, epi_source_file, hsm_dir, hsm_set and abundance_year: 00_settings.R
 kernel_studies  <- file.path(kernel_dir, "Studies")
@@ -183,7 +189,7 @@ months <- sort(unique(as.integer(unlist(lapply(
 if (anyNA(months) || !length(months) || any(months < 1L | months > 12L))
   stop("--months= must be months 1-12, e.g. --months=6:8 (got '", season, "')")
 
-# the wet test on the candidate pixels. Open question 7.7: the 10 % is an
+# the wet test on the candidate pixels. Open question 7.7b: the 10 % is an
 # assistant default from the first build that nobody has confirmed
 wet_min_share_pct <- as.numeric(.arg("wet", "10"))
 hsm_min           <- as.numeric(.arg("hsm-min", "0"))
@@ -239,7 +245,7 @@ cand <- rbindlist(lapply(seq_len(nrow(areas)), function(i) {
   w  <- as.matrix(terra::extract(proba, xy))
   w[w > 100] <- NA                                  # 128 = no data / sea
   # seasonal and permanent can overlap, so the sum is capped at 100 %, exactly
-  # as the archived 03_ramsar_wetlands.R did
+  # as the first build's ramsar-wetlands script did (spillover/archive/scripts/)
   ws <- pmin(rowSums(w, na.rm = TRUE), 100)
   ws[rowSums(!is.na(w)) == 0] <- NA_real_
   data.table(site = a$site, id = a$id,
@@ -305,9 +311,10 @@ sp[, has_kernel := file.exists(file.path(kernel_studies, sp_tag, "9_distance_fit
 
 # The WNV parameters, the synonym bridge and the viraemic window all come from
 # 03_epi_parameters.R, which is the one place that reads the delivered xlsx and
-# checks it. This script used to carry its own copy of the synonym list; it came out on
-# 2026-12-25, when 01 was taken out of the archive, because two copies of a
-# name list drift and a species would then be dropped for a spelling.
+# checks it. This script used to carry its own copy of the synonym list; it came
+# out on 2026-12-25, when the epidemiology step was taken out of the archive,
+# because two copies of a name list drift and a species would then be dropped
+# for a spelling.
 # the crosswalk is the only place a name is translated (02_species_names.R)
 nm_tab <- read_names()
 sp[, species_ebird_2024 := unname(nm_tab$species_ebird_2024[
@@ -317,7 +324,7 @@ if (length(no_key))
   stop(length(no_key), " kernel species are not in the crosswalk - re-run ",
        "02_species_names.R.\n  ", paste(head(no_key, 5), collapse = ", "))
 
-epi <- read_epi()                                   # 00_settings.R; stops if 01 has not run
+epi <- read_epi()                                   # 00_settings.R; stops if 03 has not run
 sp <- merge(sp, epi[, .(sp_tag, epi_name = epi_species, name_match,
                         prob_exceedance, mean_excess_viremia = infectious_intensity,
                         infectious_duration_mean_cond = infectious_duration_days)],
@@ -475,6 +482,11 @@ if (nrow(shared) > 1 && shared$total[2] == shared$total[1])
 
 # One pixel per site and rule. Ties: the wetter pixel, then the lowest cell
 # number - deterministic, and written down so the choice can be repeated.
+# TIES. `pick()` chooses over all weeks at once, so when two weeks give the same
+# count the winner is decided by the next rule in line - the wetter pixel, then
+# the LOWEST CELL NUMBER, which is a grid artefact and not a reason (noted
+# 2026-12-27). `lost = own - shared` is then 0 and says nothing about the tie
+# having happened. It bites today at Haringvliet, which ties at 38.
 pick <- function(d) {
   d <- d[n_species == max(n_species)]
   # with --wet=0 a candidate can have no water share at all (sea, no data); such
@@ -528,7 +540,8 @@ setorder(species_rows, rule, site, -abundance)
 # A REPORT, never a gate: one kernel is fitted per species from all its steps, so
 # a species with a fit has a usable kernel in every week. What this says is
 # whether the distances behind it were MEASURED in the month the outbreak is
-# modelled in - the thing 14_data_coverage.R made visible, and which a count of
+# modelled in - the thing the archived 14_data_coverage.R made visible, and
+# which a count of
 # "species with a kernel" silently hides. Migratory steps are left out
 # (decision 2026-12-15: migration is out of scope).
 
@@ -627,17 +640,21 @@ if (make_fig) {
   p1 <- ggplot(prof, aes(as.Date(week), n_species, colour = site)) +
     geom_line(linewidth = 0.8) + geom_point(size = 1) +
     geom_vline(xintercept = as.Date(shared_week), linetype = 2, colour = "grey40") +
-    labs(title = "Species with all four data sets at the best pixel of each site",
+    labs(title = "Species with all four data sets at the best pixel of each site in each week",
          subtitle = sprintf("dashed: the best shared week (%s). Pool: %d species; pixels: water share >= %g %%",
                             shared_week, nrow(use_sp), wet_min_share_pct),
-         x = "week (start date, 2023 layers)", y = "species", colour = NULL) +
+         x = "week (start date, 2023 layers)", y = "species", colour = "site") +
     theme_minimal(base_size = 11) + theme(legend.position = "bottom")
 
   mp <- counts[week == shared_week]
   mp <- copy(mp)[, site := factor(site, levels = lv)]
+  # the POINT layer needs the factor too: a character `site` in a second layer
+  # collapses the factor and the facets come back alphabetical, so the two
+  # panels of this figure disagreed on the order of the sites (fixed 2026-12-27)
+  bs <- copy(best_shared)[, site := factor(site, levels = lv)]
   p2 <- ggplot(mp, aes(lon, lat, fill = n_species)) +
     geom_tile() +
-    geom_point(data = best_shared, aes(lon, lat), shape = 4, size = 3,
+    geom_point(data = bs, aes(lon, lat), shape = 4, size = 3,
                stroke = 1.1, colour = "red", inherit.aes = FALSE) +
     facet_wrap(~ site, scales = "free") +
     scale_fill_viridis_c(option = "D") +
@@ -685,7 +702,9 @@ if (make_fig) {
       coord_sf(xlim = xl, ylim = yl, expand = FALSE, crs = 4326) +
       labs(title = "The three start pixels",
            subtitle = sprintf(paste("one 1 km pixel per site, in the week of %s.",
-                                    "The dot is far larger than the pixel."),
+                                    "The dot is far larger than the pixel; the",
+                                    "count beside each is how many species have",
+                                    "all four data sets AT that pixel in that week."),
                               shared_week),
            x = NULL, y = NULL) +
       theme_minimal(base_size = 11) +

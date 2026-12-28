@@ -33,12 +33,24 @@
 ### on the 99 species that table also covers, step_q50, step_q90, q999, max and
 ### stay_share agree to the last digit.
 ###
-### SELF-CONTAINED: it sources nothing from the pipeline, so it runs before the
-### pipeline exists. `stay_km` is repeated here; keep it equal to 00_settings.R.
+### NEARLY SELF-CONTAINED: on a test folder it sources nothing and runs before
+### the pipeline exists. On the real spillover/data/kernels it sources
+### 00_settings.R for the name crosswalk, so 02_species_names.R must have run.
+### `stay_km` lives HERE and nowhere else - see the block below; it is NOT in
+### 00_settings.R, so there is nothing to keep it equal to.
 ###
+### Input : spillover/data/kernels/Studies/{Genus_species}/7_migration/
+###           3_active_moves_cleaned.csv                   (the delivered steps)
+###         spillover/results/species_names/species_names.csv  (02, on the real
+###           kernel folder only: the crosswalk, through 00_settings.R)
 ### Output: spillover/results/kernels/{folder}_ranges.csv, one row per species.
-###   --kernels= summarises any folder with the delivered shape, so the
-###   synthetic set is measured by the same code and the same conventions:
+###
+###   Options:
+###     --kernels=PATH    summarise any folder with the delivered shape, so the
+###                       synthetic set is measured by the same code and the
+###                       same conventions
+###     --out=PATH        write the table somewhere else
+###
 ###     Rscript spillover/scripts/04_kernel_steps.R
 ###     Rscript spillover/scripts/04_kernel_steps.R --kernels=spillover/local/kernels_synthetic
 ###

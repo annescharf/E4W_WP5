@@ -147,6 +147,13 @@ kernel_matrix <- function(kernel, p, L, radius_km, dx_km, dy_km, stay = 0) {
   # roost fidelity: with probability `stay` the bird does not move its roost at
   # all, so scale the moving part and put that mass on the centre cell
   if (stay > 0) {
+    # NOTE (2026-12-27, open question 7.13): `mass` is the fitted mass INSIDE
+    # the tail cut, not 1, and the point mass is added at full weight, so after
+    # the per-day renormalisation the realised fidelity is
+    # stay / (stay + (1-stay)*sum(mass)), slightly above `stay`. The truncated
+    # tail is lost from the moving part alone and renormalising hands it to the
+    # roost. On these fits the tail is 0.02-1.7 %, so the effect is small; it is
+    # systematic, and it is biggest for the heavy-tailed species.
     mass <- mass * (1 - stay)
     mass[ii == 0 & jj == 0] <- mass[ii == 0 & jj == 0] + stay
   }
@@ -442,6 +449,17 @@ read_fits <- function(species, kernel_dir, fit_key, pick = "best") {
     # dweibull(scale = 0) is NaN and would turn a kernel matrix into NaN without
     # an error anywhere, so a non-positive scale is refused here. `mu` is the
     # lognormal MEANLOG and is negative for most species, so it is exempt.
+    # THE CONVERGENCE DIAGNOSTICS ARE CARRIED AND WERE NEVER LOOKED AT
+    # (2026-12-27). They are not a gate - that is the fitter's call, not this
+    # chain's - but a species whose chosen fit did not converge must not be used
+    # silently. Over the 191 delivered fits of the default key, one species has
+    # max_rhat 1.59 and 13 have at least one divergent transition.
+    if (is.finite(k$max_rhat) && k$max_rhat > 1.05)
+      warning(sp, " / ", k$kernel, ": the chosen fit has max_rhat ",
+              signif(k$max_rhat, 4), " (> 1.05) - it did not converge")
+    if (is.finite(k$n_divergent) && k$n_divergent > 0)
+      warning(sp, " / ", k$kernel, ": the chosen fit has ", k$n_divergent,
+              " divergent transition(s)")
     pv  <- parse_pars(k$parameters)
     pos <- pv[setdiff(names(pv), "mu")]
     if (anyNA(pv) || (length(pos) && any(pos <= 0))) {
@@ -518,9 +536,9 @@ cell_km <- function(rs, lat) {
 # CONTAINMENT REGIONS, and the windows drawn from them
 
 hdr_polys <- function(r, qs) {
-  if (ncell(r) > 2.5e5) r <- aggregate(r, fact = ceiling(sqrt(ncell(r) / 2.5e5)),
+  if (ncell(r) > 2.5e5) r <- aggregate(x = r, fact = ceiling(sqrt(ncell(r) / 2.5e5)),
                                        fun = "sum", na.rm = TRUE)
-  v  <- values(r, mat = FALSE)
+  v  <- values(x = r, mat = FALSE)
   ok <- is.finite(v) & v > 0
   if (!any(ok)) return(vector("list", length(qs)))
   sv <- sort(v[ok], decreasing = TRUE)
@@ -529,7 +547,7 @@ hdr_polys <- function(r, qs) {
     i <- which(cs >= q)[1]
     if (is.na(i)) return(NULL)
     m <- r >= sv[i]; m[m < 1] <- NA
-    pp <- tryCatch(as.polygons(m, dissolve = TRUE), error = function(e) NULL)
+    pp <- tryCatch(as.polygons(x = m, dissolve = TRUE), error = function(e) NULL)
     if (is.null(pp) || !nrow(pp)) NULL else pp
   })
 }

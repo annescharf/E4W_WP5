@@ -161,10 +161,22 @@ if (!length(comp_tag) && !nrow(prev)) stop("no abundance folders under ", ab_dir
 # the prevalence layers are named by eBird species CODE, not by the folder name
 # ({code}_abundance_median_{date}_index_avg.tif), so the code is picked up here:
 # 05 and anything else reading that delivery needs it to build a path at all.
-prev[, code := vapply(seq_len(.N), function(i) {
-  f <- list.files(file.path(prev_dir, sign[i], tag[i]), pattern = "\\.tif$")
-  if (!length(f)) NA_character_ else sub("_abundance_median_.*", "", f[1])
-}, character(1))]
+# An empty prevalence delivery comes back from rbindlist(NULL, NULL) as a
+# data.table with NO COLUMNS, and `sign[i]` below would then fail with
+# "object 'sign' not found" instead of the clear message this script is written
+# to give (2026-12-27). The guard above only stops when BOTH deliveries are
+# empty, so this case is reachable: an --abundance-year= with competence folders
+# only, or the folder typo "Prevalenc Species" being fixed.
+if (!nrow(prev)) {
+  warning("no prevalence folders under ", prev_dir,
+          " - the crosswalk is built from the competence delivery alone")
+  prev <- data.table(tag = character(), sign = character(), code = character())
+} else {
+  prev[, code := vapply(seq_len(.N), function(i) {
+    f <- list.files(file.path(prev_dir, sign[i], tag[i]), pattern = "\\.tif$")
+    if (!length(f)) NA_character_ else sub("_abundance_median_.*", "", f[1])
+  }, character(1))]
+}
 
 epi_src <- as.data.table(read_excel(epi_source_file))
 if (!"species" %in% names(epi_src)) stop(epi_source_file, " has no `species` column")
@@ -272,6 +284,9 @@ repeat {
   # learn: source genus -> eBird genus, from names already placed under a
   # different genus. A genus that has gone two ways teaches both, and the lookup
   # below simply tries each.
+  # `rule` cannot be "curated" here - the curated names are applied AFTER this
+  # loop - so the condition is belt and braces: it documents that a curated
+  # judgement must never teach a genus move, and stays true if the order changes
   done <- res[!is.na(code) & rule != "curated"]
   done <- merge(done, tax[, .(code, sci, g)], by = "code", sort = FALSE)
   moves <- unique(done[gen(name) != g, .(from = gen(name), to = g)])

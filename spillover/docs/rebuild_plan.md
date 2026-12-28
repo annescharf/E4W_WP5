@@ -1,14 +1,19 @@
 # The rebuild: what the new chain is meant to be
 
-> **SUPERSEDED IN PART, 2026-12-26.** This is the plan as it was written, kept
-> as the record of what was intended. What was actually built differs: the
-> planned `03_kernel_step_stats` / `04_species_pool` / `05_case_species` /
-> `06_species_days` became `04_kernel_steps.R`, `05_start_pixels.R` (the species
-> pool *and* the pixel choice, which this plan did not anticipate) and
-> `06_species_spread.R` (the three variants, which are not in this plan at all);
-> `00_chain_functions.R` was never made, the chain is inline in 06; and
-> `03_epi_parameters.R` was reduced rather than carried over unchanged. For what
-> exists and in what order it runs, read `../scripts/README.md`.
+> **SUPERSEDED. Historical: read it as what was intended on 2026-12-23, never
+> as a description of the chain** (banner rewritten 2026-12-28, after an external
+> review found the old one still too generous to this file). The script list in
+> section 2 below is almost entirely wrong now: of the eleven numbered scripts it
+> plans, `00_chain_functions.R`, `05_case_species.R`, `06_species_days.R`,
+> `07_species_weights.R`, `08_community_surface.R`, `09_urban_arrival.R`,
+> `10_run_summary.R` and `11_result_figures.R` were never made under those names,
+> `02_download_layers.R` is now `01`, `01_epi_parameters.R` is now `03`, and the
+> planned `03_kernel_step_stats` / `04_species_pool` became `04_kernel_steps.R`
+> and `05_start_pixels.R` (the species pool *and* the pixel choice, which this
+> plan did not anticipate). What was built is 00-09 with four variants in 06 and
+> five in 07, plus the urban-arrival pair 08/09, none of which is in this plan.
+> **Section 4 item 5 is not merely stale, it is reversed** — see the note on it.
+> For what exists and in what order it runs, read `../scripts/README.md`.
 
 *Written 2026-12-23. A **plan**, not a decision — nothing in `scripts/` exists
 yet. Anne Scharf is building it script by script, asking as she goes; this file
@@ -50,7 +55,7 @@ What that changes against the first build:
 | new script | built from | what it does, and what changes |
 |---|---|---|
 | `00_settings.R` | old `00_settings.R` | `sites` becomes **places**: name, lon, lat, date. The Ramsar/PROBA wet-cell block, `start_weight`, `site_id`/`site_pattern`, `--weights=` and the Esri urban settings all go. Run hashing, run folders (`run_role`, `resolve_run()`, `write_run_settings()`), `hsm_grid()`, `abundance_week()` / `abundance_file_any()`, `read_epi()` / `epi_days()` / `epi_weights()` carry over whole. `start_tag()` moves into the run-folder name, because the coordinate now *is* the model |
-| `00_kernel_functions.R` | same | kept almost entire: `kernel_matrix()`, `conv_fft()`, **`conv_day()` with the reachable-set normalisation**, `F_trunc`/`q_trunc`, `kernel_radius()`, `kernel_stay()`, `read_fits()`, and the one probability colour scale. Drops `select_site()` (replaced by one `cellFromXY()`) and `weight_label()` |
+| `00_kernel_functions.R` | same | kept almost entire: `kernel_matrix()`, `conv_fft()`, **`conv_day()` with the reachable-set normalisation**, `F_trunc`/`q_trunc`, `kernel_radius()`, `read_fits()`, and the one probability colour scale. Drops `select_site()` (replaced by one `cellFromXY()`) and `weight_label()` |
 | `00_chain_functions.R` | `00_start_chain_functions.R` | the single-pixel machinery, written 2026-12-23 for `check_10`. `run_chain()` switches from `conv_day_kernel()` to `conv_day()`, so habitat suitability comes back into the day. `spread_stats()` loses its `near_q*` half (one start cell), `dist_to()` already measures from a point |
 | `01_epi_parameters.R` | unchanged | the viraemic window per species and `W(s,d) = P·I·f`. The cleanest carry-over in the set: it touches nothing that changed |
 | `02_download_layers.R` | reduced | GHSL SMOD + population only; the Ramsar and PROBA downloads go with the wet-cell layer |
@@ -72,8 +77,8 @@ both run before the chain exists.
 
 | script | what it does |
 |---|---|
-| `04_kernel_steps.R` | one row per delivered species: step and roost-displacement quantiles, `stay_share`, and the lognormal `sdlog` each species' tail implies → `spillover/results/kernels/real_kernel_ranges.csv`. It is where any claim about "what is realistic" is checked |
-| `side_synthetic_kernels.R` | six invented species with a known truth, each parameter an extreme measured by the script above, in the shape of `data/kernels` → `spillover/local/kernels_synthetic/` |
+| `04_kernel_steps.R` | one row per delivered species: step and roost-displacement quantiles, `stay_share`, and the lognormal `sdlog` each species' tail implies → `spillover/results/kernels/kernels_ranges.csv` (named `real_kernel_ranges.csv` in this plan; renamed when it was built). It is where any claim about "what is realistic" is checked |
+| `side_synthetic_kernels.R` | eight invented species (six in this plan) with a known truth, each parameter an extreme measured by the script above, in the shape of `data/kernels` → `spillover/local/kernels_synthetic/` |
 
 **Retired:** `03_ramsar_wetlands.R`, `05_kernel_day1_surface.R`,
 `13_compare_weighting.R`, `check_1`–`check_4`, `check_8`, and the whole
@@ -113,8 +118,13 @@ From `collaboration/decision_log.md`, with the numbers in
 3. **`sl_` is a reachability envelope**, not a displacement (kernel developer,
    2026-12-16) — hence the two-level roost + excursion chain.
 4. **Only kernels fitted from real tracking data** (2026-12-15).
-5. **`K_move` is recovered algebraically** from `K_roost`, not built twice: for
-   the long-step case a second 1000 km kernel costs more than the whole figure.
+5. ~~**`K_move` is recovered algebraically** from `K_roost`, not built twice: for
+   the long-step case a second 1000 km kernel costs more than the whole figure.~~
+   **REVERSED 2026-12-23, struck here 2026-12-28.** The algebraic recovery
+   divides by `1 - stay` and blows up as `stay` approaches 1, so
+   `00_kernel_functions.R:93-106` builds the excursion kernel directly with
+   `kernel_pair()`. Do not reinstate this: it is the one item in this list that
+   would reintroduce a bug rather than re-derive a decision.
 
 ## 5. Open, and deliberately not answered yet
 
