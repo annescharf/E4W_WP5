@@ -2,9 +2,12 @@
 
 > *Folder and script names in this exchange predate the layout of 2026-12-21:
 > `scripts_spillover/` is `spillover/scripts/`, `docs_spillover/` is
-> `spillover/docs/`, and the chain referred to as `07`–`10` is today's 07
-> (per species, day by day) and 09 (the community surface). The text is left
-> as it was written.*
+> `spillover/docs/`, and the chain referred to as `07`–`10` is today's 06
+> (per species, day by day), 07 (the community surface) and 08/09 (urban
+> arrival). The text is left as it was written.*
+>
+> *(The script numbers in this banner were themselves one renumbering out of
+> date until 2026-12-28.)*
 
 Revised 2026-12-15. **Answered by Nina:** [`answers_Nina.md`](answers_Nina.md)
 (written as `kernel_questions_answer_Nina.md`; the files were renamed with the

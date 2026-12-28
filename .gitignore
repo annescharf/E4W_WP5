@@ -5,6 +5,13 @@
 .DS_Store
 .quarto
 data
+# ...but the data MANIFEST is part of the record: three documents point readers
+# at spillover/data/README.md and a fresh clone had none of it (2026-12-28).
+# A file cannot be re-included while its folder is excluded, so the folder is
+# unexcluded, its contents excluded again, and the one file let back in.
+!spillover/data/
+spillover/data/*
+!spillover/data/README.md
 gbif_download
 gbif_occurrence_data_per_species_eu_2016_2025
 global_MOD13A3.061__1km_monthly_NDVI_filtered
@@ -18,3 +25,6 @@ species.zip
 OLD
 local
 overleaf
+
+# rendered copies of the docs, made for reading; the .md is the record
+spillover/docs/*.html

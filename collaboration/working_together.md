@@ -21,18 +21,18 @@ Before changing code or answering a question about the model:
 |---|---|---|
 | 1 | `CLAUDE.md` (top level) | the house rules: never commit or push unasked, how code is written, what the credentials are |
 | 2 | `README.md` (top level), then `spillover/README.md` or `hsm/README.md` | what the two pipelines are, where data lives, what goes to Globus |
-| 3 | `spillover/docs/how_it_works.md` | the method: what the model computes and why (`validation.md` has the numbers behind it, `limitations.md` what it does not do) |
+| 3 | the header of the script you are about to touch | the method, per step: what it computes, its inputs and outputs, and the assumptions it makes. The first build's `how_it_works.md`, `validation.md` and `limitations.md` describe that build and are in `spillover/archive/docs/` |
 | 4 | `collaboration/decision_log.md` | every decision, newest first: what was decided, by whom, and what it changed |
-| 5 | `spillover/docs/open_questions.md` | what is **not** decided, and what the code assumes meanwhile (`answered_questions.md` holds the settled ones) |
-| 6 | `spillover/scripts/README.md` | the pipeline itself: every script, the order, the settings, the run folders |
-| 7 | `spillover/docs/for_collaborators.md` | the same model explained for partners who do not read code |
+| 5 | `spillover/docs/open_questions.md` | what is **not** decided, and what the code assumes meanwhile. Answered rows STAY in it with a ✅ and who answered them; the first build's `answered_questions.md` is in `spillover/archive/docs/` |
+| 6 | `spillover/scripts/README.md` | the pipeline itself: every script, the order, what each needs and writes |
+| 7 | `spillover/README.md` | the model in one page, for someone who will not read the code |
 
-`spillover/docs/README.md` says which document holds what, and the folder has
-two sub-folders: `kernels/` is the correspondence with the kernel developer
-(`questions.md`, `answers_Nina.md`, `audit.md` — what the answers do and do not
-settle), and `archive/` holds proposals that have been decided and the originals
-of documents that were split up. Both are the record of what was asked and
-answered: read the one that covers your question before asking it again, and
+`spillover/docs/` holds `open_questions.md`, `rebuild_plan.md`, the
+synthetic-species documents and `kernels/`, the correspondence with the kernel
+developer (`questions.md`, `answers_Nina.md`, `audit.md` — what the answers do
+and do not settle). The first build's documents, including its own `README.md`
+and `answered_questions.md`, are in `spillover/archive/docs/`. All of it is the
+record of what was asked and answered: read the one that covers your question before asking it again, and
 annotate rather than rewrite somebody's notes.
 
 ## 2. Where a new fact goes
@@ -41,9 +41,9 @@ annotate rather than rewrite somebody's notes.
 |---|---|---|
 | A decision — anything where another option was possible | `decision_log.md`, new entry at the top | date, who decided, what, why, what changed |
 | A question you cannot answer yourself | `open_questions.md`, a new numbered row | priority and **what the code assumes meanwhile** |
-| An answer to one of those questions | move the row, with its number, to `answered_questions.md` | keep the question text; never delete a row |
+| An answer to one of those questions | the SAME row in `open_questions.md`: status ✅, and who answered it, when, with the number behind it | keep the question text; never move or delete a row |
 | Why a line of code is the way it is | a comment on that line | one or two lines, the *why* only |
-| A measurement that justifies a choice | `spillover/docs/validation.md`, and the numbers in the decision entry | numbers, not adjectives |
+| A measurement that justifies a choice | the decision entry itself, and the question's row if it rests on one | numbers, not adjectives |
 | Something you tried that did not work | `decision_log.md`, as a decision against it | so nobody tries it twice |
 
 **Nothing is removed from the record.** A decision that is reversed gets a new
@@ -96,11 +96,15 @@ you, not background reading:
 - **Data is transferred through Globus, not git.** When your change needs a file
   the other side does not have, name the exact folder, e.g.
   `spillover/data/hsm_maps/2025/`, and say how big it is.
-- **A run is identified by its hash**, not by a date: quote the `run_hash` and
-  the `step_hash` (they are in every output folder and in `run_settings.csv`) so
-  the other side knows exactly which settings produced the figure you are
-  talking about. Run folders are not in git; the settings table in them is the
-  only way to reconstruct a run, so quote it rather than describing it.
+- **A run is identified by its output folder and the `run_settings.csv` beside
+  it** — `results/spread/{Site}__p{lon}_{lat}/`, `results/community/{Site}__…/`.
+  Quote the site, the pixel, `--date=`, `hsm_set` and `max_tail_km` from that
+  file, so the other side knows exactly which settings produced the figure you
+  are talking about. Results are not in git; that settings table is the only way
+  to reconstruct a run, so quote it rather than describing it. *(Corrected
+  2026-12-28: this said "a run is identified by its hash, quote `run_hash` and
+  `step_hash`". The rebuilt chain has no hashes and no run folders —
+  `spillover/README.md` says so — so the instruction could not be followed.)*
 
 ## 5. What the other side needs to be able to run anything
 
@@ -108,22 +112,27 @@ A fresh clone plus these folders from Globus (sizes as of 2026-12-22):
 
 | Folder | Size | Needed for |
 |---|---|---|
-| `spillover/data/kernels/` | 1.1 GB | 04 onwards — nothing runs without it |
-| `spillover/data/hsm_maps/2025/` | 34 GB | 03, 05, 07 — the suitability maps, one folder per run year |
-| `spillover/data/abundance/` | 277 GB | 08 — the weekly eBird layers for 667 species. Only the week of the outbreak is read, so a subset transfer is worth arranging |
-| `spillover/data/estimated_WNV_infection_parameters/` | 170 kB | 01 — the whole epidemiology; without it 07 onwards has no infectious windows and no weights |
-| `spillover/data/ramsar/` | 244 MB | 03 — the wetland polygons |
-| `spillover/data/ERProbaLLC2019Water/` | 954 MB | 03 — the wet start cells |
-| `spillover/data/ghsl/` | 1.0 GB | 02, 10 — urban layers; or run 02, which downloads them |
-| `spillover/data/grid_template_1km.tif` | 97 kB | 02 — the ~1 km grid; rebuilt from a suitability map if deleted |
-| `spillover/data/europe/Europe.gpkg` | 1.3 MB | every map, and the land filter in 03 |
-| `spillover/results/` | 6.4 GB | only to look at a finished run; everything in it can be rebuilt |
+| `spillover/data/kernels/` | 1.1 GB | 02, 04, 05, 06, 07 — nothing runs without it |
+| `spillover/data/hsm_maps/2025/` | 34 GB | 02, 05, 06, 07 — the suitability maps, one folder per set |
+| `spillover/data/abundance/` | 277 GB | 02 and 05 — the weekly eBird layers for 667 species. Only the week of the outbreak is read, so a subset transfer is worth arranging |
+| `spillover/data/estimated_WNV_infection_parameters/` | 170 kB | 03 — the whole epidemiology; without it 05, 06 and 07 have no infectious windows and no weights |
+| `spillover/data/ramsar/` | 244 MB | nothing in the live chain — context only; 05 starts from `sample_areas.gpkg` |
+| `spillover/data/ERProbaLLC2019Water/` | 954 MB | 05 — the eligible start cells |
+| `spillover/data/ghsl/` | 1.0 GB | 01 crops them for 08 and 09; or run 01, which downloads them |
+| `spillover/data/grid_template_1km.tif` | 97 kB | 01, 05, 06, 07 and `00_urban_functions.R`, through `grid_template()`; rebuilt from a suitability map if deleted |
+| `spillover/data/sample_areas.gpkg` | 106 kB | 05 — the three wetland polygons the start pixels are chosen inside; nothing runs without it |
+| `spillover/data/europe/Europe.gpkg` | 1.3 MB | every script that draws a map: 05, 06, 07, 08, 09 |
+| `spillover/results/` | 2.2 GB (2026-12-28) | only to look at a finished run; everything in it can be rebuilt |
 
 Sizes measured 2026-12-22; `spillover/data/README.md` says the same per folder,
 with what each one is and where it came from. The abundance folder dominates the transfer and the
-chain reads one week of it per run: `abundance_week()` names the exact file, so
-ask for `{Genus_species}/weekly_index_{date}.tif` rather than the whole tree if
-bandwidth is the constraint.
+chain reads one week of it per run: `abund_file()` in `05_start_pixels.R` names
+the exact file. The two deliveries are named differently — competence is
+`{Genus_species}/weekly_index_{date}.tif`, prevalence is
+`{Genus_species}/{ebird_code}_abundance_median_{date}_index_avg.tif` — so ask
+for both patterns rather than the whole tree if bandwidth is the constraint.
+*(Corrected 2026-12-28: this named a function `abundance_week()` that does not
+exist, and only the competence pattern.)*
 
 `spillover/` reads nothing from `hsm/`: the three HSM products it needs are the
 copies listed above. Whoever works only on spillover does not need the habitat

@@ -14,7 +14,7 @@ this repository. **This folder is that written record**, for both pipelines
 The third file of the record is per pipeline and stays with it:
 [`spillover/docs/open_questions.md`](../spillover/docs/open_questions.md) — what
 is **not** decided, and what the code assumes meanwhile; the questions already
-settled move to `answered_questions.md` keeping their numbers.
+settled keep their row and their number, with a ✅ and who answered them.
 
 ## The rule in one line
 

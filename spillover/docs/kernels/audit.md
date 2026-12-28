@@ -2,9 +2,12 @@
 
 > *Folder and script names in this exchange predate the layout of 2026-12-21:
 > `scripts_spillover/` is `spillover/scripts/`, `docs_spillover/` is
-> `spillover/docs/`, and the chain referred to as `07`–`10` is today's 07
-> (per species, day by day) and 09 (the community surface). The text is left
-> as it was written.*
+> `spillover/docs/`, and the chain referred to as `07`–`10` is today's 06
+> (per species, day by day), 07 (the community surface) and 08/09 (urban
+> arrival). The text is left as it was written.*
+>
+> *(The script numbers in this banner were themselves one renumbering out of
+> date until 2026-12-28.)*
 
 Audit of [`answers_Nina.md`](answers_Nina.md) (written as
 `kernel_questions_answer_Nina.md`, renamed 2026-12-21) against the decisions the pipeline
@@ -54,8 +57,10 @@ between roosts *k* day cycles apart, requiring no missing days.
 > habitat suitability once per day instead of twice. The observed columns are
 > unchanged (they are measurements, not model output). Current model figures, as
 > reach q90 against the same observed q90: mallard 1.07 / 0.91 / 0.81 / 0.78 / 0.76
-> of observed on days 1–5, black stork 0.44 / 0.40 / 0.40 / 0.40 / 0.41. Every run
-> of 07 writes them to `conv_days_stats_*.csv`.
+> of observed on days 1–5, black stork 0.44 / 0.40 / 0.40 / 0.40 / 0.41. The run
+> that produced those wrote them to `conv_days_stats_*.csv`, a file of the
+> archived build; the live chain writes `results/spread/spread_stats.csv` and
+> does not carry `ratio_q90` (noted 2026-12-28).
 
 | | day 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
@@ -238,8 +243,11 @@ Three reasons, none of which we should paper over:
 - the "non-migratory" steps still hold some migration, which inflates the
   observed tail, visibly so for the stork.
 
-The ratio is written to `conv_days_stats_*.csv` (`ratio_q90`) and drawn in the
-figure on every run, so it stays visible rather than being discovered later.
+The ratio **was** written to `conv_days_stats_*.csv` (`ratio_q90`) and drawn in
+the figure on every run of the archived chain, so that it stayed visible rather
+than being discovered later. The rebuilt chain does neither: no live script
+computes `ratio_q90`, and the observed benchmark is not re-measured anywhere in
+00-09 (noted 2026-12-28 — a gap, not a decision).
 **The model is not tuned to close this gap**, because the benchmark is not clean
 enough to tune against.
 
