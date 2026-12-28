@@ -49,7 +49,9 @@
 ###             only for "how many species are infectious", a panel label)
 ###           spillover/results/community/{site}__{pixel}/
 ###             community_species_urban.csv  the per-species settlement shares,
-###             drawn as the bottom row of the figure                     (07)
+###             drawn as the species row of the figure                    (07)
+###             community_contribution.csv   species x distance band x day,
+###             drawn as the stacked bars, one panel per day              (07)
 ###             {variant}_abs_day{d}.tif, {variant}_day{d}.tif  and
 ###             {variant}_prob_day{d}.tif - the last is what the maps draw (07)
 ###           spillover/results/community/{site}__{pixel}/community_species.csv (07)
@@ -106,6 +108,8 @@ out_dir <- file.path("spillover", "results", "urban_arrival_community")
 cache_dir <- file.path(out_dir, "cache")   # the cached town outlines, for redraw
 # 07's per-species settlement table, drawn as the contribution curves
 sp_urb_file <- file.path(com_dir, "community_species_urban.csv")
+# 07's per-species, per-band, per-day contribution: the stacked bars
+contrib_file <- file.path(com_dir, "community_contribution.csv")
 eu_file <- file.path("spillover", "data", "europe", "Europe.gpkg")
 
 # THE ONE VARIANT this script measures and draws: everything the model has
@@ -178,6 +182,10 @@ st <- if (file.exists(stats_file))
 # before 2026-12-28 has no such file, and the figure says so in that panel
 # rather than failing (see species_curve()).
 sp_urb <- if (file.exists(sp_urb_file)) fread(sp_urb_file) else NULL
+ctrb   <- if (file.exists(contrib_file)) fread(contrib_file) else NULL
+if (is.null(ctrb))
+  message("  no community_contribution.csv - the per-day species bars are left ",
+          "empty; run 07 again to write it")
 if (is.null(sp_urb))
   message("  no community_species_urban.csv - the per-species curves are left ",
           "empty; run 07 again to write it")
@@ -376,8 +384,7 @@ if (make_fig) for (fg in figs) {
                   # TITLES are a different measurement - shares of the expected
                   # infectious birds, taken on the _abs_ surface, as the header
                   # sets out - and they are not shares of what is coloured.
-                  fill_name = prob_fill_name(
-                    what = "an infectious bird\nof this community"))
+                  fill_name = prob_fill_name())
     })
     maps <- Filter(Negate(is.null), maps)
 
@@ -423,6 +430,18 @@ if (make_fig) for (fg in figs) {
            subtitle = paste("community_species_urban.csv is not in this site's",
                             "folder - run 07 again to write it"))
 
+    # WHICH SPECIES CARRIES THE VIRUS HOW FAR, one panel per day
+    # (2026-12-28). This is the figure archive/scripts/09_community_surface.R
+    # drew and that was lost when that script became today's 07 and 09; 07 has
+    # been writing the table it needs all along.
+    p_contrib <- contribution_bars(
+      contrib = if (is.null(ctrb)) NULL else ctrb[site == cs$site],
+      top_n = 8,
+      title = "Which species carries the virus how far?",
+      subtitle = paste("share of that day's weighted community surface per",
+                       "distance band from the start pixel - each day's bars",
+                       "add to 100 %"))
+
     # the day the most of the community is in a built-up area, not the last day
     # of the window: by then most species have stopped being infectious and the
     # chart would say the towns hold almost nothing (see the share curve)
@@ -437,8 +456,9 @@ if (make_fig) for (fg in figs) {
 
     g <- wrap_plots(list(wrap_plots(maps, nrow = 1, guides = "collect"),
                          (p_share | p_mass | p_patch),
-                         p_species),
-                    ncol = 1, heights = c(1, 0.8, 0.75)) +
+                         p_species,
+                         p_contrib),
+                    ncol = 1, heights = c(1, 0.8, 0.75, 0.95)) +
       plot_annotation(
         title = sprintf("%s - how soon is the virus in a built-up area?", cs$site),
         subtitle = sprintf(paste0(
@@ -449,8 +469,9 @@ if (make_fig) for (fg in figs) {
           "species' chance here), while the middle row is measured on the ABSOLUTE ",
           "surfaces: same days, two readings. Grey is sea, outside every range, or no ",
           "surface at all\n",
-          "the bottom row is each species measured on ITS OWN surface, so it does not ",
-          "depend on how many other species the run holds\n",
+          "the species row is each species measured on ITS OWN surface, so it does not ",
+          "depend on how many other species the run holds; the bottom row is the ",
+          "WEIGHTED community split by distance band, so each day's bars add to 100 %%\n",
           "zoomed to the box holding 99 %% of the surface; blue outlines = urban and ",
           "suburban (GHS-SMOD %d); the colour bar is 07's FIXED range, so these panels ",
           "and 07's are the same colours\n",
@@ -464,7 +485,7 @@ if (make_fig) for (fg in figs) {
         theme = theme(plot.title = element_text(face = "bold", size = 15),
                       plot.subtitle = element_text(size = 10)))
     f <- file.path(out_dir, sprintf("%s_community_urban.png", tag(cs$site)))
-    ggsave(f, g, width = max(18.5, 3.4 * length(maps) + 2.4), height = 14.5,
+    ggsave(f, g, width = max(18.5, 3.4 * length(maps) + 2.4), height = 19,
            dpi = 150, bg = "white", limitsize = FALSE)
     message("  saved: ", f)
   }, error = function(e)

@@ -339,8 +339,22 @@ conv_day <- function(W, K, hsm, min_prob = 1e-12, weight = TRUE) {
 
 prob_floor_log10 <- -7
 
-prob_fill_name <- function(what = "the virus", cell_km = 1, note = NULL) {
-  paste0("chance ", what, " is in this ", cell_km, " km cell",
+# THE WORDING IS Anne Scharf's (2026-12-28): "probability of the virus arriving
+# in this 1 km cell", not the "chance an infectious bird is in ..." this said
+# before. The quantity has not changed - it is still p_d * P * f for one species
+# and 1 - prod_s (1 - q_s) for a community - only what the bar calls it, and it
+# is now the sentence the project aim itself uses.
+#
+# `what` is still here because not every surface is the virus: the variants that
+# carry NO viraemic weight (06 rows 1-2, 07 rows 1-2) say "the bird being" or
+# "a bird of this community being", since nothing in them is about infection at
+# all. Calling those the virus would be the one wrong thing this label could do.
+#
+# A NOTE ON "ARRIVING". The surfaces are per day, not cumulative (3.15, decided
+# twice), so "arriving" means arriving ON that day - the panel titles carry the
+# day. If it should say so on the bar itself, that is one word here.
+prob_fill_name <- function(what = "the virus arriving", cell_km = 1, note = NULL) {
+  paste0("probability of ", what, "\nin this ", cell_km, " km cell",
          if (is.null(note)) "" else paste0("\n", note))
 }
 

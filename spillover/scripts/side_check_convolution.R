@@ -515,7 +515,7 @@ for (i in seq_len(nrow(cases))) {
                                 pad_x = unit(0.12, "cm"), pad_y = unit(0.12, "cm"),
                                 text_col = "grey20", line_col = "grey20") +
     facet_wrap(~ lyr, ncol = n_days) +
-    scale_fill_prob(lims = lims, name = prob_fill_name(what = "the bird", cell_km = 1)) +
+    scale_fill_prob(lims = lims, name = prob_fill_name(what = "the bird being", cell_km = 1)) +
     labs(x = NULL, y = ylab) +
     theme_minimal(base_size = 9) +
     theme(axis.title.y = element_text(size = 8, face = "bold", lineheight = 1.15,

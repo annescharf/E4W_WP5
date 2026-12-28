@@ -476,6 +476,64 @@ species_curve <- function(arr, measure = "share_urban", top_n = 6,
                                                         hjust = 0))
 }
 
+# WHICH SPECIES CARRIES THE VIRUS HOW FAR (Anne Scharf, 2026-12-28, restoring
+# the per-day stacked bars of archive/scripts/09_community_surface.R - they went
+# missing when that script was split into today's 07 and 09).
+#
+# `contrib` is 07's community_contribution.csv for ONE site: one row per
+# species, day and distance band, with `share`, the band's share of that day's
+# weighted community surface. One facet per day, one stack per band.
+#
+# The top `top_n` species by total mass are coloured and named; every other
+# species is one grey block labelled with how many of them there are, so the
+# bars still add to the day's whole and nothing is silently dropped.
+contribution_bars <- function(contrib, top_n = 8, title, subtitle) {
+  if (is.null(contrib) || !nrow(contrib))
+    return(ggplot2::ggplot() + ggplot2::theme_void() +
+             ggplot2::labs(title = title,
+                           subtitle = "community_contribution.csv holds no row for this site"))
+  d <- data.table::copy(contrib)
+  lab_of <- if ("species_ebird_2024" %in% names(d)) "species_ebird_2024" else "species"
+  d[, who := get(lab_of)]
+  top <- head(d[, .(m = sum(mass, na.rm = TRUE)), by = who][order(-m)]$who, top_n)
+  n_other <- data.table::uniqueN(d$who) - length(top)
+  olab <- sprintf("other species (%d)", n_other)
+  d[, who_f := data.table::fifelse(who %in% top, who, olab)]
+  d <- d[, .(share = sum(share, na.rm = TRUE)), by = .(day, band, who_f)]
+  # THE BANDS ARE ORDERED BY DISTANCE, not alphabetically: as characters
+  # "10-50 km" sorts before "1-10 km", which would draw the axis out of order.
+  # The order is taken from the leading number of each label, so this does not
+  # need 07's `band_lab` to be repeated here and cannot drift from it.
+  blev <- unique(d$band)
+  blev <- blev[order(as.numeric(sub("^[^0-9]*([0-9.]+).*$", "\\1", blev)))]
+  d[, band_f := factor(band, levels = blev)]
+  # an ORDERED factor, not sprintf: facetting on the character vector sorts the
+  # panels alphabetically, so past 9 days it reads Day 1, Day 10, Day 2
+  d[, day_f := factor(day, levels = sort(unique(day)),
+                      labels = sprintf("day %d", sort(unique(day))))]
+  lv   <- c(top, if (n_other > 0) olab)
+  d[, who_f := factor(who_f, levels = lv)]
+  cols <- stats::setNames(
+    c(viridisLite::turbo(n = length(top), begin = 0.08, end = 0.92),
+      if (n_other > 0) "grey75"), lv)
+  ggplot2::ggplot(data = d[share > 0],
+                  mapping = ggplot2::aes(x = band_f, y = 100 * share, fill = who_f)) +
+    ggplot2::geom_col(width = 0.72) +
+    ggplot2::facet_wrap(~ day_f, nrow = 1) +
+    ggplot2::scale_fill_manual(values = cols, name = NULL) +
+    ggplot2::scale_y_continuous(labels = function(v) paste0(v, " %"),
+                                expand = ggplot2::expansion(mult = c(0, 0.08))) +
+    ggplot2::labs(title = title, subtitle = subtitle, x = NULL, y = NULL) +
+    ggplot2::theme_minimal(base_size = 11) +
+    ggplot2::theme(panel.grid.major.x = ggplot2::element_blank(),
+                   panel.grid.minor = ggplot2::element_blank(),
+                   axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, size = 8),
+                   legend.position = "top",
+                   legend.text = ggplot2::element_text(face = "italic", size = 9),
+                   plot.title = ggplot2::element_text(face = "bold", size = 11),
+                   plot.subtitle = ggplot2::element_text(size = 8.5, colour = "grey30"))
+}
+
 # the top patches of one day, as a bar chart
 patch_bars <- function(pt, title, subtitle, unit_label) {
   if (is.null(pt) || !nrow(pt))

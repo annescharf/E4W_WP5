@@ -19,6 +19,42 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-28 — Anne Scharf · The colour bar says "probability of the virus arriving", and 09 regains the per-day species bars
+
+**The wording.** The bars read "chance an infectious bird is in this 1 km cell",
+which is what the quantity literally is; Anne Scharf asked for the sentence the
+aim itself uses, **"probability of the virus arriving in this 1 km cell"**. Same
+number, better name. Changed in ONE place, `prob_fill_name()` in
+`00_kernel_functions.R`, so 06, 07, 08, 09 and the side check all follow.
+
+Two things kept deliberately. The variants that carry **no viraemic weight** —
+06 rows 1-2, 07 rows 1-2, 08's non-viraemic variant — still say "the bird
+being" / "a bird of this community being", because nothing in them is about
+infection and calling them the virus would be the one wrong thing this label
+could do. And "arriving" means arriving **on that day**: the surfaces are
+per-day, not cumulative (3.15, decided twice), and the day is in every panel
+title. Putting it on the bar as well is one word, left undone.
+
+**The per-day bars.** Asked for as "the bar plot created in the archive/10_urban
+...", then narrowed by "a bar plot was created for each day". It is not in
+`10_urban_arrival.R`, which has exactly one bar chart (the built-up patches of
+one day, and 09 has drawn that since the rebuild). It is in
+`archive/scripts/09_community_surface.R`: **"Which species carries the virus how
+far?"** — stacked bars of each species' share of the day's community surface per
+distance band, one facet per day. It was lost when that script was split into
+today's 07 and 09.
+
+It is back as 09's bottom row, from `community_contribution.csv`, which **07 has
+been writing all along** — so nothing had to be recomputed, and `09 redraw`
+produced it. The top 8 species by mass are coloured and named; the rest are one
+grey block labelled with their count (at Haringvliet, "other species (12)",
+which with the 8 named is the site's 20). The distance bands are ordered by
+their leading number rather than alphabetically, or "10-50 km" would sort before
+"1-10 km"; taking the order from the labels rather than repeating 07's
+`band_lab` means the two cannot drift apart.
+
+---
+
 ## 2026-12-28 — Anne Scharf · `redraw` in all four of 06–09, so a plotting change costs no recomputation
 
 **Asked for**: "split it in a way that only the plots can be run again when only

@@ -760,7 +760,12 @@ if (make_fig) {
                       # "share of that day's community" while the normalised
                       # sums were drawn, which was true of those and is not
                       # true of these.
-                      name = prob_fill_name(what = "an infectious bird\nof this community"))
+                      # rows 1-2 carry NO viraemic weight - they are "where
+                      # could any bird of this community be" - so only rows 3-6
+                      # are about the virus, and the bar says both (2026-12-28)
+                      name = paste0("rows 1-2: ",
+                                    prob_fill_name(what = "a bird of this community being"),
+                                    "\nrows 3-6: ", prob_fill_name()))
     if (!is.null(eu))
       p <- p + geom_spatvector(data = eu, fill = NA, colour = "grey45", linewidth = 0.15)
     if (mark_start && !is.null(centre))

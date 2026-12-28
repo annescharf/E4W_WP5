@@ -393,8 +393,8 @@ if (make_fig) for (fg in figs) {
                   # chance. Before that the numbers were bird-days and the
                   # title had to say so against the tick labels.
                   fill_name = if (grepl("viremia", head_variant))
-                    prob_fill_name(what = "an infectious bird") else
-                    prob_fill_name())
+                    prob_fill_name() else
+                    prob_fill_name(what = "the bird being"))
     })
     maps <- Filter(Negate(is.null), maps)
 

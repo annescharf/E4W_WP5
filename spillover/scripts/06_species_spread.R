@@ -810,8 +810,8 @@ read_day <- function(i, variant, kind, d) {
 # the bird is, rows 3-5 where an INFECTIOUS bird is - different events, same
 # kind of number. Until that date rows 3-5 were expected infectious bird-days
 # and the bar had to name two units at once.
-maps_fill_name  <- paste0("rows 1-2: ", prob_fill_name(what = "the bird"),
-                          "\nrows 3-5: ", prob_fill_name(what = "an infectious bird"))
+maps_fill_name  <- paste0("rows 1-2: ", prob_fill_name(what = "the bird being"),
+                          "\nrows 3-5: ", prob_fill_name())
 panel <- function(r, title, lims, win, mark_start = FALSE, centre = NULL,
                   rings = TRUE, fill_name = maps_fill_name) {
   p <- ggplot() +
@@ -989,7 +989,7 @@ figure_roost <- function(i, cs, sti) {
             # the roost surfaces carry no viraemic weight at all, so this is
             # where the BIRD sleeps - the same wording as rows 1-2 of the maps
             # figure, and not "the virus" (2026-12-28)
-            fill_name = prob_fill_name(what = "the bird"))
+            fill_name = prob_fill_name(what = "the bird being"))
     })
     rows[[vr]] <- wrap_plots(ps, nrow = 1)
   }
