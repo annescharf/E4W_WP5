@@ -226,7 +226,7 @@ for (s in unique(st$site)) {
       if (is.null(rl[[d]])) return(NULL)
       n_i <- sst[day == d, n_infectious[1]]
       panel(rl[[d]], paste0(if (d == 1) paste0(lab, " - ") else "",
-                            sprintf("day %d", d),
+                            sprintf("Day %d", d),
                             if (vr %in% have[use_epi == TRUE, variant])
                               sprintf("\n%d of %d species infectious",
                                       n_i, sst$n_species[1]) else ""),

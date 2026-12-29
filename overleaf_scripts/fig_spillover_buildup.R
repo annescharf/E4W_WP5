@@ -572,7 +572,7 @@ if (want("sites")) {
   cs[, lab := sprintf("%s\n%d species at the pixel", site_label[site], n_species)]
   box <- ext(-11, 22, 34, 58)
   g <- ggplot() +
-    geom_spatvector(data = crop(eu, box), fill = "grey92", colour = "grey55",
+    geom_spatvector(data = crop(eu, box), fill = "grey85", colour = "grey55",
                     linewidth = 0.2) +
     geom_point(data = cs, aes(x = lon, y = lat), shape = 21, size = 4,
                fill = "#CA0020", colour = "grey20", stroke = 0.5) +

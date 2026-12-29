@@ -427,6 +427,13 @@ prob_floor_log10 <- -7
 # and 1 - prod_s (1 - q_s) for a community - only what the bar calls it, and it
 # is now the sentence the project aim itself uses.
 #
+# NAMED AND CAPITALISED since 2026-12-29 (Anne Scharf): "Probability of WNV
+# arriving in this 1 km cell". The virus is called by its name rather than "the
+# virus", because a figure can be looked at outside the document it belongs to,
+# and the label begins with a capital like every other title in these figures.
+# `1 km` keeps its space, as it has everywhere else in the project and in the
+# deliverable text.
+#
 # `what` is still here because not every surface is the virus: the variants that
 # carry NO viraemic weight (06 rows 1-2, 07 rows 1-2) say "the bird being" or
 # "a bird of this community being", since nothing in them is about infection at
@@ -435,8 +442,8 @@ prob_floor_log10 <- -7
 # A NOTE ON "ARRIVING". The surfaces are per day, not cumulative (3.15, decided
 # twice), so "arriving" means arriving ON that day - the panel titles carry the
 # day. If it should say so on the bar itself, that is one word here.
-prob_fill_name <- function(what = "the virus arriving", cell_km = 1, note = NULL) {
-  paste0("probability of ", what, "\nin this ", cell_km, " km cell",
+prob_fill_name <- function(what = "WNV arriving", cell_km = 1, note = NULL) {
+  paste0("Probability of ", what, "\nin this ", cell_km, " km cell",
          if (is.null(note)) "" else paste0("\n", note))
 }
 
@@ -505,9 +512,33 @@ label_one_in <- function(x, floor_log10 = NULL) {
   lab
 }
 
-scale_fill_prob <- function(lims, name = prob_fill_name(), option = "magma") {
+# `na_value` IS THE COLOUR OF EVERYTHING THAT IS NOT A PROBABILITY: sea, cells
+# outside every species' range, and the cells that are exactly 0 - urban_panel()
+# turns those into NA before drawing, so a day on which nobody is infectious is
+# one flat panel of this colour.
+#
+# `grey95` EVERYWHERE SINCE 2026-12-29 (Anne Scharf). It was ggplot2's unstated
+# default `grey50` until that day; the deliverable figures were given the
+# lighter one first, and then it was made the default of the whole project -
+# "make the change to NA values to grey90 for all plots, also the one from the
+# other scripts", and then "NA should be grey95 everywhere" - so a pipeline
+# panel and a deliverable panel paint an empty cell the same. Every script that
+# draws a probability surface takes it from here (06, 07's plotter, 08 and 09
+# through urban_panel(), 10 and the deliverable scripts); the one that cannot,
+# because it draws with base graphics and not ggplot2, is side_check_bounds.R,
+# which sets terra's `colNA` to the same colour by hand. FIGURES MADE BEFORE
+# THIS DATE HAVE THE DARKER GREY and are redrawn rather than compared with.
+#
+# WHAT IT COSTS: the floor of the palette is a pale yellow, and grey95 is nearer
+# to it than grey50 was, so "no surface at all" and "rarer than 1 in a million"
+# are now a subtler distinction than they were. It was made anyway because the
+# mid grey is nearly as dark as the deep end of the magma palette on paper, and
+# a day on which nobody is infectious read as a day on which everybody is.
+scale_fill_prob <- function(lims, name = prob_fill_name(), option = "magma",
+                            na_value = "grey95") {
   ggplot2::scale_fill_viridis_c(
     option = option, direction = -1, limits = lims, oob = scales::squish,
+    na.value = na_value,
     breaks = prob_breaks(lims),
     labels = function(b) label_one_in(x = b, floor_log10 = lims[1]),
     name = name)

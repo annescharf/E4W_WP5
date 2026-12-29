@@ -61,7 +61,7 @@ species_12 <- function (sp) {
     ggplot() +
       geom_spatraster(data = r) +
       geom_spatvector(data = eu, fill = NA, colour = "grey30", linewidth = 0.15) +
-      scale_fill_viridis_c(option = "turbo", limits = c(0, 1), na.value = "white",
+      scale_fill_viridis_c(option = "turbo", limits = c(0, 1), na.value = "grey95",
                            name = "Habitat suitability") +
       coord_sf(crs = crs_plot, expand = FALSE) +
       labs(title = title) +
@@ -73,7 +73,7 @@ species_12 <- function (sp) {
     geom_spatraster(data = r12) +
     geom_spatvector(data = eu, fill = NA, colour = "grey30", linewidth = 0.08) +
     facet_wrap(facets = ~lyr, ncol = 6) +
-    scale_fill_viridis_c(option = "turbo", limits = c(0, 1), na.value = "white",
+    scale_fill_viridis_c(option = "turbo", limits = c(0, 1), na.value = "grey95",
                          name = "Habitat suitability") +
     coord_sf(crs = crs_plot, expand = FALSE) +
     labs(title = paste0(sp_label(sp), " — ", map_year)) +

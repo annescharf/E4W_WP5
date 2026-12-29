@@ -406,8 +406,8 @@ if (make_fig) for (fg in figs) {
       # reading that something failed
       urban_panel(r = r,
                   title = if (is.na(ad$share_urban))
-                    sprintf("day %d\nno infectious bird yet", days[j]) else
-                    sprintf("day %d\nurban %.2f %% · urban + suburban %.2f %%",
+                    sprintf("Day %d\nno infectious bird yet", days[j]) else
+                    sprintf("Day %d\nurban %.2f %% · urban + suburban %.2f %%",
                             days[j], 100 * ad$share_urban, 100 * ad$share_built),
                   lims = prob_lims_species, win = win, outline = outline,
                   land = land, centre = c(cs$lon, cs$lat), mark_start = (j == 1),

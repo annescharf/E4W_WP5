@@ -160,8 +160,10 @@
 ###   The two roost figures share a window of their own.
 ###
 ###   Input : spillover/data/show_case_setup.csv   THE SPECIES AND THE PIXEL,
-###             one row per species: site, lon, lat, cell, week, species, role,
-###             note. Hand-maintained; made and explained by
+###             one row per species: species_set, site, lon, lat, cell, week,
+###             species, role, note. Donana has TWO sets of six, A and B, each
+###             with its own pixel; --species-set= picks one (default A).
+###             Hand-maintained; made and explained by
 ###             side_donana_show_case_pixel.R and docs/show_case_donana.md
 ###           spillover/results/species_names/species_names.csv              (02)
 ###           spillover/results/epidemiology/wnv_epi_parameters_kernel_species.csv (03)
@@ -178,7 +180,13 @@
 ###             the NAMES of the built-up patches; without it they fall back to
 ###             their coordinates)
 ###           - the last three are the URBAN half only, and only 01 writes them
-###   Output: into spillover/results/show_case/{site}__{start tag}/
+###   Output: into spillover/results/show_case_set{A|B}/{site}__{start tag}/
+###           ONE FOLDER PER SPECIES SET of the setup file (2026-12-29):
+###           --species-set=A writes into show_case_setA/, =B into
+###           show_case_setB/. A run that takes no set from the file (a setup
+###           file without the column, or --species=) writes into the plain
+###           show_case/. The tables at the top of the folder are keyed by
+###           site and pixel, not by set, so the sets are kept apart whole.
 ###             {species}/{case}_{roost|reach}_day{d}.tif
 ###             {species}/{case}_prob_day{d}.tif        case 3 only: p_d * P * f
 ###             {species}/{case}_cumulative_prob.tif    the "any day" panel
@@ -216,7 +224,7 @@
 ###               {site}__community__case4_kernel_hsm_viremia_abundance.png
 ###             FOUR URBAN FIGURES, one per community case:
 ###               {site}__urban__case1_kernel.png ... __case4_..._abundance.png
-###           and into spillover/results/show_case/
+###           and into that same folder
 ###             cache/{site}_outline_{epoch}.gpkg   the town outlines, so a
 ###               later run draws them without opening a settlement layer
 ###             show_case_urban_arrival.csv    one row per site, PIXEL, case and
@@ -280,6 +288,10 @@
 ###     --species=Ciconia nigra,Sturnus vulgaris   the list, overriding the
 ###                           file. Any delivery's spelling is accepted
 ###     --site=Donana         which site's pixel and suitability month to use
+###     --species-set=A       WHICH OF THE SETUP FILE'S TWO SPECIES SETS for
+###                           that site (A, the default, or B; each has its own
+###                           pixel and week). Ignored when the file has no
+###                           species_set column or when --species= is given
 ###     --lon=-6.2208 --lat=36.9042   disperse from THIS cell instead of the
 ###                           setup file's
 ###     --date=2023-08-30     the date of the detection: its month picks the
@@ -316,6 +328,8 @@
 ### which writes the settlement layers the urban half reads (--no-urban without
 ### them):
 ###   Rscript spillover/scripts/10_species_show_case_spread.R
+###   Rscript spillover/scripts/10_species_show_case_spread.R                  # set A
+###   Rscript spillover/scripts/10_species_show_case_spread.R --species-set=B
 ###   Rscript spillover/scripts/10_species_show_case_spread.R --species="Ciconia nigra"
 ###   Rscript spillover/scripts/10_species_show_case_spread.R --lon=-6.3 --lat=37.0
 ###   Rscript spillover/scripts/10_species_show_case_spread.R redraw
@@ -357,8 +371,23 @@ out_dir     <- file.path("spillover", "results", "show_case")
 # THE SPECIES AND THE PIXEL ARE NOT IN THIS FILE. They are in
 #   spillover/data/show_case_setup.csv
 # one row per species, with the columns
-#   site lon lat cell week species role note
-# and 10 reads the rows of `site_name` out of it (Anne Scharf, 2026-12-29).
+#   species_set site lon lat cell week species role note
+# and 10 reads the rows of `site_name` AND `species_set_name` out of it
+# (Anne Scharf, 2026-12-29).
+#
+# TWO SETS OF SIX SPECIES are in the file for Donana, each with its own pixel
+# and week (Anne Scharf, 2026-12-29); --species-set= picks one, and only one
+# is ever run:
+#   A  "present at Donana" - the recommended bird of each movement type, with
+#      a fallback where it is absent from the Ramsar polygon. The default.
+#   B  "the movement types, as named" - Gyps fulvus, Gelochelidon nilotica,
+#      Turdus merula, Circus aeruginosus, Pernis apivorus, Ardeola ralloides.
+#      Pernis apivorus is in it for its movement type although it is at one
+#      pixel of the polygon; the show-case abundances are invented, so the set
+#      is a statement about movement and fidelity, not about who is there.
+# The two sets sit at different cells, so their figures land in different
+# `site__pixel` folders and neither overwrites the other. A file WITHOUT the
+# column is read as it was before the column existed: all its rows are used.
 # `role` and `note` are for the reader; this script uses site, lon, lat, week
 # and species. It is a hand-maintained file: edit it to change the show case,
 # or re-make it with
@@ -384,6 +413,12 @@ setup_file <- file.path("spillover", "data", "show_case_setup.csv")
 
 # WHICH SITE. The rows of the setup file with this name are the show case.
 site_name <- "Donana"
+
+# WHICH SET OF SPECIES, when the setup file has a `species_set` column (see
+# above). NA means "whatever the file has", which is also what happens when
+# the column is absent.
+species_set_name <- "A"
+set_label        <- ""      # filled in when the file does carry the column
 
 # Filled in from the setup file below, after the command line has been read
 # (so that --site= decides which rows are taken). NA / empty here means "not
@@ -486,6 +521,7 @@ hsm_set    <- .arg("hsm-set", hsm_set)          # overrides 00_settings.R, this 
 month_arg  <- suppressWarnings(as.integer(.arg("hsm-month", NA)))
 site_name  <- .arg("site", site_name)
 setup_file <- .arg("setup", setup_file)
+species_set_name <- .arg("species-set", species_set_name)
 
 # THE SETUP FILE, read now that --site= has had its say. It fills the species
 # list, the pixel and the date; each of them is overridden by its own option
@@ -497,6 +533,22 @@ if (file.exists(setup_file)) {
     stop(setup_file, " needs the columns ", paste(need, collapse = ", "),
          " (it has: ", paste(names(setup), collapse = ", "), ")")
   s <- setup[site == site_name]
+  # WHICH SET, when the file carries more than one for this site. A file
+  # without the column is used whole, as before the column existed.
+  set_label <- ""
+  if ("species_set" %in% names(setup) && nrow(s)) {
+    have <- sort(unique(as.character(s$species_set)))
+    if (!is.na(species_set_name) && nzchar(species_set_name)) {
+      if (!species_set_name %in% have)
+        stop(setup_file, " has no species_set '", species_set_name, "' for site '",
+             site_name, "' (it has: ", paste(have, collapse = ", "), ")")
+      s <- s[as.character(species_set) == species_set_name]
+      set_label <- sprintf(" [set %s of %s]", species_set_name,
+                           paste(have, collapse = ", "))
+    } else if (length(have) > 1L)
+      stop(setup_file, " holds the species sets ", paste(have, collapse = ", "),
+           " for site '", site_name, "': say which one with --species-set=")
+  }
   if (nrow(s)) {
     # one pixel and one week per site, or the file is contradicting itself and
     # the run would silently take the first row's cell for everybody
@@ -512,8 +564,8 @@ if (file.exists(setup_file)) {
     species_role <- if ("role" %in% names(s)) s$role else rep(NA_character_, nrow(s))
     if ("week" %in% names(s) && !is.na(s$week[1]) && nzchar(s$week[1]))
       setup_week <- s$week[1]
-    cat(sprintf("%s: %d species and the pixel %.6f / %.6f from %s\n",
-                site_name, nrow(s), start_lon, start_lat, setup_file))
+    cat(sprintf("%s%s: %d species and the pixel %.6f / %.6f from %s\n",
+                site_name, set_label, nrow(s), start_lon, start_lat, setup_file))
   } else
     cat(sprintf("%s has no rows in %s - falling back to 05's pixel; --species= is then needed\n",
                 site_name, setup_file))
@@ -554,6 +606,22 @@ if (!length(species_list))
 if (length(species_list) > 6)
   warning(length(species_list), " species: this script was asked for at most six",
           " (it writes five figures per species)")
+
+# ONE RESULT FOLDER PER SPECIES SET (Anne Scharf, 2026-12-29): set A writes
+# into results/show_case_setA/ and set B into results/show_case_setB/, and a
+# run that took no set from the file - --species=, or a setup file without the
+# column - keeps the plain results/show_case/.
+#
+# WHY NOT ONE FOLDER WITH TWO PIXEL SUBFOLDERS, which is what the pixel in the
+# folder name would already give: the tables at the TOP of the folder
+# (show_case_species_stats.csv and the five others) are keyed by site, pixel,
+# species and case, so the two sets would sit in one table with nothing but
+# the start tag to tell them apart, and `cache/` would hold one site's town
+# outline for both. The sets are two different show cases - different birds,
+# different pixel, different week - and are kept apart whole.
+show_case_set <- if (from_setup && nzchar(set_label)) species_set_name else ""
+if (nzchar(show_case_set))
+  out_dir <- paste0(out_dir, "_set", gsub("[^A-Za-z0-9]+", "", show_case_set))
 
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 tag       <- function(x) gsub("[^A-Za-z0-9]+", "_", x)
@@ -1159,7 +1227,7 @@ figure_case <- function(i, cs, nd, cse, win) {
   rl   <- lapply(seq_len(nd), function(d) read_day(i, cse, kind, d))
   have <- which(!vapply(rl, is.null, TRUE))
   if (!length(have)) return(NULL)
-  fill_name <- prob_fill_name(what = if (viraemic) "the virus arriving"
+  fill_name <- prob_fill_name(what = if (viraemic) "WNV arriving"
                                      else "the bird being")
   # EVERY TITLE IS TWO LINES, even where the second is empty: wrap_plots gives
   # the panels one row, so a one-line title beside a two-line one pushes its map
@@ -1170,9 +1238,9 @@ figure_case <- function(i, cs, nd, cse, win) {
     # panel's title down one (the bug 06 fixed on 2026-12-27).
     panel(rl[[d]],
           if (viraemic)
-            sprintf("day %d\n(P x f = %.3f%s)", d, cs$w_p[d],
+            sprintf("Day %d\n(P x f = %.3f%s)", d, cs$w_p[d],
                     if (cs$w_p[d] <= 0) ", not yet infectious" else "")
-          else sprintf("day %d\n", d),
+          else sprintf("Day %d\n", d),
           prob_lims_species, win, mark_start = (d == have[1]), centre = cs$centre,
           fill_name = fill_name))
   # THE "ANY DAY" PANEL (question 7.20, --no-cumulative turns it off). The per-day
@@ -1250,7 +1318,7 @@ figure_roost <- function(i, cs, nd, cse, win) {
   # BIRD sleeps, and the bar must not say "the virus" (2026-12-28)
   fill_name <- prob_fill_name(what = "the bird being")
   ps <- lapply(have, function(d)
-    panel(rl[[d]], sprintf("end of day %d\n", d), prob_lims_species, win,
+    panel(rl[[d]], sprintf("End of day %d\n", d), prob_lims_species, win,
           mark_start = (d == have[1]), centre = cs$centre, fill_name = fill_name))
   wrap_plots(ps, nrow = 1, guides = "collect") +
     plot_annotation(
@@ -1374,6 +1442,9 @@ if (redraw) {
   fwrite(data.table(
     script = "10_species_show_case_spread.R", written = format(Sys.time()),
     site = site_name, start_lon = start_lon, start_lat = start_lat,
+    # which block of the setup file this run is: "" when the file has no
+    # species_set column, or when --species= gave the list by hand
+    species_set = show_case_set,
     pixel_from = if (own_pixel) "05_start_pixels.R" else "--lon=/--lat=",
     date = format(todo$date[1]), week = todo$week[1],
     week_source = if (!is.na(setup_week)) setup_file else "05",
@@ -1661,10 +1732,10 @@ if (make_fig && !no_comm && nrow(todo) > 1 && dir.exists(comm_dir)) {
     have <- which(!vapply(rl, is.null, TRUE))
     if (!length(have)) next
     viraemic  <- grepl("viremia", cse)
-    fill_name <- prob_fill_name(what = if (viraemic) "the virus arriving"
+    fill_name <- prob_fill_name(what = if (viraemic) "WNV arriving"
                                        else "any of these birds being")
     ps <- lapply(have, function(d)
-      panel(rl[[d]], sprintf("day %d\n", d), prob_lims_community, wins,
+      panel(rl[[d]], sprintf("Day %d\n", d), prob_lims_community, wins,
             mark_start = (d == have[1]), centre = c(start_lon, start_lat),
             fill_name = fill_name))
     if (draw_cum && file.exists(comm_cum(cse)))
@@ -1874,7 +1945,7 @@ if (do_urban) {
       maps <- lapply(have, function(d) {
         ad <- a[day == d]
         urban_panel(r = rl[[d]],
-                    title = sprintf("day %d\n%s", d,
+                    title = sprintf("Day %d\n%s", d,
                       if (!nrow(ad) || is.na(ad$share_urban))
                         "nobody is infectious yet" else
                         sprintf("urban %.2f %% · built-up %.2f %%",
@@ -1883,7 +1954,7 @@ if (do_urban) {
                     land = eu, centre = c(start_lon, start_lat),
                     mark_start = (d == have[1]),
                     fill_name = prob_fill_name(
-                      what = if (grepl("viremia", cse)) "the virus arriving"
+                      what = if (grepl("viremia", cse)) "WNV arriving"
                              else "any of these birds being"))
       })
       # zone_curve() keys on a column called `variant`; here the cases are the
@@ -1904,9 +1975,17 @@ if (do_urban) {
         geom_line(linewidth = 0.8, colour = "#1b64be") +
         geom_point(size = 1.6, colour = "#1b64be") +
         scale_x_continuous(breaks = seq_len(n_days_comm)) +
+        # NOT the class-level probability 09 draws here since 2026-12-29: that
+        # is built from per-species zone sums, and this script measures only
+        # the finished community surface, one species' contribution having
+        # been added and dropped. The sum of a probability over cells is the
+        # EXPECTED NUMBER OF CELLS holding an infectious bird - exact, by
+        # linearity, and needing no independence - so it is named that here
+        # rather than carrying a name that reads like a chance.
         labs(title = "How much of the community is in town",
              subtitle = "the same sums undivided",
-             x = "day post-infection", y = "summed arrival probability",
+             x = "day post-infection",
+             y = "expected # of 1 km cells\nwith an infectious bird",
              linetype = NULL) +
         theme_minimal(base_size = 11) +
         theme(panel.grid.minor = element_blank(), legend.position = "right",
@@ -1927,7 +2006,9 @@ if (do_urban) {
           format(x, big.mark = " ", scientific = FALSE)) +
         labs(title = "How many people are under it",
              subtitle = "sum of P(cell) x people(cell) - NOT infections",
-             x = "day post-infection", y = "people, probability-weighted") +
+             # the expected number of people in a cell an infectious bird
+             # reaches that day, as in 09 (2026-12-29)
+             x = "day post-infection", y = "expected # of people") +
         theme_minimal(base_size = 11) +
         theme(panel.grid.minor = element_blank(),
               plot.title = element_text(face = "bold", size = 12),
@@ -1942,7 +2023,8 @@ if (do_urban) {
                     day == dd][seq_len(min(n_bars, .N))],
         title = sprintf("The built-up areas holding most, day %d", dd),
         subtitle = "one connected urban/suburban patch per bar",
-        unit_label = "summed arrival probability")
+        # a sum over the patch's cells, not a chance (question 7.23)
+        unit_label = "Σ probability over the town's cells")
 
       g <- wrap_plots(list(wrap_plots(maps, nrow = 1, guides = "collect"),
                            (p_share | p_mass | p_expo | p_patch)),

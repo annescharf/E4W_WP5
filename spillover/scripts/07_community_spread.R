@@ -148,6 +148,14 @@
 ###                             on disk). Give the SAME command again after a
 ###                             crash and it carries on where it stopped
 ###     --keep-species          also write every per-species day surface
+###     --out-dir=spillover/results/community_test
+###                             write everything there instead of into
+###                             results/community (2026-12-29). EVERY TABLE
+###                             HERE IS KEYED BY SITE and replaces that site's
+###                             rows, so a trial run with --max-species= aimed
+###                             at the default folder destroys the real result
+###                             for that site. Trial runs go to their own
+###                             folder; 09 and plot_07 read the default one
 ###     --date=, --hsm-set=, --hsm-month=   as in 06
 ###
 ###   THERE IS NO FIGURE SWITCH. This script computes and writes; the figure is
@@ -239,7 +247,14 @@ variants <- data.table(
   use_epi = c(FALSE,    FALSE,        TRUE,             TRUE,  TRUE),
   use_ab  = c(FALSE,    FALSE,        FALSE,            FALSE, TRUE))
 
-out_dir <- file.path("spillover", "results", "community")
+# WHERE IT WRITES. `--out-dir=` moves the whole output - the site folders, the
+# three shared tables, everything - somewhere else (2026-12-29). Every table
+# here is keyed by SITE and replaces that site's rows, so a cut-down run
+# (`--max-species=5`) aimed at the default folder silently destroys the real
+# result for that site: its rasters, its row in community_stats.csv, its
+# per-species table. That is what this exists to prevent. A trial run goes to
+# its own folder and nothing of the real run is touched.
+# out_dir is set from --out-dir= below, once .arg() exists
 pix_dir <- file.path("spillover", "results", "start_pixels")
 ranges_file <- file.path("spillover", "results", "kernels", "kernels_ranges.csv")
 eu_file     <- file.path("spillover", "data", "europe", "Europe.gpkg")
@@ -262,6 +277,7 @@ eu_file     <- file.path("spillover", "data", "europe", "Europe.gpkg")
 # shows how far the level moves for a factor of four in the assumed density.
 # It is recorded in run_settings.csv and in every row of community_stats.csv.
 # Calibrating it properly needs birds per km2, which the delivery does not give.
+out_dir <- .arg("out-dir", file.path("spillover", "results", "community"))
 abund_scale <- as.numeric(.arg("abund-scale", "1"))
 if (!is.finite(abund_scale) || abund_scale <= 0)
   stop("--abund-scale= must be a positive number, e.g. --abund-scale=0.5")
@@ -481,14 +497,14 @@ stag <- function(lon, lat) sprintf("p%+06.0f_%+06.0f", lon * 10000, lat * 10000)
 stats_file   <- file.path(out_dir, "community_stats.csv")
 contrib_file <- file.path(out_dir, "community_contribution.csv")
 
-stats <- list(); contrib <- list(); sp_urban <- list()
+stats <- list(); contrib <- list(); sp_urban <- list(); sp_patch_all <- list()
 
 # ONE SITE'S ROWS, ONTO DISK, THE MOMENT THAT SITE IS FINISHED (2026-12-28).
 # All three tables are keyed by site, so this replaces the site's own rows and
 # leaves every other site's standing - the same rule the post-loop writes used,
 # only per site instead of once at the end. An overnight run that dies on
 # species 30 of site 3 now keeps sites 1 and 2.
-checkpoint_site <- function(site, stats, contrib, sp_urban) {
+checkpoint_site <- function(site, stats, contrib, sp_urban, sp_patch_all = list()) {
   this <- site                       # not `site`: that is a column name below
   if (length(stats)) {
     st1 <- rbindlist(stats)[site == this]
@@ -498,6 +514,12 @@ checkpoint_site <- function(site, stats, contrib, sp_urban) {
   su1 <- sp_urban[[this]]
   if (!is.null(su1) && nrow(su1))
     write_keyed(dt = su1, file = file.path(out_dir, "community_species_urban.csv"),
+                keys = c("site", "species"))
+  # the per-species x patch sums, question 7.23 (2026-12-29): same key, same
+  # rule - this site's rows replace this site's rows
+  sp1 <- sp_patch_all[[this]]
+  if (!is.null(sp1) && nrow(sp1))
+    write_keyed(dt = sp1, file = file.path(out_dir, "community_species_patch.csv"),
                 keys = c("site", "species"))
   if (length(contrib)) {
     cb1 <- rbindlist(contrib)[site == this]
@@ -617,7 +639,7 @@ for (s in todo_sites) {
   # the drop rule above enforces - so no species can reach past it, and a
   # species that somehow did would be reported by urban_row()'s
   # mass_outside_window rather than silently mis-measured.
-  sp_urb <- list()
+  sp_urb <- list(); sp_patch <- list()   # sp_patch: question 7.23, see below
   ctx_sp <- try({
     # The widest species ACTUALLY IN this community, with a small margin - not
     # the cap (changed 2026-12-28). They were the same thing while the cap was
@@ -639,6 +661,33 @@ for (s in todo_sites) {
     ctx_sp <- NULL
   }
 
+  # WHAT EACH PATCH ID IS (2026-12-29, with the per-species patch sums of
+  # question 7.23). A `pid` is WINDOW-SPECIFIC - 00_urban_functions.R says so -
+  # so a table of pids is unreadable, and unjoinable to 09's, without the key
+  # that says which town each one is. This writes that key once per site, from
+  # the same ctx_sp the sums are taken on: every built-up patch in the window
+  # with its area, its people, its distance from the start pixel, the
+  # coordinates of its most populous cell and the name the gazetteer gives it.
+  if (!is.null(ctx_sp)) {
+    okp0 <- which(!is.na(ctx_sp$patch_id))
+    if (length(okp0)) {
+      dmap0 <- setNames(ctx_sp$d_built, ctx_sp$idx_built)
+      pk <- data.table(pid = ctx_sp$patch_id[okp0], cell = okp0,
+                       km2 = ctx_sp$area_km2[okp0],
+                       pop = if (is.null(ctx_sp$pop)) NA_real_ else ctx_sp$pop[okp0],
+                       d = unname(dmap0[as.character(okp0)]))
+      pk <- pk[, .(km2 = sum(km2),
+                   people = if (all(is.na(pop))) NA_real_ else sum(pop, na.rm = TRUE),
+                   dist_km = min(d, na.rm = TRUE),
+                   cell = cell[which.max(ifelse(is.na(pop), 0, pop))]), by = pid]
+      xy0 <- terra::xyFromCell(object = ctx_sp$grid, cell = pk$cell)
+      pk[, `:=`(lon = xy0[, 1], lat = xy0[, 2], cell = NULL, site = s)]
+      pk <- name_patches(pk)
+      write_keyed(dt = pk[, .(site, pid, place, dist_km, km2, people, lon, lat)],
+                  file = file.path(out_dir, "community_patches.csv"), keys = "site")
+    }
+  }
+
   # the accumulators: one per variant per day, plus one envelope per chain
   acc <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
                   variants$variant)
@@ -658,20 +707,146 @@ for (s in todo_sites) {
   env_q <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
                     variants$variant)
   n_in <- 0L
-  for (k in seq_len(nrow(com))) {
+  # ---- ONE SPECIES, AND NOTHING SHARED --------------------------------------
+  # Everything that depends on a single species: its chains, the distance-band
+  # rows, the per-species urban and patch rows, and (with --keep-species) its
+  # own rasters. Nothing here touches an accumulator, which is what lets the
+  # species run in parallel (--par-species=, 2026-12-29, for the Raven run).
+  # The FOLD below stays serial, because `acc`, `pac`, `env` and `env_q` are
+  # shared; folding is cheap beside the convolutions. The arithmetic does not
+  # change: a sum, a product and a maximum are associative and the fold keeps
+  # the order of `com` whatever --par-species= is, so a parallel run and a
+  # serial one give the same surfaces.
+  one_species <- function(k, wrap = FALSE) {
     sp <- com$species[k]
     t0 <- Sys.time()
     ch <- try(chain_one(sp = sp, cs = cs, nd = nd,
                         hsm_name = com$hsm_name[k]), silent = TRUE)
-    if (inherits(ch, "try-error") || is.null(ch)) {
-      warning("chain failed for ", sp, " at ", s, ": ", conditionMessage(attr(ch, "condition")))
-      next
-    }
-    n_in <- n_in + 1L
-    # --abund-scale= (2026-12-28, question 7.19): the sensitivity knob on
-    # the uncalibrated relative index. 1 is the delivered value.
+    if (inherits(ch, "try-error") || is.null(ch))
+      return(list(k = k, ok = FALSE,
+                  msg = if (inherits(ch, "try-error"))
+                    conditionMessage(attr(ch, "condition")) else "chain returned NULL"))
     a_s  <- com$abundance[k] * abund_scale
+    contrib <- list(); sp_urb <- list(); sp_patch <- list()
     for (d in seq_len(nd)) {
+      w_epi   <- wt[species == sp & day == d, weight]
+      if (!length(w_epi)) stop("no weight for ", sp, " on day ", d)
+      w_epi_p <- wt[species == sp & day == d, weight_prob]
+      # which species carries how far: the weighted mass per distance band,
+      # under the fullest weighting (variant 5)
+      vv <- ch$days$hsm[[d]]
+      if (!is.null(vv) && w_epi * a_s > 0) {
+        p  <- values(vv, mat = FALSE)
+        kk <- which(is.finite(p) & p > 0)
+        if (length(kk)) {
+          dd <- terra::distance(x = xyFromCell(vv, kk), y = matrix(ctr, ncol = 2),
+                                lonlat = TRUE, pairwise = FALSE)[, 1] / 1000
+          bb <- cut(dd, breaks = dist_breaks, labels = band_lab,
+                    right = TRUE, include.lowest = TRUE)
+          contrib[[length(contrib) + 1]] <- data.table(
+            site = s, species = sp, species_ebird_2024 = com$species_ebird_2024[k],
+            day = d, band = bb, p = p[kk] * w_epi * a_s)[
+              , .(mass = sum(p)), by = .(site, species, species_ebird_2024, day, band)]
+        }
+      }
+      # WHICH SPECIES PUTS THE VIRUS IN TOWN (Anne Scharf, 2026-12-28, restoring
+      # what archive/scripts/10_urban_arrival.R drew). The species' OWN surface
+      # is measured - the habitat chain, the one the community's fullest variant
+      # is built from - so `share_urban` is "of this bird's probability, how
+      # much is over a town", a number that does not depend on how many other
+      # species are in the run. The weights are carried beside it so 09 can
+      # also ask the other question, how much of the COMMUNITY's urban mass this
+      # species accounts for.
+      if (!is.null(ctx_sp) && !is.null(ch$days$hsm[[d]])) {
+        vv_u <- try(on_window(r = ch$days$hsm[[d]], ctx = ctx_sp), silent = TRUE)
+        if (!inherits(vv_u, "try-error")) {
+          sp_urb[[length(sp_urb) + 1]] <- cbind(
+            data.table(site = s, species = sp,
+                       species_ebird_2024 = com$species_ebird_2024[k],
+                       day = d, abundance = a_s,
+                       epi_weight = w_epi, epi_weight_prob = w_epi_p),
+            urban_row(v = vv_u, ctx = ctx_sp, r = ch$days$hsm[[d]]))
+          # THE SAME VECTOR, SPLIT BY TOWN (2026-12-29, for question 7.23).
+          # `z` is this species' own surface summed over ONE connected
+          # built-up patch: because a bird is in exactly one cell, the cells
+          # of a patch are mutually exclusive for it, so (P x f) x z is a
+          # PROBABILITY - the chance this species puts an infectious bird
+          # somewhere in that town on that day - and not a sum of
+          # probabilities the way the community surface is. That is the one
+          # quantity from which a town-level chance can be built honestly:
+          #   one bird per species   1 - prod_s (1 - (P f z_s))
+          #   as the maps count them 1 - prod_s (1 - (P f z_s))^A_s
+          # Nothing new is computed here: `vv_u` is already in hand and this
+          # is one tapply over it. The patch ids are ctx_sp's, so they mean
+          # the same thing as 09's `pid` for the same site and epoch.
+          okp <- which(!is.na(ctx_sp$patch_id) & vv_u > 0)
+          if (length(okp)) {
+            zz <- data.table(pid = ctx_sp$patch_id[okp], v = vv_u[okp])[
+              , .(z = sum(v)), by = pid]
+            sp_patch[[length(sp_patch) + 1]] <- cbind(
+              data.table(site = s, species = sp,
+                         species_ebird_2024 = com$species_ebird_2024[k],
+                         day = d, abundance = a_s, epi_weight_prob = w_epi_p),
+              zz)
+          }
+        }
+      }
+      if (keep_sp) {
+        sd_ <- file.path(site_dir, "species", tag(sp))
+        dir.create(sd_, recursive = TRUE, showWarnings = FALSE)
+        for (cn in c("kernel", "hsm")) if (!is.null(ch$days[[cn]][[d]]))
+          writeRaster(ch$days[[cn]][[d]],
+                      file.path(sd_, sprintf("%s_day%d.tif", cn, d)), overwrite = TRUE)
+      }
+    line <- sprintf("  %-28s %s kernel, tail %4.0f km, grid %-12s %4.0f s  (%d/%d)\n",
+                    com$species_ebird_2024[k], ch$kernel, ch$radius_km, ch$grid,
+                    as.numeric(difftime(Sys.time(), t0, units = "secs")), k, nrow(com))
+    # ACROSS A PROCESS BOUNDARY the surfaces have to be packed, and a packed
+    # raster that is still on disk carries only its file name - which is in the
+    # worker's temp folder and gone when the worker exits. set.values() pulls
+    # the cells into memory first, so what the parent unpacks is the surface
+    # and not a dangling path.
+    if (wrap)
+      ch$days <- lapply(ch$days, function(dl) lapply(dl, function(r) {
+        if (is.null(r)) return(NULL)
+        if (!terra::inMemory(r)) terra::set.values(r)
+        terra::wrap(r)
+      }))
+    list(k = k, ok = TRUE, days = ch$days, line = line,
+         contrib = contrib, sp_urb = sp_urb, sp_patch = sp_patch)
+  }
+
+  # ---- THE SPECIES, AND THEN THE FOLD ---------------------------------------
+  # --par-species=1 (the default) is the old serial loop: lapply, no packing,
+  # nothing else changed. Above 1 the species are computed in chunks of that
+  # many forked processes and folded in as each chunk returns, so at most
+  # --par-species surfaces are in memory at once.
+  n_par  <- max(1L, par_species)
+  chunks <- split(seq_len(nrow(com)), ceiling(seq_len(nrow(com)) / n_par))
+  for (kk in chunks) {
+    res <- if (n_par == 1L) lapply(kk, one_species, wrap = FALSE) else
+      parallel::mclapply(kk, one_species, wrap = TRUE, mc.cores = n_par,
+                         mc.preschedule = FALSE)
+    for (r in res) {
+      # a forked worker that died returns the condition, not the list
+      if (inherits(r, "try-error") || !is.list(r) || is.null(r$ok)) {
+        warning("a species worker returned nothing at ", s,
+                " (out of memory?): ", paste(utils::capture.output(print(r)),
+                                             collapse = " "))
+        next
+      }
+      if (!r$ok) {
+        warning("chain failed for ", com$species[r$k], " at ", s, ": ", r$msg)
+        next
+      }
+      k  <- r$k
+      sp <- com$species[k]
+      ch <- list(days = if (n_par == 1L) r$days else
+        lapply(r$days, function(dl) lapply(dl, function(p)
+          if (is.null(p)) NULL else terra::unwrap(p))))
+      n_in <- n_in + 1L
+      a_s  <- com$abundance[k] * abund_scale
+      for (d in seq_len(nd)) {
       w_epi <- wt[species == sp & day == d, weight]
       if (!length(w_epi)) stop("no weight for ", sp, " on day ", d)
       # the probability weight of the same species and day, P * f without the
@@ -721,53 +896,14 @@ for (s in todo_sites) {
         v <- ch$days[[cn]][[d]]
         if (!is.null(v)) env[[cn]][[d]] <- max_into(env[[cn]][[d]], v)
       }
-      # which species carries how far: the weighted mass per distance band,
-      # under the fullest weighting (variant 5)
-      vv <- ch$days$hsm[[d]]
-      if (!is.null(vv) && w_epi * a_s > 0) {
-        p  <- values(vv, mat = FALSE)
-        kk <- which(is.finite(p) & p > 0)
-        if (length(kk)) {
-          dd <- terra::distance(x = xyFromCell(vv, kk), y = matrix(ctr, ncol = 2),
-                                lonlat = TRUE, pairwise = FALSE)[, 1] / 1000
-          bb <- cut(dd, breaks = dist_breaks, labels = band_lab,
-                    right = TRUE, include.lowest = TRUE)
-          contrib[[length(contrib) + 1]] <- data.table(
-            site = s, species = sp, species_ebird_2024 = com$species_ebird_2024[k],
-            day = d, band = bb, p = p[kk] * w_epi * a_s)[
-              , .(mass = sum(p)), by = .(site, species, species_ebird_2024, day, band)]
-        }
       }
-      # WHICH SPECIES PUTS THE VIRUS IN TOWN (Anne Scharf, 2026-12-28, restoring
-      # what archive/scripts/10_urban_arrival.R drew). The species' OWN surface
-      # is measured - the habitat chain, the one the community's fullest variant
-      # is built from - so `share_urban` is "of this bird's probability, how
-      # much is over a town", a number that does not depend on how many other
-      # species are in the run. The weights are carried beside it so 09 can
-      # also ask the other question, how much of the COMMUNITY's urban mass this
-      # species accounts for.
-      if (!is.null(ctx_sp) && !is.null(ch$days$hsm[[d]])) {
-        vv_u <- try(on_window(r = ch$days$hsm[[d]], ctx = ctx_sp), silent = TRUE)
-        if (!inherits(vv_u, "try-error"))
-          sp_urb[[length(sp_urb) + 1]] <- cbind(
-            data.table(site = s, species = sp,
-                       species_ebird_2024 = com$species_ebird_2024[k],
-                       day = d, abundance = a_s,
-                       epi_weight = w_epi, epi_weight_prob = w_epi_p),
-            urban_row(v = vv_u, ctx = ctx_sp, r = ch$days$hsm[[d]]))
-      }
-      if (keep_sp) {
-        sd_ <- file.path(site_dir, "species", tag(sp))
-        dir.create(sd_, recursive = TRUE, showWarnings = FALSE)
-        for (cn in c("kernel", "hsm")) if (!is.null(ch$days[[cn]][[d]]))
-          writeRaster(ch$days[[cn]][[d]],
-                      file.path(sd_, sprintf("%s_day%d.tif", cn, d)), overwrite = TRUE)
-      }
+      contrib  <- c(contrib,  r$contrib)
+      sp_urb   <- c(sp_urb,   r$sp_urb)
+      sp_patch <- c(sp_patch, r$sp_patch)
+      cat(r$line)
+      rm(ch, r); gc(verbose = FALSE)
     }
-    cat(sprintf("  %-28s %s kernel, tail %4.0f km, grid %-12s %4.0f s  (%d/%d)\n",
-                com$species_ebird_2024[k], ch$kernel, ch$radius_km, ch$grid,
-                as.numeric(difftime(Sys.time(), t0, units = "secs")), k, nrow(com)))
-    rm(ch); gc(verbose = FALSE)
+    rm(res); gc(verbose = FALSE)
   }
   if (!n_in) stop("no species could be flown at ", s)
 
@@ -909,6 +1045,7 @@ for (s in todo_sites) {
                     variants = paste(variants$variant, collapse = "|")),
          file.path(site_dir, "run_settings.csv"))
   if (length(sp_urb)) sp_urban[[s]] <- rbindlist(sp_urb)
+  if (length(sp_patch)) sp_patch_all[[s]] <- rbindlist(sp_patch)
 
   # CHECKPOINT, as each site finishes (2026-12-28, for the uncapped overnight
   # run). Until now the three shared tables were written only after the LAST
@@ -917,8 +1054,9 @@ for (s in todo_sites) {
   # three are keyed by site, so writing them here replaces this site's rows and
   # leaves the others standing; the post-loop block now only assembles what is
   # already on disk for the summary and the figures.
-  checkpoint_site(site = s, stats = stats, contrib = contrib, sp_urban = sp_urban)
-  rm(acc, pac, env, sp_urb); gc(verbose = FALSE)
+  checkpoint_site(site = s, stats = stats, contrib = contrib, sp_urban = sp_urban,
+                  sp_patch_all = sp_patch_all)
+  rm(acc, pac, env, sp_urb, sp_patch); gc(verbose = FALSE)
   cat(sprintf("    [checkpoint] %s written to %s\n", s, out_dir))
 }
 

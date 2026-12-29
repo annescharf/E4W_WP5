@@ -86,7 +86,7 @@
 ###     C  the same sums undivided: how much is in town
 ###     D  the people under it: sum of P(cell) x people(cell)
 ###     E  the named urban and suburban patches holding most, on the worst day,
-###        each bar in its own colour - the same colour rings that town on A's
+###        each bar in its own colour - the same colour outlines that town on A's
 ###        panel for that day (2026-12-29). The polygons come from the patch ids
 ###        of the settlement context and are cached in
 ###        cache/{site}_patches_{epoch}.gpkg, so a redraw opens no GHSL layer
@@ -132,12 +132,22 @@ source(file.path("spillover", "scripts", "00_urban_functions.R"))
 #-------------------------------------------------------------------------------
 # Settings of this script
 
-com_dir <- file.path("spillover", "results", "community")
+# the command line, read before the settings below: some of them are options
+.args <- commandArgs(trailingOnly = TRUE)
+.arg  <- function(name, default) {
+  hit <- grep(sprintf("^--%s=", name), .args, value = TRUE)
+  if (length(hit)) sub(sprintf("^--%s=", name), "", hit[length(hit)]) else default
+}
+
+# WHERE IT READS AND WRITES (2026-12-29). 07 gained --out-dir= so that a
+# cut-down trial run cannot overwrite a real site; 09 needs the same pair, or
+# the trial's figures and rows land on top of the real ones here instead.
+com_dir <- .arg("com-dir", file.path("spillover", "results", "community"))
 # A FOLDER OF ITS OWN (Anne Scharf, 2026-12-28). 08 and 09 wrote into the same
 # results/urban_arrival/, so a species figure and a community figure sat side
 # by side under names that differ only by a suffix, and the two scripts' tables
 # interleaved in one listing. They now have one folder each.
-out_dir <- file.path("spillover", "results", "urban_arrival_community")
+out_dir <- .arg("out-dir", file.path("spillover", "results", "urban_arrival_community"))
 cache_dir <- file.path(out_dir, "cache")   # the cached town outlines, for redraw
 # 07's per-species settlement table is NOT read any more: it fed the "which
 # species puts the virus over a town" panel, dropped on 2026-12-29 (Anne
@@ -145,6 +155,16 @@ cache_dir <- file.path(out_dir, "cache")   # the cached town outlines, for redra
 # 00_urban_functions.R, so the panel can come back without rebuilding anything.
 # 07's per-species, per-band, per-day contribution: the stacked bars
 contrib_file <- file.path(com_dir, "community_contribution.csv")
+# THE TWO TABLES PANEL E's PROBABILITY NEEDS (question 7.23, 2026-12-29). 07
+# writes them; a folder computed before it did simply has neither, and panel E
+# falls back to the summed-probability bars it drew until today.
+sp_patch_file <- file.path(com_dir, "community_species_patch.csv")
+patches_file  <- file.path(com_dir, "community_patches.csv")
+# 07's per-species, per-zone table. It stopped being read on 2026-12-29 with
+# the per-species curves; it is read again the same day because PANEL C is now
+# the class-level probability built from it (Anne Scharf). It has been written
+# since 2026-12-28, so this needs no new run of 07 - unlike panel E.
+sp_urban_file <- file.path(com_dir, "community_species_urban.csv")
 eu_file <- file.path("spillover", "data", "europe", "Europe.gpkg")
 
 # THE ONE VARIANT this script measures and draws: everything the model has
@@ -169,11 +189,6 @@ vunit <- c(kernel = "bird-equivalents", kernel_hsm = "bird-equivalents",
 n_patches <- 10L   # patches kept in the table
 n_bars    <- 8L    # bars drawn in the figure
 
-.args <- commandArgs(trailingOnly = TRUE)
-.arg  <- function(name, default) {
-  hit <- grep(sprintf("^--%s=", name), .args, value = TRUE)
-  if (length(hit)) sub(sprintf("^--%s=", name), "", hit[length(hit)]) else default
-}
 # REDRAW: see 08 - the figures again from the tables and rasters on disk, with
 # nothing measured and no table written (2026-12-28)
 redraw       <- "redraw" %in% .args
@@ -221,6 +236,13 @@ st <- if (file.exists(stats_file))
   data.table(site = character(), variant = character(), day = integer(),
              n_infectious = integer())
 ctrb   <- if (file.exists(contrib_file)) fread(contrib_file) else NULL
+spp    <- if (file.exists(sp_patch_file)) fread(sp_patch_file) else NULL
+suz    <- if (file.exists(sp_urban_file)) fread(sp_urban_file) else NULL
+pkey   <- if (file.exists(patches_file)) fread(patches_file) else NULL
+if (is.null(spp) || is.null(pkey))
+  message("  no community_species_patch.csv / community_patches.csv - panel E ",
+          "keeps the summed-probability bars; run 07 again to get the ",
+          "town-level probability (question 7.23)")
 if (is.null(ctrb))
   message("  no community_contribution.csv - the per-day species bars are left ",
           "empty; run 07 again to write it")
@@ -295,6 +317,7 @@ for (k in seq_len(nrow(sites))) {
   }
 
   head_r <- vector("list", length(days))
+  site_rows <- list()   # this site's measured rows, to find the day panel E speaks for
   for (vr in vrs) for (d in days) {
     f <- abs_file(cs, vr, d)
     if (!file.exists(f)) next
@@ -327,6 +350,7 @@ for (k in seq_len(nrow(sites))) {
     # losing the row: the absolute measurement is then also the headline one
     row_head <- if (is.null(row_prb)) copy(row_abs) else row_prb
     setnames(row_abs, paste0(names(row_abs), "_abs"))
+    site_rows[[length(site_rows) + 1]] <- length(arr) + 1L
     arr[[length(arr) + 1]] <- cbind(
       data.table(site = cs$site, variant = vr, day = d,
                  unit = if (is.null(row_prb)) unname(vunit[vr]) else unit_prob,
@@ -366,6 +390,38 @@ for (k in seq_len(nrow(sites))) {
           pr)
     }
   }
+  # PANEL E's TOWNS, RESOLVED INTO THIS WINDOW (question 7.23, 2026-12-29).
+  # Panel E no longer ranks the patches of `urban_patches_community.csv`: it
+  # ranks the town-level probabilities built from 07's per-species sums, whose
+  # `pid` belongs to 07's window and NOT to the one measured here. A pid is
+  # window-specific, so the two cannot be joined by id - they are joined by the
+  # patch's representative POINT, which is in 07's table. Without this the
+  # numbers drawn on the map were one ranking and the bars another, and the
+  # reader had no way to know.
+  townprob_v <- NULL; tp_rows <- NULL
+  tp_f <- file.path(cache_dir, sprintf("%s_townprob_%s.gpkg", tag(cs$site), ghsl_epoch))
+  if (!is.null(ctx) && !is.null(spp) && !is.null(pkey)) {
+    asite <- rbindlist(arr[unlist(site_rows)], fill = TRUE)
+    dd0 <- if (nrow(asite) && any(asite$mass_built > 0, na.rm = TRUE))
+      asite[which.max(mass_built), day] else max(days)
+    tp_rows <- patch_probs(sp_patch = spp[site == cs$site],
+                           patches = pkey[site == cs$site], day = dd0, n = n_bars)
+    if (!is.null(tp_rows) && nrow(tp_rows)) {
+      cl <- terra::cellFromXY(ctx$grid, cbind(tp_rows$lon, tp_rows$lat))
+      tp_rows[, pid_here := ifelse(is.na(cl), NA_integer_, ctx$patch_id[cl])]
+      pidh <- unique(tp_rows$pid_here[!is.na(tp_rows$pid_here)])
+      if (length(pidh)) {
+        townprob_v <- patch_polygons(ctx = ctx, pids = pidh)
+        dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+        if (!is.null(townprob_v) && length(townprob_v))
+          try(writeVector(townprob_v, tp_f, overwrite = TRUE), silent = TRUE)
+      }
+    }
+  } else if (file.exists(tp_f)) {
+    townprob_v <- try(vect(tp_f), silent = TRUE)
+    if (inherits(townprob_v, "try-error")) townprob_v <- NULL
+  }
+
   # THE TOWNS AS POLYGONS, so the bars of panel E can be marked on the map
   # (Anne Scharf, 2026-12-29). Every patch that reaches the table at any day of
   # this site is polygonised ONCE, while the context is still in memory, and
@@ -387,13 +443,19 @@ for (k in seq_len(nrow(sites))) {
   }
 
   figs[[length(figs) + 1]] <- list(cs = cs, outline = outline, days = days,
-                                   head_r = head_r, patches = patches_v)
+                                   head_r = head_r, patches = patches_v,
+                                   townprob = townprob_v)
   rm(ctx); gc(verbose = FALSE)
 }
 
 arr_file   <- file.path(out_dir, "urban_arrival_community.csv")
 first_file <- file.path(out_dir, "urban_first_day_community.csv")
 patch_file <- file.path(out_dir, "urban_patches_community.csv")
+# what panel E draws, as a table: one row per site, day and town
+# (question 7.23, 2026-12-29). Written only when 07 has left the two tables it
+# is built from; a folder without them has no such file and panel E falls back
+# to the summed-probability bars.
+tprob_file <- file.path(out_dir, "urban_town_probability.csv")
 
 if (redraw) {
   if (!file.exists(arr_file))
@@ -424,6 +486,41 @@ patch <- if (length(patch)) rbindlist(patch) else
              lon = numeric(), lat = numeric(), place = character())
 write_keyed(dt = patch, file = patch_file,
             keys = c("site", "variant"))
+
+# THE TOWN-LEVEL PROBABILITY, EVERY DAY AND EVERY TOWN (question 7.23). The
+# figure draws one day and the eight largest; the table keeps all of them, so
+# the text can quote a day the figure does not show. `p_pop` is what the bars
+# are - every bird of the community counted, as the maps count them - and
+# `p_one` the conservative reading beside it, one infectious bird per species.
+if (!is.null(spp) && !is.null(pkey)) {
+  tp_all <- rbindlist(lapply(unique(arr$site), function(sx) {
+    dys <- sort(unique(spp[site == sx, day]))
+    rbindlist(lapply(dys, function(dx) {
+      r <- patch_probs(sp_patch = spp[site == sx], patches = pkey[site == sx],
+                       day = dx, n = .Machine$integer.max)
+      if (is.null(r) || !nrow(r)) return(NULL)
+      cbind(data.table(site = sx, day = dx, rank = seq_len(nrow(r))), r)
+    }), fill = TRUE)
+  }), fill = TRUE)
+  if (nrow(tp_all))
+    write_keyed(dt = tp_all[, .(site, day, rank, pid, place, p_pop, p_one,
+                                n_species, dist_km, km2, people, lon, lat)],
+                file = tprob_file, keys = "site")
+}
+
+# WHAT PANEL C DRAWS, as a table (2026-12-29): the chance an infectious bird is
+# in a cell of each class, per site and day. Written whenever 07's per-species
+# zone table is on disk, which is independent of the patch tables above.
+if (!is.null(suz)) {
+  zp_all <- rbindlist(lapply(unique(arr$site), function(sx) {
+    z <- zone_probs(suz[site == sx])
+    if (is.null(z) || !nrow(z)) return(NULL)
+    cbind(data.table(site = sx), z)
+  }), fill = TRUE)
+  if (nrow(zp_all))
+    write_keyed(dt = zp_all, file = file.path(out_dir, "urban_zone_probability.csv"),
+                keys = "site")
+}
 }
 
 #-------------------------------------------------------------------------------
@@ -477,24 +574,45 @@ if (make_fig) for (fg in figs) {
     # the bars of that day, one colour each, and the same colours on the map of
     # that day (Anne Scharf, 2026-12-29): a reader should not have to match a
     # town name in a bar label against a shape in a 400 km window by eye.
+    # WHICH TOWNS THE MAP MARKS: panel E's, in panel E's order. When the
+    # town-level probability is available that is the ranking the bars use, so
+    # it must be the ranking the numbers on the map use too (2026-12-29 - until
+    # this, the map numbered the patches of the summed-probability table and
+    # the bars ranked something else, which made `1` on the map and `1` in the
+    # bars two different towns). Without those tables nothing changes: the old
+    # patch rows rank the bars and mark the map, exactly as before.
+    pp_dd <- if (!is.null(spp) && !is.null(pkey))
+      patch_probs(sp_patch = spp[site == cs$site], patches = pkey[site == cs$site],
+                  day = dd, n = n_bars) else NULL
+    use_prob <- !is.null(pp_dd) && nrow(pp_dd) > 0
     pt_dd <- patch[site == cs$site & day == dd &
                      variant == head_variant][seq_len(min(n_bars, .N))]
     pt_dd <- pt_dd[!is.na(pid)]
-    bar_cols <- patch_cols(nrow(pt_dd))
-    hi <- NULL; hi_pts <- NULL
-    if (nrow(pt_dd) && !is.null(fg$patches)) {
-      # one polygon per bar, in the bar's order, so colour i is bar i. A pid
-      # the cached layer does not hold (an older cache) simply has no polygon;
-      # its ring is still drawn.
-      keep <- match(pt_dd$pid, fg$patches$pid)
-      ok   <- !is.na(keep)
+    mk <- if (use_prob) pp_dd[, .(lon, lat)] else pt_dd[, .(lon, lat)]
+    bar_cols <- patch_cols(nrow(mk))
+    # the number written on the map is the bar's rank in panel E, so a reader
+    # looks the town up by number instead of matching two similar greens
+    # (Anne Scharf, 2026-12-29)
+    hi_labs <- if (nrow(mk))
+      data.frame(x = mk$lon, y = mk$lat,
+                 label = as.character(seq_len(nrow(mk))), col = bar_cols) else NULL
+    hi <- NULL
+    polys <- if (use_prob) fg$townprob else fg$patches
+    if (nrow(mk) && !is.null(polys) && length(polys)) {
+      # the polygon each marked town sits in, found by POINT and not by id:
+      # with the probability bars the ids come from 07's window (see above),
+      # and even without them this is the same answer. A town whose polygon is
+      # not in the cached layer keeps its bar and its number and has no outline.
+      pv  <- terra::vect(as.matrix(mk[, .(lon, lat)]), type = "points",
+                         crs = terra::crs(polys))
+      rel <- terra::relate(pv, polys, "within")
+      idx <- apply(rel, 1, function(z) if (any(z)) which(z)[1] else NA_integer_)
+      ok  <- !is.na(idx)
       if (any(ok)) {
-        hi <- fg$patches[keep[ok], ]
+        hi <- polys[idx[ok], ]
         hi$col <- bar_cols[ok]
       }
     }
-    if (nrow(pt_dd))
-      hi_pts <- data.frame(x = pt_dd$lon, y = pt_dd$lat, col = bar_cols)
 
     maps <- lapply(seq_along(days), function(j) {
       r <- fg$head_r[[j]]
@@ -503,7 +621,7 @@ if (make_fig) for (fg in figs) {
       # a day on which no species carries a weight has an all-zero surface and
       # no share: the panel says so rather than printing "NA %"
       urban_panel(r = r,
-                  title = sprintf("day %d%s\n%s", days[j],
+                  title = sprintf("Day %d%s\n%s", days[j],
                                   if (is.na(ad$n_infectious)) "" else
                                     sprintf(" · %d of %d species infectious",
                                             ad$n_infectious, ad$n_species),
@@ -516,7 +634,7 @@ if (make_fig) for (fg in figs) {
                   # would say the towns are the same every day, which is the
                   # one thing panel E does not claim
                   highlight = if (days[j] == dd) hi else NULL,
-                  highlight_pts = if (days[j] == dd) hi_pts else NULL,
+                  highlight_labs = if (days[j] == dd) hi_labs else NULL,
                   # the drawn surface is the arrival probability (2026-12-28),
                   # so the bar is a chance and its "1 in N" ticks mean what
                   # they say. The urban/built-up percentages in the panel
@@ -538,7 +656,21 @@ if (make_fig) for (fg in figs) {
       show_variant = FALSE,
       y_label = "% of the day's surface")
 
-    p_mass <- ggplot(melt(am, id.vars = "day",
+    # PANEL C IS A PROBABILITY (Anne Scharf, 2026-12-29): the chance an
+    # infectious bird is in a cell of each class, one line per class, the same
+    # quantity panel E gives per town. It replaces the summed arrival
+    # probability - "how much of the community is in town" - which was an
+    # expected number of occupied cells under a name that read like a chance.
+    # Those sums are untouched in urban_arrival_community.csv (mass_urban,
+    # mass_suburban, mass_rural, mass_built). A folder with no per-species
+    # table keeps the old panel.
+    zp <- if (!is.null(suz)) zone_probs(suz[site == cs$site]) else NULL
+    p_mass <- if (!is.null(zp) && nrow(zp)) zone_prob_curve(
+      zp = zp,
+      title = "The chance an infectious bird is in town",
+      subtitle = paste("every bird of the community counted, as the maps count",
+                       "them - the same quantity as panel E, by class"))
+    else ggplot(melt(am, id.vars = "day",
                           measure.vars = c("mass_urban", "mass_suburban"),
                           variable.name = "zone", value.name = "mass")[
                             , zone := factor(zone, levels = c("mass_urban", "mass_suburban"),
@@ -546,6 +678,9 @@ if (make_fig) for (fg in figs) {
                      aes(x = day, y = mass, linetype = zone)) +
       geom_line(linewidth = 0.8, colour = "#1b64be") +
       geom_point(size = 1.6, colour = "#1b64be") +
+      # THE SAME KEY AS PANEL B (Anne Scharf, 2026-12-29): the suburban
+      # line is "22" there too, so a reader learns the dashes once.
+      scale_linetype_manual(values = zone_linetypes[c("urban", "suburban")]) +
       scale_x_continuous(breaks = days) +
       labs(title = "How much of the community is in town",
            subtitle = "the same sums undivided",
@@ -583,7 +718,16 @@ if (make_fig) for (fg in figs) {
       labs(title = "How many people are under it",
            subtitle = "sum of P(cell) x people(cell) - NOT infections",
            x = "day post-infection",
-           y = "people, probability-weighted") +
+           # WHAT THE NUMBER IS (Anne Scharf, 2026-12-29: "what do the
+           # numbers mean, is it number of people?"). It is a head count,
+           # but an EXPECTED one: the surface summed is the chance at least
+           # one infectious bird of the community is in that cell that day,
+           # so sum(P x people) is the expected number of people who live in
+           # a cell an infectious bird reaches. "probability-weighted" named
+           # the arithmetic and not the quantity. Still NOT infections - the
+           # subtitle says so - and the level is as uncalibrated as the
+           # viraemia curves under it.
+           y = "expected # of people") +
       theme_minimal(base_size = 11) +
       theme(panel.grid.minor = element_blank(),
             plot.title = element_text(face = "bold", size = 12),
@@ -606,11 +750,30 @@ if (make_fig) for (fg in figs) {
     # - urban_patches_community.csv keeps every variant ever measured - drew
     # THAT variant's patches under this variant's title, and without the place
     # names, which only the rows measured since today carry.
-    p_patch <- patch_bars(
+    # PANEL E IS A PROBABILITY WHEN 07 HAS WRITTEN THE TWO TABLES FOR IT
+    # (question 7.23, 2026-12-29), and the summed-probability bars otherwise.
+    # The two are different quantities with the same towns in them, so the
+    # axis label and the subtitle both change with the panel - a bar that runs
+    # to 3.56 and a bar that runs to 94 % must never be mistaken for each
+    # other in two versions of the same figure.
+    p_patch <- if (use_prob) patch_prob_bars(
+      pp = pp_dd, cols = patch_cols(nrow(pp_dd)),
+      title = sprintf("The chance an infectious bird is in a town, day %d", dd),
+      subtitle = paste("every bird of the community counted, as the maps count",
+                       "them (eBird index) - given the wetland community is infected"),
+      x_label = "probability an infectious bird is in the town")
+    else patch_bars(
       pt = pt_dd, cols = bar_cols,
       title = sprintf("The urban and suburban areas holding most, day %d", dd),
-      subtitle = sprintf("each bar's colour rings that town on the day %d map", dd),
-      unit_label = if (on_prob) "summed arrival probability" else
+      subtitle = sprintf("each bar's colour outlines that town on the day %d map", dd),
+      # NOT A CHANCE, AND IT CAN EXCEED 1 (Anne Scharf, 2026-12-29, asking
+      # whether Rotterdam really had "over 3 % change that it arrives"). The
+      # bar is sum over the patch's cells of P(cell): Rotterdam is 1413 cells
+      # and its day-3 bar is 3.56, while the single most likely km2 in it
+      # carries 0.0155. "summed arrival probability" was true and read as a
+      # percentage. The patch-level chance that the virus is SOMEWHERE in the
+      # town is a different quantity that nothing computes - question 7.23.
+      unit_label = if (on_prob) "Σ probability over the town's cells" else
         unname(vunit[head_variant]))
 
     p_maps <- wrap_plots(maps, nrow = 1, guides = "collect")
@@ -637,9 +800,9 @@ if (make_fig) for (fg in figs) {
           "zoomed to the box holding 99 %% of the surface; blue outlines = urban and ",
           "suburban (GHS-SMOD %d); the colour bar is 07's FIXED range, so these panels ",
           "and 07's are the same colours\n",
-          "the coloured rings on ONE map are panel E's bars: each town in its own ",
+          "the coloured outlines on ONE map are panel E's bars: each town in its own ",
           "colour, on the day the bars are drawn for. A town further out than the ",
-          "zoomed box has a bar and no ring\n",
+          "zoomed box has a bar and no outline\n",
           "degree of urbanisation (GHS-SMOD, the EU/UN DEGURBA standard): urban = ",
           "SMOD 30 (urban centre), suburban = 21-23 (urban cluster), rural = 12-13. ",
           "Classes 10 (water) and 11 (very low density) are in no class\n",

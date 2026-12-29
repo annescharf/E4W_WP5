@@ -104,7 +104,12 @@ Unchanged by the new aim — these are properties of the delivered kernels.
 Carried over from the first build; each is an assistant default that changes a
 number. **On 2026-12-28 Anne Scharf was asked about all of them and answered
 every one** — the fourteen that are settled are in `answered_questions.md`, and
-these six are what the answers left open. Full text and measurements of the
+these are what the answers left open. The count has grown since: **six** on
+2026-12-28, then 7.22 and 7.23, both opened on 2026-12-29 by looking at what
+the scripts print and draw rather than at what they compute. **7.23 was
+answered the same day it was opened** and has moved to
+`answered_questions.md`, leaving three loose ends at the end of this file; the
+rows below are the seven that are still open. Full text and measurements of the
 first build's versions are in the archive.
 
 | # | | Assumption | Status under the new aim |
@@ -121,6 +126,30 @@ first build's versions are in the archive.
 
 ## Loose ends of answered questions
 
+
+- **From 7.23 (2026-12-29).** The town-level and class-level probabilities
+  **saturate**. Five species already put Haringvliet's day-3 rural class at
+  100.0 %, suburban at 97.9 % and urban at 95.7 %, and the Randstad town at
+  94 %; with the full community all three classes will pin to the top on the
+  peak days and panel C will separate only the early and late ones. True of a
+  community of hundreds of birds 12 km from the Randstad, and useless as a
+  discriminator. Nothing is decided about it. If it has to discriminate, the
+  candidates are a log axis on 1 − p, or drawing `p_one` (one infectious bird
+  per species, the conservative reading, already in
+  `urban_town_probability.csv`) beside it. **Whether it even matters is not
+  known until 07 has been re-run with the full community** — every number above
+  is from a five-species trial.
+- **From 7.23 (2026-12-29).** The same built-up patch is named **Rotterdam** by
+  `patch_rows()` (from its peak-probability cell) and **The Hague** by 07's new
+  `community_patches.csv` (from its most populous cell). One Randstad polygon,
+  two names, in two tables of the same folder, and panel E and the old patch
+  table now disagree on the figure. Nobody has chosen the rule.
+- **From 7.23 (2026-12-29).** 10's urban half draws **neither** new quantity:
+  it measures only the finished community surface, and both probabilities need
+  per-species zone and patch sums. Its panel C was renamed to `expected # of
+  1 km cells with an infectious bird` and its panel E keeps the summed bars. So
+  the show case and the community figures answer two different questions under
+  the same panel letters.
 Each of these left behind a smaller question that outlived it, and this is the
 only place those are collected, so that closing a row never quietly closes its
 residue too. **Most of the rows they came from are answered and live in

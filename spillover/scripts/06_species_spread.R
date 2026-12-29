@@ -957,8 +957,8 @@ figure_maps <- function(i, cs, sti) {
                    # the weight the panel is DRAWN with, not the bird-days one
                    # (2026-12-28): a panel must name the number it shows
                    if (grepl("viremia", vr))
-                     sprintf("day %d (P x f = %.3f)", d, cs$w_p[d]) else
-                     sprintf("day %d", d)),
+                     sprintf("Day %d (P x f = %.3f)", d, cs$w_p[d]) else
+                     sprintf("Day %d", d)),
             lims, win, mark_start = (j == 1), centre = cs$centre)
     })
     # ONE LEGEND PER FIGURE (Anne Scharf, 2026-12-27): with the scale fixed,
@@ -1061,7 +1061,7 @@ figure_roost <- function(i, cs, sti) {
       d <- have[j]
       panel(rl_all[[vr]][[d]],
             paste0(if (j == 1) paste0(vrs[[vr]], "\n") else "",
-                   sprintf("end of day %d", d)),
+                   sprintf("End of day %d", d)),
             cm$lims, cm$win, mark_start = (j == 1), centre = cs$centre,
             # the roost surfaces carry no viraemic weight at all, so this is
             # where the BIRD sleeps - the same wording as rows 1-2 of the maps

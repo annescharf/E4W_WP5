@@ -404,11 +404,41 @@ patch_polygons <- function(ctx, pids) {
 
 # ONE COLOUR PER BAR, and the same colour on the map. A qualitative palette, not
 # a sequential one: the bars are places, not a quantity, and their ORDER already
-# says which holds most. "Dark 3" is saturated enough to be seen as a thin
-# outline over the map's yellow-to-black surface.
-patch_cols <- function(n) {
+# says which holds most.
+#
+# THEY MUST NOT BE COLOURS OF THE MAP ITSELF (Anne Scharf, 2026-12-29: "choose a
+# set of colors that do not overlap with the probability scale of the maps").
+# "Dark 3", the palette until today, is a general-purpose qualitative set and
+# half of it - its reds, oranges and purples - is also the magma ramp, so a
+# ringed town could be read as a value of the surface it sits on.
+#
+# These eight were CHOSEN BY MEASURING, not by eye: candidates were drawn from
+# the cool half of the HCL wheel (hue 110-230, the greens, teals and cyans,
+# which magma does not enter at all) at MIDDLE LIGHTNESS ONLY, and from those,
+# eight were picked greedily to be as far apart from each other as possible in
+# CIE Lab, subject to staying at least 25 units from every colour of the magma
+# ramp, 26 from grey95 / grey45 / red / white / black (the NA fill, the
+# coastline, the start cross) and 45 from #1b64be, the blue the urban outlines
+# are drawn in. The set that came out is 30.3 apart internally, 33.3 from the
+# nearest magma colour and 48.7 from the outline blue.
+#
+# WHY LIGHTNESS IS FENCED IN (Lab L 52-81). The first set this method produced
+# included a dark green and a dark teal, and those two towns vanished where the
+# surface is near its maximum, which is black - exactly the part of the map a
+# reader is looking at. A patch outline has to be legible over the whole ramp,
+# pale yellow to black, so none of these is dark and none is near-white. Light
+# to dark carries no meaning here: the bar's POSITION says which patch holds
+# most.
+#
+# Past eight, the colours are interpolated through the same set, which is a
+# compromise - 09 and 10 draw at most `n_bars` = 8 bars, and patch_rows() keeps
+# ten rows in the table for the record, not for the figure.
+patch_palette <- c("#2DC000", "#3DC9FF", "#348B60", "#00DF90",
+                   "#00E0DB", "#588A00", "#008A96", "#8FCB79")
+patch_cols <- function(n, palette = patch_palette) {
   if (n < 1) return(character(0))
-  grDevices::hcl.colors(n = max(n, 2), palette = "Dark 3")[seq_len(n)]
+  if (n <= length(palette)) return(palette[seq_len(n)])
+  grDevices::colorRampPalette(palette)(n)
 }
 
 #-------------------------------------------------------------------------------
@@ -430,17 +460,33 @@ urban_outline <- function(ctx) {
 # saying what is 1 in a million was the state of every figure in this project
 # until 2026-12-27; prob_fill_name() has existed for it all along.
 # `highlight`: a SpatVector of patch polygons with a `col` column, drawn in that
-# colour over the map, and `highlight_pts` a data.frame of x, y and col - the
-# same patches' peak cells, marked with a ring of the same colour (2026-12-29). A town
-# can be a handful of 1 km cells in a 400 km window, where an outline alone is
-# invisible - the dot is what the eye finds, the outline is what it then reads.
-# They are drawn one polygon at a time, with the colour as a CONSTANT and not as
-# an aesthetic, so this adds no second colour scale to a panel that already has
-# the probability fill.
+# colour over the map. They are drawn one polygon at a time, with the colour as
+# a CONSTANT and not as an aesthetic, so this adds no second colour scale to a
+# panel that already has the probability fill.
+#
+# THE RING IS GONE (Anne Scharf, 2026-12-29: "In the map, highlighting the
+# polygon is enough, remove the circle"). Each highlighted town also carried a
+# ring on its peak cell, added that morning on the argument that an outline
+# alone is invisible for a town a few cells across; with the patch colours now
+# chosen to be nowhere near the map's palette, the outline carries it on its
+# own, and two marks per town cluttered a panel that already has the start
+# cross and the blue settlement outlines. `highlight_pts` is kept, unused by
+# every caller, so the ring is one argument away if a very wide window needs
+# it again.
 urban_panel <- function(r, title, lims, win, outline = NULL, land = NULL,
                         centre = NULL, mark_start = FALSE,
                         fill_name = prob_fill_name(),
-                        highlight = NULL, highlight_pts = NULL) {
+                        highlight = NULL, highlight_pts = NULL,
+                        # x, y, label (and col): the rank of each highlighted
+                        # patch, written on the map in a small white box, so a
+                        # bar of panel E is found by its number and not by
+                        # matching one green against another (2026-12-29)
+                        highlight_labs = NULL,
+                        # the colour of sea, out-of-range and exactly-zero
+                        # cells; passed straight to scale_fill_prob(), and
+                        # grey95 project-wide since 2026-12-29 (Anne Scharf) -
+                        # the reasoning is in scale_fill_prob()
+                        na_value = "grey95") {
   # CROP BEFORE DRAWING. geom_spatraster thins the WHOLE raster to `maxcell`
   # before coord_sf() zooms, so a zoomed panel of a 4-million-cell surface was
   # drawn at 4-5 km, not 1 km, and the near-source structure - the point of the
@@ -449,7 +495,7 @@ urban_panel <- function(r, title, lims, win, outline = NULL, land = NULL,
   p <- ggplot2::ggplot() +
     tidyterra::geom_spatraster(data = log10(terra::ifel(r <= 0, NA, r)),
                                maxcell = 5e5) +
-    scale_fill_prob(lims = lims, name = fill_name)
+    scale_fill_prob(lims = lims, name = fill_name, na_value = na_value)
   if (!is.null(land))
     p <- p + tidyterra::geom_spatvector(data = land, fill = NA, colour = "grey45",
                                         linewidth = 0.15)
@@ -458,9 +504,30 @@ urban_panel <- function(r, title, lims, win, outline = NULL, land = NULL,
                                         colour = "#1b64be", linewidth = 0.3)
   if (!is.null(highlight) && nrow(highlight))
     for (i in seq_len(nrow(highlight)))
+      # 0.9, up from 0.7 the same day: the ring beside it is gone, so the
+      # outline is now the only mark a highlighted town carries
       p <- p + tidyterra::geom_spatvector(data = highlight[i, ], fill = NA,
                                           colour = highlight$col[i],
-                                          linewidth = 0.7)
+                                          linewidth = 0.9)
+  if (!is.null(highlight_labs) && nrow(highlight_labs))
+    # a white box behind the number: the surface runs from pale yellow to
+    # black, and bare text disappears into one end of it or the other.
+    # THE NUMBER ITSELF IS BLACK (Anne Scharf, 2026-12-29). It was in the
+    # patch's own colour, to tie it to its bar; but the colours are light by
+    # construction - they have to read over the dark end of the ramp - and
+    # light text in a small white box is the one place that backfires. The
+    # outline beside it still carries the colour, and `col` is left in the
+    # frame for a caller that wants it.
+    p <- p + ggplot2::annotate(
+      geom = "label", x = highlight_labs$x, y = highlight_labs$y,
+      label = highlight_labs$label, colour = "black",
+      # no `label.size`: this ggplot2 warns "Ignoring unknown parameters" for
+      # it on an annotate() layer, and the box needs no border anyway
+      # 3.4, not 2.5 (Anne Scharf, 2026-12-29): at 2.5 the rank is hard to read
+      # on a 400 km window printed a page wide
+      fill = "white", alpha = 0.85, size = 3.4, fontface = "bold",
+      label.padding = ggplot2::unit(0.08, "lines"),
+      label.r = ggplot2::unit(0.08, "lines"))
   if (!is.null(highlight_pts) && nrow(highlight_pts))
     # a white ring UNDER the coloured one: the surface runs from pale yellow to
     # black, and a single ring disappears into one end of it or the other
@@ -502,9 +569,27 @@ urban_panel <- function(r, title, lims, win, outline = NULL, land = NULL,
 # measures ONE variant, so a legend naming it was a legend with one entry and a
 # label nobody outside the code reads. `y_label` names the y axis, which was
 # NULL in every panel of 08 and 09 until that day.
+# THE LINETYPES ARE THE PROJECT'S, NOT ggplot2's (Anne Scharf, 2026-12-29).
+# Its default discrete set is solid, "22", "42" - two dash patterns differing
+# only in dash length, so suburban and rural were one line at panel size. The
+# suburban dash is "22", the SAME pattern the amount-in-town panel beside this
+# one draws its suburban line with, so a reader carries one key across the two
+# panels; rural is dotted, which cannot be mistaken for either.
+#
+# `caption` CAN BE TURNED OFF: NULL leaves it out, for the deliverable figures,
+# where the explanation belongs in the LaTeX figure legend and would otherwise
+# be printed twice in two typefaces (Anne Scharf, 2026-12-29). The pipeline's
+# own figures are read on their own and keep it.
+zone_linetypes <- c(urban = "solid", suburban = "22", rural = "dotted")
+zone_caption <- paste0(
+  "grey lines: the share of the day's surface at which a town counts as reached ",
+  "(0.1, 1, 5 and 10 %).\n",
+  "There is no arrival date - only the first day the URBAN curve passes a line, ",
+  "and whether it stays above it.")
 zone_curve <- function(arr, levels = urban_levels, title, subtitle,
                        variant_labels = NULL, show_variant = TRUE,
-                       y_label = NULL) {
+                       y_label = NULL, caption = zone_caption,
+                       linetypes = zone_linetypes) {
   pl <- data.table::melt(
     data = arr, id.vars = c("variant", "day"),
     measure.vars = c("share_urban", "share_suburban", "share_rural"),
@@ -537,13 +622,26 @@ zone_curve <- function(arr, levels = urban_levels, title, subtitle,
     ggplot2::geom_point(size = 1.6) +
     ggplot2::scale_x_continuous(breaks = sort(unique(pl$day))) +
     ggplot2::scale_y_continuous(labels = function(v) paste0(v, " %")) +
+    # see zone_linetypes above
+    ggplot2::scale_linetype_manual(values = linetypes[zone_labels]) +
     # `colour` is named only when there IS a colour aesthetic: passing the label
     # without it makes ggplot warn "Ignoring unknown labels" on every panel
     ggplot2::labs(title = title, subtitle = subtitle, x = "day post-infection",
                   y = y_label,
                   colour = if (show_variant) "variant" else NULL,
                   linetype = "degree of urbanisation",
-                  caption = "grey lines: the \"reached\" levels, read against the URBAN share") +
+                  # SAYS WHAT THE GREY LINES ARE (Anne Scharf, 2026-12-29: "I
+                  # do not understand that line, what is 'reached' levels?").
+                  # It used to say 'the "reached" levels', which names a
+                  # convention of ours without explaining it. They are the four
+                  # thresholds of `urban_levels`: the model gives a probability
+                  # surface and so has no arrival date, and "the virus has
+                  # reached a town" is only defined once a share is stated
+                  # (0.1 % is the headline, question 5.5). first_day_table()
+                  # reports the first day the URBAN curve passes each, which is
+                  # why they are read against that curve and not the other two.
+                  # The default is `zone_caption` above; NULL leaves it out.
+                  caption = caption) +
     ggplot2::theme_minimal(base_size = 11) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
                    legend.position = "right",
@@ -680,7 +778,7 @@ contribution_bars <- function(contrib, top_n = 8, title, subtitle,
   # an ORDERED factor, not sprintf: facetting on the character vector sorts the
   # panels alphabetically, so past 9 days it reads Day 1, Day 10, Day 2
   d[, day_f := factor(day, levels = sort(unique(day)),
-                      labels = sprintf("day %d", sort(unique(day))))]
+                      labels = sprintf("Day %d", sort(unique(day))))]
   lv   <- c(top, if (n_other > 0) olab)
   d[, who_f := factor(who_f, levels = lv)]
   cols <- stats::setNames(
@@ -704,6 +802,162 @@ contribution_bars <- function(contrib, top_n = 8, title, subtitle,
                    plot.subtitle = ggplot2::element_text(size = 8.5, colour = "grey30"))
 }
 
+# THE SAME QUESTION OF A WHOLE CLASS: "is an infectious bird in an urban cell
+# ANYWHERE?" (Anne Scharf, 2026-12-29, choosing it over the summed arrival
+# probability panel C drew until then)
+#
+# Built exactly like the town-level probability below, from 07's per-species
+# table `community_species_urban.csv`, which has been written since 2026-12-28
+# and needs no new run: `mass_urban` is one species' own (normalised) surface
+# summed over the urban cells of the window, so (P x f) x mass is the chance
+# that species has an infectious bird in SOME urban cell that day - its cells
+# are mutually exclusive for one bird - and the eBird index A(s) enters as the
+# exponent, as 07's maps count birds.
+#
+# THE THREE CLASSES ARE SEPARATE LINES (not urban + suburban as one): the
+# gradient from rural to urban is the point of the figure, and the union hides
+# it. The linetypes are panel B's, so the two panels share one key.
+#
+# WHAT TO WATCH: this saturates. Five species already put Haringvliet's day-3
+# rural class at 100.0 % and urban at 95.7 %; with the full community all three
+# classes will pin to the top on the peak days and the panel will separate only
+# the early and late days. That is a true statement about a community of
+# hundreds of birds a few km from the Randstad, but if it has to discriminate,
+# the alternatives are a log axis on 1 - p, or drawing `p_one` (one infectious
+# bird per species) beside it.
+zone_probs <- function(su) {
+  if (is.null(su) || !nrow(su)) return(NULL)
+  need <- c("epi_weight_prob", "abundance", "mass_urban", "mass_suburban", "mass_rural")
+  if (!all(need %in% names(su))) return(NULL)
+  pz <- function(m, a) 1 - (1 - pmin(m, 1))^a      # one species, A(s) birds
+  su[, .(urban    = 1 - prod(1 - pz(epi_weight_prob * mass_urban,    abundance)),
+         suburban = 1 - prod(1 - pz(epi_weight_prob * mass_suburban, abundance)),
+         rural    = 1 - prod(1 - pz(epi_weight_prob * mass_rural,    abundance)),
+         n_species = .N), by = day][order(day)]
+}
+
+zone_prob_curve <- function(zp, title, subtitle, y_label = "probability",
+                            linetypes = zone_linetypes) {
+  if (is.null(zp) || !nrow(zp))
+    return(ggplot2::ggplot() + ggplot2::theme_void() +
+             ggplot2::labs(title = title,
+                           subtitle = "no per-species table - run 07 again"))
+  pl <- data.table::melt(zp, id.vars = "day",
+                         measure.vars = zone_labels,
+                         variable.name = "zone", value.name = "p")
+  pl[, zone := factor(zone, levels = zone_labels)]
+  ggplot2::ggplot(pl, ggplot2::aes(x = day, y = p, linetype = zone)) +
+    ggplot2::geom_line(linewidth = 0.8, colour = "#1b64be") +
+    ggplot2::geom_point(size = 1.6, colour = "#1b64be") +
+    ggplot2::scale_linetype_manual(values = linetypes[zone_labels]) +
+    ggplot2::scale_x_continuous(breaks = sort(unique(pl$day))) +
+    ggplot2::scale_y_continuous(limits = c(0, 1),
+                                labels = function(v) paste0(100 * v, " %")) +
+    ggplot2::labs(title = title, subtitle = subtitle, x = "day post-infection",
+                  y = y_label, linetype = "degree of urbanisation") +
+    ggplot2::theme_minimal(base_size = 11) +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
+                   legend.position = "right",
+                   plot.title = ggplot2::element_text(face = "bold", size = 11),
+                   plot.subtitle = ggplot2::element_text(size = 8.5, colour = "grey30"))
+}
+
+# A TOWN-LEVEL PROBABILITY, AND WHY IT NEEDS ITS OWN TABLE (question 7.23,
+# 2026-12-29)
+#
+# patch_bars() draws a SUM: the community surface added up over a town's cells,
+# which leaves the 0-1 scale (Rotterdam, day 3: 3.56 over 1 413 cells) and was
+# read as a percentage. The chance that the virus is SOMEWHERE in a town cannot
+# be recovered from that sum - adding cells double-counts the species, and
+# multiplying (1 - p) over cells assumes the cells are independent, which they
+# are not: one bird is in exactly one cell.
+#
+# It has to be built PER SPECIES, which is why 07 writes
+# `community_species_patch.csv`:
+#
+#   z_s    this species' own (normalised) surface summed over the patch. Its
+#          cells ARE mutually exclusive for one bird, so this is a probability.
+#   a_s  = P(s) x f(s,d) x z_s   the chance species s has an infectious bird
+#          somewhere in that town that day.
+#
+# and the two readings of the community, which differ only in whether the
+# eBird index is used as a bird count:
+#
+#   p_one = 1 - prod_s (1 - a_s)              one infectious bird per species
+#   p_pop = 1 - prod_s (1 - (1 - (1-a_s)^A_s))  A_s birds each, as the MAPS
+#                                               count them (07's `pow`)
+#
+# p_one is the bar and p_pop the diamond beside it, because A_s is a RELATIVE
+# index and not a head count: used as an exponent it saturates - Haringvliet's
+# Randstad patch is 6 % on the bar and 94 % on the diamond with five species -
+# so a chart of p_pop alone would say "certain" for every town that matters and
+# rank nothing. Drawing both puts the abundance assumption on the page instead
+# of inside it.
+patch_probs <- function(sp_patch, patches, day, n = 8L) {
+  # `..day` would be data.table's up-one-frame operator and the argument is
+  # called `day` like the column: take the subset with the argument renamed
+  d0 <- day
+  x <- sp_patch[day == d0]
+  if (!nrow(x)) return(NULL)
+  x <- data.table::copy(x)
+  x[, a := pmin(epi_weight_prob * z, 1)]
+  P <- x[, .(p_one = 1 - prod(1 - a),
+             p_pop = 1 - prod(1 - (1 - (1 - a)^abundance)),
+             n_species = .N), by = pid]
+  P <- merge(P, patches, by = "pid", all.x = TRUE)
+  # ordered by what is DRAWN, which is p_pop since 2026-12-29
+  data.table::setorder(P, -p_pop)
+  P[seq_len(min(n, .N))]
+}
+
+# the same bars as patch_bars(), on the probability of patch_probs()
+patch_prob_bars <- function(pp, cols = NULL, title, subtitle,
+                            x_label = "probability an infectious bird is in the town") {
+  if (is.null(pp) || !nrow(pp))
+    return(ggplot2::ggplot() + ggplot2::theme_void() +
+             ggplot2::labs(title = title,
+                           subtitle = "no species reaches an urban or suburban cell"))
+  pp <- data.table::copy(pp)
+  if (!"place" %in% names(pp)) pp[, place := NA_character_]
+  pp[, where := data.table::fifelse(
+    is.na(place) | place == "",
+    sprintf("%.2f %s %.2f %s", abs(lon), ifelse(lon < 0, "W", "E"),
+            abs(lat), ifelse(lat < 0, "S", "N")), as.character(place))]
+  pp[, lab := sprintf("%d · %s\n%.0f km away%s", seq_len(.N), where, dist_km,
+                      ifelse(is.na(people), "",
+                             sprintf(", %s people",
+                                     format(round(people), big.mark = " "))))]
+  # THE BARS ARE p_pop (Anne Scharf, 2026-12-29: "lets just use the population
+  # values (diamonds). but substitute the diamonds for bars ... it is a clearer
+  # message"). Until that moment the bar was p_one and p_pop a diamond beside
+  # it; two quantities in one panel asked the reader to hold both, and the one
+  # the MAPS count is p_pop. p_one is still computed and still in the returned
+  # table - it is the conservative reading, one infectious bird per species -
+  # and it is what to fall back on if the saturation below becomes a problem.
+  g0 <- if (!is.null(cols)) {
+    pp[, col := cols[seq_len(.N)]]
+    ggplot2::ggplot(pp, ggplot2::aes(x = stats::reorder(lab, p_pop), y = p_pop,
+                                     fill = stats::reorder(lab, p_pop))) +
+      ggplot2::geom_col(width = 0.7) +
+      ggplot2::scale_fill_manual(values = stats::setNames(pp$col, pp$lab),
+                                 guide = "none")
+  } else
+    ggplot2::ggplot(pp, ggplot2::aes(x = stats::reorder(lab, p_pop), y = p_pop)) +
+      ggplot2::geom_col(fill = "#1b64be", width = 0.7)
+  g0 +
+    ggplot2::coord_flip() +
+    ggplot2::scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25),
+                                labels = function(v) paste0(100 * v, " %"),
+                                expand = ggplot2::expansion(mult = c(0, 0))) +
+    ggplot2::labs(title = title, subtitle = subtitle, x = NULL, y = x_label) +
+    ggplot2::theme_minimal(base_size = 11) +
+    ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
+                   panel.grid.minor = ggplot2::element_blank(),
+                   axis.text.y = ggplot2::element_text(size = 8),
+                   plot.title = ggplot2::element_text(face = "bold", size = 11),
+                   plot.subtitle = ggplot2::element_text(size = 8.5, colour = "grey30"))
+}
+
 # the top patches of one day, as a bar chart
 # `cols`: one colour per bar, in the table's own order, which is the colour the
 # same patch is drawn in on the map (2026-12-29). NULL keeps the old single
@@ -723,9 +977,20 @@ patch_bars <- function(pt, title, subtitle, unit_label, cols = NULL) {
     sprintf("%.2f %s %.2f %s", abs(lon), ifelse(lon < 0, "W", "E"),
             abs(lat), ifelse(lat < 0, "S", "N")),
     as.character(place))]
+  # NUMBERED, 1 = the patch holding most (Anne Scharf, 2026-12-29: "the colors
+  # used in E cannot be told appart, it is difficult now to identify which is
+  # which on the map"). Eight colours that all avoid the map's own palette are
+  # necessarily eight shades of the same cool quarter of the wheel, so colour
+  # alone could not carry the matching. The number does: the same one is drawn
+  # on that town's outline on the map (patch_labels() -> urban_panel()).
+  # Colour now groups rather than identifies, and the figure survives greyscale
+  # printing and colour blindness, which it did not before.
+  #
+  # The rows arrive in mass order - patch_rows() sorts them - so the row index
+  # IS the rank, and the bars are drawn in that order too.
   # two patches can take the same name (a town split by a gap in the mask):
   # the distance on the second line keeps the bars apart
-  pt[, lab := sprintf("%s\n%.0f km away%s", where, dist_km,
+  pt[, lab := sprintf("%d · %s\n%.0f km away%s", seq_len(.N), where, dist_km,
                       ifelse(is.na(people), "",
                              sprintf(", %s people",
                                      format(round(people), big.mark = " "))))]

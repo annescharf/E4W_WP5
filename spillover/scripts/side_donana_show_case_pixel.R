@@ -14,6 +14,22 @@
 ###   edited by hand afterwards. Run it to reproduce or revise the choice, not
 ###   as part of a run.
 ###
+###   TWO SETS OF SIX SINCE 2026-12-29, written into the same file and marked
+###   by the column `species_set`; 10 is run on one of them with
+###   --species-set= (default A). Each set gets its OWN pixel and week, chosen
+###   by the same rule (Anne Scharf, 2026-12-29).
+###     A  "present at Donana": the recommended bird of each movement type,
+###        with the fallback where it is absent. The set that was in the file
+###        before a second one existed, and 10's default.
+###     B  "the movement types, as named": Gyps fulvus, Gelochelidon nilotica,
+###        Turdus merula, Circus aeruginosus, Pernis apivorus, Ardeola
+###        ralloides (Anne Scharf, 2026-12-29), verbatim and with no fallback.
+###        Pernis apivorus is kept although it is at one pixel of the polygon,
+###        and is EXEMPT from the co-occurrence test, so B's pixel is chosen by
+###        its other five. The show-case abundances are invented (10's case 4),
+###        so the set says something about movement and fidelity, not about who
+###        is at Donana; 07 is the script that measures a real community.
+###
 ###   WHAT IT DOES, in two halves.
 ###
 ###   1. THE SPECIES. The six movement types of the synthetic design - long,
@@ -21,16 +37,21 @@
 ###      faithful roost - are matched to real species in
 ###      docs/synthetic_species_real_equivalents_Donana.md. That document picks
 ###      two per type over the Donana RAMSAR polygon; this script re-measures
-###      the same pool and checks whether the recommended one of each type is
-###      actually present together with the other five at a single pixel.
+###      the same pool and checks whether the species of each set is actually
+###      present together with the rest of its set at a single pixel.
 ###
 ###   2. THE PIXEL. Every 1 km cell whose centre lies inside the Ramsar polygon
 ###      of Donana (site 234) is tested with the four-source rule of
 ###      05_start_pixels.R - a fitted kernel, WNV infection parameters,
 ###      suitability > 0 and a weekly eBird index > 0 - for each week of
-###      June-August. The cells where ALL SIX pass at once, in the most weeks,
-###      are the candidates; among those the highest PROBA water share wins,
-###      then the largest number of the full candidate pool.
+###      June-August. The cells where ALL REQUIRED species of the set pass at
+###      once AND THAT HOLD SOME PROBA WATER are the candidates - the model is
+###      about a wetland pixel, so a dry cell is no candidate however many
+###      species are at it. Among them the most weeks wins, then the highest
+###      water share, then the largest number of the full candidate pool. A
+###      cell an earlier set already took is skipped, because 10 keys its
+###      folder and its stat tables by site + pixel and the two sets would
+###      overwrite each other.
 ###
 ###   WHY THE RAMSAR POLYGON AND NOT sample_areas.gpkg. The six species have to
 ###   be chosen from a pool, and the pool of
@@ -49,10 +70,14 @@
 ###       season, and no pixel can hold it together with the other five.
 ###     - With CALIDRIS CANUTUS in its place - the next-lowest fidelity of the
 ###       heavy-tail class (0.347 against 0.291) and the second pick of that
-###       cell in the equivalents document - all six co-occur in 21 pixels and
-###       4 weeks, 2023-07-26 to 2023-08-16.
-###     - The winner is cell 20403500, -6.337500 / 36.854167, water share 100 %,
-###       all six in each of the four weeks, 39.2 of the 53 present on average.
+###       cell in the equivalents document - all six of SET A co-occur in 21
+###       pixels and 4 weeks, 2023-07-26 to 2023-08-16.
+###     - Set A's winner is cell 20403500, -6.337500 / 36.854167, water share
+###       100 %, all six in each of the four weeks, 39.2 of the 53 present on
+###       average.
+###     - Set B's five required species are commoner than set A's, so it has a
+###       wider choice of cells; its winner is printed by the run and written
+###       into the CSV beside set A's. Pernis apivorus is not at it.
 ###
 ###   WHAT IT DOES NOT DO: it does not choose the week 10 runs on beyond writing
 ###   the first of the four into the CSV, and it does not touch 05's own start
@@ -72,13 +97,14 @@
 ###           spillover/results/epidemiology/wnv_epi_parameters_kernel_species.csv (03)
 ###           spillover/results/kernels/kernels_ranges.csv                   (04)
 ###   Output: spillover/data/show_case_setup.csv       what 10 reads (unless
-###             --no-write: then it only reports what it would have written)
+###             --no-write: then it only reports what it would have written).
+###             BOTH sets, six rows each, column `species_set` A or B
 ###           spillover/results/checks/donana_show_case_pool.csv
 ###             the 53, with movement class, fidelity and how much of the
 ###             polygon each covers
 ###           spillover/results/checks/donana_show_case_pixels.csv
-###             every pixel and week, how many of the six are there and which
-###             are missing
+###             every set, pixel and week, how many of the six are there, how
+###             many of the required ones, and which are missing
 ###
 ###   Options:
 ###     --months=6:8      the season
@@ -113,18 +139,46 @@ ranges_file   <- file.path("spillover", "results", "kernels", "kernels_ranges.cs
 setup_file    <- file.path("spillover", "data", "show_case_setup.csv")
 check_dir     <- file.path("spillover", "results", "checks")
 
-# THE SIX ROLES, and the species this script tries first. The order is the
-# order the roles are discussed in; `fallback` is the species to use when the
-# first is absent from the polygon, and both come from
-# docs/synthetic_species_real_equivalents_Donana.md.
-roles <- data.table(
-  role     = c("long step, low fidelity",   "long step, high fidelity",
-               "medium step, low fidelity", "medium step, high fidelity",
-               "heavy tail, low fidelity",  "heavy tail, high fidelity"),
-  species  = c("Gyps fulvus",   "Hydroprogne caspia", "Turdus merula",
-               "Ardea alba",    "Pernis apivorus",    "Gallinago gallinago"),
-  fallback = c(NA_character_,   "Larus audouinii",    "Ciconia ciconia",
-               "Circus aeruginosus", "Calidris canutus", "Ardeola ralloides"))
+# THE SIX ROLES, and TWO SETS OF SPECIES THAT FILL THEM (Anne Scharf,
+# 2026-12-29). The CSV carries both, one block of six rows each, marked by the
+# column `species_set`; 10 is run on one of them with --species-set=.
+# The role order is the order the roles are discussed in.
+#
+#   SET A - "present at Donana". The recommended bird of each movement type of
+#     docs/synthetic_species_real_equivalents_Donana.md, with `fallback` used
+#     where the first choice is absent from the polygon. This is the set the
+#     file held before a second one existed, and it is the DEFAULT of 10.
+#
+#   SET B - "the movement types, as named". The six Anne Scharf named on
+#     2026-12-29, taken verbatim and with no fallbacks. PERNIS APIVORUS is in
+#     it although it has an abundance index > 0 in one pixel of the 1 658 (it
+#     is why set A falls back to Calidris canutus): it is kept for its movement
+#     type and is EXEMPT from the co-occurrence test - `require_present =
+#     FALSE` - so set B's pixel is chosen by its other five. This costs
+#     nothing in 10, where the abundances of the show case are invented; it
+#     would matter in 07, which is the script that measures a real community.
+#
+# `require_present` is what the pixel search demands: a species with FALSE is
+# still flown, it just does not have to be at the pixel.
+roles_order <- c("long step, low fidelity",   "long step, high fidelity",
+                 "medium step, low fidelity", "medium step, high fidelity",
+                 "heavy tail, low fidelity",  "heavy tail, high fidelity")
+sets <- rbindlist(list(
+  data.table(
+    species_set     = "A",
+    role            = roles_order,
+    species         = c("Gyps fulvus",   "Hydroprogne caspia", "Turdus merula",
+                        "Ardea alba",    "Pernis apivorus",    "Gallinago gallinago"),
+    fallback        = c(NA_character_,   "Larus audouinii",    "Ciconia ciconia",
+                        "Circus aeruginosus", "Calidris canutus", "Ardeola ralloides"),
+    require_present = TRUE),
+  data.table(
+    species_set     = "B",
+    role            = roles_order,
+    species         = c("Gyps fulvus",       "Gelochelidon nilotica", "Turdus merula",
+                        "Circus aeruginosus", "Pernis apivorus",      "Ardeola ralloides"),
+    fallback        = NA_character_,
+    require_present = c(TRUE, TRUE, TRUE, TRUE, FALSE, TRUE))))
 
 # the class thresholds of the equivalents document, repeated here only to
 # report the pool - they decide nothing in this script
@@ -287,72 +341,121 @@ fwrite(pool, file.path(check_dir, "donana_show_case_pool.csv"))
 cat(sprintf("%d species pass somewhere in the polygon in months %s\n", nrow(pool), season))
 
 #-------------------------------------------------------------------------------
-# The six: the recommended species, with the fallback where it is absent
+# Each set in turn: the six species, then the pixel where they are together.
+# THE TWO SETS GET THEIR OWN PIXEL (Anne Scharf, 2026-12-29): the same rule is
+# run once per set, and the winners may be different cells and different weeks.
 
-chosen <- copy(roles)
-chosen[, used := species]
-for (i in seq_len(nrow(chosen))) {
-  px <- pool[species == chosen$species[i], pixels]
-  if (!length(px)) px <- 0L
-  cat(sprintf("  %-27s %-20s %5d pixels", chosen$role[i], chosen$species[i], px))
-  # "present at a usable number of cells": one pixel out of 1 658 is an absence,
-  # and a species that is in no cell the others are in cannot be in the set.
-  # The threshold is deliberately loose - it only has to catch a non-occurrence
-  if (px < 10L && !is.na(chosen$fallback[i])) {
-    chosen$used[i] <- chosen$fallback[i]
-    cat(sprintf("  -> too few: falling back to %s (%d pixels)",
-                chosen$fallback[i], pool[species == chosen$fallback[i], pixels]))
+taken <- integer(0)        # the cells the sets already picked, in set order
+
+pick_set <- function(s_id) {
+  chosen <- sets[species_set == s_id]
+  chosen[, used := species]
+  cat(sprintf("\n--- set %s ---\n", s_id))
+  for (i in seq_len(nrow(chosen))) {
+    px <- pool[species == chosen$species[i], pixels]
+    if (!length(px)) px <- 0L
+    cat(sprintf("  %-27s %-21s %5d pixels", chosen$role[i], chosen$species[i], px))
+    # "present at a usable number of cells": one pixel out of 1 658 is an
+    # absence, and a species that is in no cell the others are in cannot be in
+    # a set that demands co-occurrence. The threshold is deliberately loose -
+    # it only has to catch a non-occurrence
+    if (px < 10L && !is.na(chosen$fallback[i])) {
+      chosen$used[i] <- chosen$fallback[i]
+      cat(sprintf("  -> too few: falling back to %s (%d pixels)",
+                  chosen$fallback[i], pool[species == chosen$fallback[i], pixels]))
+    } else if (px < 10L && !chosen$require_present[i]) {
+      cat("  -> absent, kept for its movement type and exempt from the pixel test")
+    }
+    cat("\n")
   }
-  cat("\n")
+  six <- chosen$used
+  idx <- match(six, sp$species)
+  if (anyNA(idx)) stop("set ", s_id, ": these species are not in the pool at all: ",
+                       paste(six[is.na(idx)], collapse = ", "))
+  req <- which(chosen$require_present)       # who has to be AT the pixel
+
+  per <- rbindlist(lapply(weeks, function(k) {
+    m <- OK[[k]][, idx, drop = FALSE]
+    data.table(species_set = s_id, week = k, cell = cand$cell,
+               lon = cand$lon, lat = cand$lat,
+               wet_share_pct = cand$wet_share_pct, in_sample_area = cand$in_sample_area,
+               n_of_six = rowSums(m), n_of_required = rowSums(m[, req, drop = FALSE]),
+               n_of_pool = rowSums(OK[[k]]),
+               missing = apply(m, 1, function(q) paste(six[!q], collapse = "; ")))
+  }))
+  cat(sprintf("\nhow many of the %d required species are at a pixel in a week:\n",
+              length(req)))
+  print(per[, .(pixel_weeks = .N, pixels = uniqueN(cell)),
+            by = n_of_required][order(-n_of_required)])
+
+  full <- per[n_of_required == length(req)]
+  if (!nrow(full)) stop("set ", s_id, ": no pixel of the polygon holds the required ",
+                        "species in any week - widen the season, or change a species ",
+                        "in `sets`")
+  # THE START PIXEL IS A WETLAND PIXEL. The aim of the whole model is "one
+  # pixel of a wetland with a monofocal detection", so a cell with no PROBA
+  # water at all is not a candidate however many species are at it. Without
+  # this, set B - whose five required species are common and widespread -
+  # wins at a dry cell of the polygon with two more weeks.
+  full <- full[!is.na(wet_share_pct) & wet_share_pct > 0]
+  if (!nrow(full)) stop("set ", s_id, ": the required species are together only at ",
+                        "cells with no PROBA water")
+  # AND IT IS NOT A PIXEL ANOTHER SET ALREADY TOOK. The result folder and the
+  # keys of the stat tables of 10 are site + pixel (decision log, 2026-12-21),
+  # so two sets at one cell would overwrite each other's figures and rows.
+  if (length(taken)) full <- full[!cell %in% taken]
+  if (!nrow(full)) stop("set ", s_id, ": every candidate cell is already used by ",
+                        "another set")
+  best <- full[, .(weeks = .N, first_week = min(week), wet = wet_share_pct[1],
+                   in_sample_area = in_sample_area[1], lon = lon[1], lat = lat[1],
+                   n_pool = mean(n_of_pool)), by = cell]
+  setorder(best, -weeks, -wet, -n_pool)
+  cat(sprintf("\nall required together: %d pixel-weeks, %d pixels, weeks %s\n",
+              nrow(full), uniqueN(full$cell),
+              paste(sort(unique(full$week)), collapse = ", ")))
+  print(head(best, 10))
+  win <- best[1]
+  cat(sprintf("\nset %s chosen: cell %d at %.6f / %.6f, water %g %%, %d weeks from %s%s\n",
+              s_id, win$cell, win$lon, win$lat, win$wet, win$weeks, win$first_week,
+              if (isTRUE(win$in_sample_area)) ", inside sample_areas.gpkg" else
+                ", OUTSIDE sample_areas.gpkg"))
+  if (!isTRUE(win$in_sample_area))
+    warning("set ", s_id, ": the winning cell is not inside the hand-drawn Donana ",
+            "polygon - the show case would then sit outside the area 06-09 run on")
+
+  # the note column is for the reader of the CSV: why this bird and not the one
+  # the roles table names, or why a bird that is not at the pixel is in the set
+  px_used <- vapply(six, function(x) {
+    p <- pool[species == x, pixels]; if (length(p)) as.integer(p) else 0L }, 0L)
+  note <- rep("", nrow(chosen))
+  note[chosen$used != chosen$species] <-
+    paste0("replaces ", chosen$species[chosen$used != chosen$species],
+           ", which is absent from the polygon")
+  note[!chosen$require_present] <-
+    sprintf("kept for its movement type and exempt from the pixel test: present in %d of %d polygon pixels",
+            px_used[!chosen$require_present], nrow(cand))
+  out <- data.table(species_set = s_id, site = "Donana",
+                    lon = round(win$lon, 6), lat = round(win$lat, 6),
+                    cell = win$cell, week = win$first_week,
+                    species = six, role = chosen$role, note = note)
+  list(out = out, per = per)
 }
-six <- chosen$used
-idx <- match(six, sp$species)
-if (anyNA(idx)) stop("these species are not in the pool at all: ",
-                     paste(six[is.na(idx)], collapse = ", "))
+
+# in set order, A first: A keeps the cell it has had since 2026-12-29, and a
+# later set steps aside from it, not the other way round
+picked <- list()
+for (s_id in sort(unique(sets$species_set))) {
+  p <- pick_set(s_id)
+  taken <- c(taken, p$out$cell[1])
+  picked[[s_id]] <- p
+}
 
 #-------------------------------------------------------------------------------
-# The pixel: where all six are there at once, in the most weeks
+# Write what 10 reads: BOTH sets, one block of six rows each
 
-per <- rbindlist(lapply(weeks, function(k) {
-  m <- OK[[k]][, idx, drop = FALSE]
-  data.table(week = k, cell = cand$cell, lon = cand$lon, lat = cand$lat,
-             wet_share_pct = cand$wet_share_pct, in_sample_area = cand$in_sample_area,
-             n_of_six = rowSums(m), n_of_pool = rowSums(OK[[k]]),
-             missing = apply(m, 1, function(q) paste(six[!q], collapse = "; ")))
-}))
-fwrite(per, file.path(check_dir, "donana_show_case_pixels.csv"))
-cat("\nhow many of the six are at a pixel in a week:\n")
-print(per[, .(pixel_weeks = .N, pixels = uniqueN(cell)), by = n_of_six][order(-n_of_six)])
-
-full <- per[n_of_six == length(six)]
-if (!nrow(full)) stop("no pixel of the polygon holds all six in any week - ",
-                      "widen the season, or change a species in `roles`")
-best <- full[, .(weeks = .N, first_week = min(week), wet = wet_share_pct[1],
-                 in_sample_area = in_sample_area[1], lon = lon[1], lat = lat[1],
-                 n_pool = mean(n_of_pool)), by = cell]
-setorder(best, -weeks, -wet, -n_pool)
-cat(sprintf("\nall six together: %d pixel-weeks, %d pixels, weeks %s\n",
-            nrow(full), uniqueN(full$cell),
-            paste(sort(unique(full$week)), collapse = ", ")))
-print(head(best, 10))
-win <- best[1]
-cat(sprintf("\nchosen: cell %d at %.6f / %.6f, water %g %%, %d weeks from %s%s\n",
-            win$cell, win$lon, win$lat, win$wet, win$weeks, win$first_week,
-            if (isTRUE(win$in_sample_area)) ", inside sample_areas.gpkg" else
-              ", OUTSIDE sample_areas.gpkg"))
-if (!isTRUE(win$in_sample_area))
-  warning("the winning cell is not inside the hand-drawn Donana polygon: the show ",
-          "case would then sit outside the area 06-09 run on")
-
-#-------------------------------------------------------------------------------
-# Write what 10 reads
-
-out <- data.table(site = "Donana", lon = round(win$lon, 6), lat = round(win$lat, 6),
-                  cell = win$cell, week = win$first_week,
-                  species = six, role = chosen$role,
-                  note = ifelse(chosen$used == chosen$species, "",
-                                paste0("replaces ", chosen$species,
-                                       ", which is absent from the polygon")))
+fwrite(rbindlist(lapply(picked, `[[`, "per")),
+       file.path(check_dir, "donana_show_case_pixels.csv"))
+out <- rbindlist(lapply(picked, `[[`, "out"))
 if (do_write) {
   fwrite(out, setup_file)
   cat(sprintf("\nwritten: %s\n", setup_file))
@@ -360,3 +463,5 @@ if (do_write) {
   cat("\n--no-write: this is what would have gone into ", setup_file, "\n", sep = "")
 }
 print(out)
+cat("\n10 runs on ONE set: Rscript spillover/scripts/10_species_show_case_spread.R",
+    "--species-set=B\n")

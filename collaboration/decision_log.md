@@ -19,6 +19,388 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-29 — Anne Scharf · The urban panels answer a question in probabilities: the chance an infectious bird is in a town (panel E) and in each class of cell (panel C)
+
+**Decided.** Panel E of 09 is the **chance an infectious bird is in that town**
+on that day, one bar per town, and panel C is the **same quantity by class** —
+urban, suburban and rural as three separate lines, not urban and
+urban+suburban. Both count **every bird of the community**, with the eBird
+index `A(s)` as the exponent, exactly as 07's maps count them.
+
+**Why.** Asked of the Haringvliet figure, *"is there over 3% change that it
+arrives rotterdam?"*, the honest answer was that the bar was not a chance at
+all: it was the per-cell arrival probability **summed over the patch's 1 413
+cells**, 3.563, with the single most likely km² at 0.0155. The axis was
+relabelled the same hour, but a sum is not what a reader wants of a town, and
+a deliverable will be asked for the chance. The same applied to panel C, whose
+"summed arrival probability" is an expected number of occupied cells under a
+name that reads like a probability.
+
+**How it is built.** Per species `a_s = P(s)·f(s,d)·z_s`, with `z_s` that
+species' own surface summed over the town's or the class's cells. That is a
+real probability because one bird's cells are **mutually exclusive within a
+species** — which is what makes the naive `1 − ∏(1 − p_i)` over cells wrong
+(it gave 0.97 for Rotterdam). Then `A(s)` as the exponent and the species
+combined as independent, the assumptions already recorded in 7.18 and 7.19:
+`p_pop = 1 − ∏_s (1 − (1 − (1 − a_s)^A(s)))`.
+
+**Decided against.** Drawing the conservative reading `p_one` — one infectious
+bird per species — as a **diamond on each bar**. It was built, shown, and
+dropped within the hour: *"lets just use the population values ... it is a
+clearer message"*. `p_one` is still computed and written to
+`urban_town_probability.csv`; it is the fallback if the saturation below bites.
+Also decided against for panel C: a secondary axis carrying both the
+probability and the expected-cell count.
+
+**What it changed.** `zone_probs()`, `zone_prob_curve()`, `patch_probs()` and
+`patch_prob_bars()` in `00_urban_functions.R`; panels C and E of 09 and of the
+deliverable figure script; two new tables, `urban_zone_probability.csv` and
+`urban_town_probability.csv` (all days and all towns, not just the drawn
+ones). 07 now writes `community_species_patch.csv` and `community_patches.csv`
+and takes `--out-dir=`, because every table it writes is keyed by site and a
+capped trial run into the default folder replaces a real site's rows.
+
+**What it costs.** Panel C needs only `community_species_urban.csv`, which 07
+has written since 2026-12-28, so it works on the folders that exist. **Panel E
+needs 07 to be re-run**; without the two new tables both panels fall back to
+what they drew before, so nothing already on disk changed.
+
+**A defect found and fixed on the way.** The map numbered the towns of one
+ranking while the bars ranked another, so map "1" and bar "1" were different
+towns. The two are now matched **by the town's point, not by `pid`** — a patch
+id belongs to the window it was made in, and 07's window is not 09's.
+
+**What is NOT settled** (three loose ends at the end of `open_questions.md`):
+the probabilities **saturate** — five species already put Haringvliet's day-3
+rural class at 100.0 % and urban at 95.7 %, and the full community will pin all
+three on the peak days; the same Randstad polygon is called **Rotterdam** by
+`patch_rows()` and **The Hague** by 07's new key, two naming rules in one
+folder; and 10 draws neither probability, because it keeps no per-species zone
+or patch sums — its panel C was renamed to `expected # of 1 km cells with an
+infectious bird` and its panel E keeps the summed bars.
+
+**Nothing was re-run.** Every number above is from a **five-species trial** of
+07 at Haringvliet, written to `results/community_test5/` and
+`results/urban_arrival_test5/`, both disposable. `results/community/` and
+`results/urban_arrival_community/` were checked and are untouched.
+
+## 2026-12-29 — Anne Scharf · Each species set gets its own result folder, and its own figure names
+
+*"add in the code that depending if the set A or B is chosen the result folder
+contains that name. I already edited the name of the folders"* — the folders
+on disk were renamed by hand to `spillover/results/show_case_setA/` and
+`show_case_setB/`, and the code now does the same by itself.
+
+`10_species_show_case_spread.R` appends `_set<X>` to its output folder
+whenever the species set came from the setup file; a run that names its
+species by hand (`--species=`, or a setup file without the column) keeps the
+plain `results/show_case/`.
+
+**Why the pixel in the inner folder name was not enough.** The six tables at
+the TOP of the folder — `show_case_species_stats.csv` and the rest — are keyed
+by site, pixel, species and case, so both sets would land in one table with
+nothing but the start tag to tell them apart, and `cache/` would hold one
+site's town outline for both sets. The sets are two different show cases and
+are now kept apart whole.
+
+**The same for the deliverable figures**: `fig_spillover_show_case.R` writes
+`fig_showcase_setB_kernel.png` and so on, because without the set in the name
+drawing one set silently overwrote the other's figures — which it did once
+before the name was changed. It searches every `results/show_case*` folder,
+and a run made before 10 recorded `species_set` is recognised by the folder's
+name.
+
+Changed: `spillover/scripts/10_species_show_case_spread.R`,
+`overleaf_scripts/fig_spillover_show_case.R`, `spillover/scripts/README.md`,
+`overleaf_scripts/README.md`, `overleaf_scripts/figure_legends.md`.
+
+---
+
+## 2026-12-29 — Anne Scharf · The show-case figures are ordered by role: medium, long, heavy tail, faithful roost first
+
+Asked for by listing the order: *"median step - high fidelity, median step low
+fidelity, long step high fidelity, long step low fidelity, heavy tail high
+fidelity, heavy tail low fidelity"*. The classes run from the shortest daily
+step to the heaviest tail, and inside each class the **faithful** roost is
+above the loose one — the page reads from the bird that stays to the bird that
+goes, twice over, with the pair of each class adjacent.
+
+**The setup file keeps its own order** (`show_case_setup.csv`: long / medium /
+heavy tail, loose roost first). It is the record of which species fills which
+role, not of how the figures are laid out. The row order lives in `role_order`
+in `overleaf_scripts/fig_spillover_show_case.R`; `--order=file` draws the
+file's order instead, and a role the list does not name keeps its place at the
+end rather than disappearing.
+
+Changed: `overleaf_scripts/fig_spillover_show_case.R`,
+`overleaf_scripts/figure_legends.md`, `overleaf_scripts/README.md`.
+
+---
+
+## 2026-12-29 — Anne Scharf · The show-case row label is the reach of the surface, not the size of the window
+
+*"show the radius of day 1 - day 5 from starting cell to q99 for the kernels,
+and kernel+hsm. when adding the viremia, day 1 is the first infectious day - to
+last"*. Until then the number under each species in `fig_showcase_*` was the
+half-width of that row's map window, which is a property of the figure and
+tells the reader nothing about the bird. It is now `dist_q99_km` — the
+great-circle radius from the start cell holding 99 % of that day's probability
+mass, which the pipeline already measures — printed for the **first and the
+last day drawn**, e.g. *Gyps fulvus* 180 → 260 km over days 1–5.
+
+**In the viraemic figure the days are the infectious ones**, first to last, so
+that figure reads "days 2–4" where the other two read "days 1–5". It falls out
+of the data rather than being coded as a special case: 10 writes no
+`dist_q99_km` for a day whose weight is zero, because there is no surface to
+measure. The contrast is the point — the bird travels for more days than the
+virus does. The roost figures (`--roost`) print `roost_q99_km` instead, the
+radius of what they actually draw.
+
+**Added the same day, twice.** First the growth from the first number to the
+second, in brackets — *Gyps fulvus* `183 → 258 km (+41 %)` — so that a bird whose reach
+grows by two fifths and one whose reach creeps outward are told apart without
+dividing in one's head. The radii are printed as whole kilometres rather than
+two significant digits, because a reader dividing the two printed numbers must
+get the printed percentage.
+
+Then **90 % and 50 % beside the 99 %**, one line each, same form (*"now do the
+same for the 90 % and the 50 %. once all are there I might only choose one or
+two"*). They answer different questions and need not agree: 99 % is how far
+the rare long jump goes, 50 % where the bulk of the probability sits —
+*Turdus merula* over days 1–5 grows +39 % at 99 % and +121 % at 50 %, which is
+a surface filling in behind a front that was already there. `--quantiles=` is
+the switch for keeping one or two of them; the pipeline measures 50, 90, 95
+and 99 for the day surface and 50, 90 and 99 for the roost one.
+
+The windows are unchanged: still the kernel-only 99 % box of the last day, per
+species row.
+
+Changed: `overleaf_scripts/fig_spillover_show_case.R` (`reach_line()`),
+`overleaf_scripts/figure_legends.md` (the three legends, under the rule of the
+entry below), `overleaf_scripts/README.md`.
+
+---
+
+## 2026-12-29 — Anne Scharf · Every deliverable figure has a written legend, and the legend is updated with the figure
+
+Asked for as *"create a md with the planned figure legends for all figures
+contained in the results/overleaf folder. If the figure changes, always
+remember to update the figure legend. I might also edit it, accept those edits
+and ask before changing them. When figures are the same, but for different
+sites, no need to repeat the figure legend 3 times, one is enough"*.
+
+New: `overleaf_scripts/figure_legends.md` — one legend per figure of
+`spillover/results/overleaf/`, as the prose that goes into `\caption{}`. Four
+rules written into the file itself:
+
+1. a figure and its legend change in the **same edit**;
+2. **Anne Scharf's wording stands**: an assistant may add a legend for a new
+   figure, but asks before rewriting one it did not write — including when the
+   figure has changed, where it says what moved and proposes the sentence;
+3. one legend for a figure that exists per site (`fig_urban_{site}`,
+   `fig_carriers_{site}`), with `{Site}` where the name goes;
+4. run-specific numbers stay in the text; the legend says what the colour and
+   the axes are, so it survives a rerun.
+
+**It lives in `overleaf_scripts/`, not in `spillover/results/overleaf/`**,
+because `results/` is not in git: a file there is invisible to the other
+session and is lost with the next clean-up.
+
+Changed: `overleaf_scripts/README.md` (the rule, above section 1).
+
+---
+
+## 2026-12-29 — Anne Scharf · The deliverable shows the show case species-by-species on one sheet per case
+
+Asked for as *"a plot putting together the plots of the different species when
+only including kernel, and then when including kernel+hsm, and so on"*. 10
+writes one file per species **and** case, which is right for a slide and wrong
+for the document: the question the text asks is what each data set does to
+**all** the species at once.
+
+New: `overleaf_scripts/fig_spillover_show_case.R` — three figures, species down
+the page and days across it, one per case (`fig_showcase_kernel.png`,
+`fig_showcase_kernel_hsm.png`, `fig_showcase_kernel_hsm_viremia.png`; `--roost`
+adds the roost pair). It **computes nothing**: it reads 10's rasters and draws
+them on `prob_lims_species`, so a panel here and a panel of 10's own sheet are
+the same number in the same colour. It follows whichever species set 10 was
+last run on, from `run_settings.csv`.
+
+Two choices inside it, both *assistant defaults*:
+
+1. **One window per species row**, the 99 % box of that species' kernel
+   surface on the last day — not one window for the whole figure. The six
+   differ by a factor of 20 in reach (*Pernis apivorus* ± 570 km, *Ardeola
+   ralloides* ± 30 km) and a shared window draws the small-ranging species as a
+   dot. The row keeps the same window in all three files, so habitat and
+   viraemia show up as shrinking and fading, every panel has a scale bar and
+   the row label prints the half-width. `--window=shared` for when size is the
+   point being made.
+2. **One colour bar per figure, not one across the three**: cases 1–2 colour
+   "the bird is here" and case 3 "an infectious bird is here" (the rule of
+   2026-12-28), and the viraemic panels each print their own `P×f`, which is a
+   different number in every cell of the grid.
+
+Changed: `overleaf_scripts/README.md` (new section 3; the hsm half became
+section 4).
+
+---
+
+## 2026-12-29 — Anne Scharf · The Doñana show case has TWO alternative sets of six species, each with its own pixel
+
+Asked for as *"create in `side_donana_show_case_pixel` two alternatives options
+to be selected"*: the set already in the file, and a second one given species
+by species.
+
+| role | **set A** (the default) | **set B** |
+|:--|:--|:--|
+| long step, low fidelity | *Gyps fulvus* | *Gyps fulvus* |
+| long step, high fidelity | *Hydroprogne caspia* | *Gelochelidon nilotica* |
+| medium step, low fidelity | *Turdus merula* | *Turdus merula* |
+| medium step, high fidelity | *Ardea alba* | *Circus aeruginosus* |
+| heavy tail, low fidelity | *Calidris canutus* | *Pernis apivorus* |
+| heavy tail, high fidelity | *Gallinago gallinago* | *Ardeola ralloides* |
+
+**Both live in `spillover/data/show_case_setup.csv`**, six rows each, told
+apart by the new first column `species_set`; `10_species_show_case_spread.R`
+runs on exactly one of them, `--species-set=A` (the default, so every earlier
+command line keeps its meaning) or `=B`. A setup file without the column is
+read as before. The set is written into `run_settings.csv` of the run folder.
+
+**Three choices inside this one** (Anne Scharf, 2026-12-29, asked and
+answered):
+
+1. ***Pernis apivorus* stays in set B although it is not at Doñana** — index
+   > 0 in 1 of the 1 658 Ramsar pixels, which is why set A replaced it with
+   *Calidris canutus* on the same day. It is kept for its movement type (the
+   cleanest heavy tail + loose roost of the pool, on 77 birds) and is marked
+   `require_present = FALSE`, so set B's pixel is chosen by its other five.
+   The show case's abundances are invented anyway; 07 is what measures a real
+   community. The `note` column of the csv and a warning in every run of set B
+   say it.
+2. **Each set gets its own pixel**, by the same rule, rather than sharing one.
+   The script also *forbids* the two from landing on the same cell, because
+   10's result folder and the keys of its stat tables are site + pixel: one
+   cell for both sets would have one set overwriting the other's figures and
+   rows.
+3. **Only cells with PROBA water are candidates** (*assistant default*, from
+   the project aim "one pixel of a wetland"): set B's five required species
+   are common, so on weeks alone it won at a **dry** cell of the polygon
+   (20403504, 0 % water, 9 weeks). Set A's winner is unchanged by the filter.
+
+**Result**: set A cell 20403500, −6.337500 / 36.854167, week 2023-07-26, as
+before. Set B cell 20408481, −6.329167 / 36.845833, week 2023-07-05 — 1 km
+away in the same wetland block, 100 % water, its five required species there
+in 7 weeks.
+
+Changed: `spillover/scripts/side_donana_show_case_pixel.R` (the `roles` table
+became a `sets` table with `species_set` and `require_present`; the choice and
+the pixel search run once per set), `spillover/scripts/10_species_show_case_spread.R`
+(`--species-set=`), `spillover/data/show_case_setup.csv` (12 rows),
+`spillover/docs/show_case_donana.md`, `spillover/scripts/README.md`,
+`spillover/data/README.md`.
+
+---
+
+## 2026-12-29 — Anne Scharf · How the urban-arrival figures are drawn: eleven presentation decisions, and one of them found a defect
+
+All taken in one session, while turning 09's sheet into a deliverable figure.
+None of them changes a number; the last one changes what a number is *called*,
+which is why it is here and not only in the figure.
+
+**The deliverable gets its own script, and the pipeline sheet stays a
+diagnostic.** `overleaf_scripts/fig_spillover_urban_arrival.R` redraws 09's
+tables and 07's rasters with 09's own functions, so a panel in the deliverable
+and a panel of the pipeline are the same number in the same colour. It
+computes nothing, opens no GHSL layer (it reads 09's cache) and writes into
+`spillover/results/overleaf/`. **Split in two per site**, because six panels do
+not fit one A4 width: `fig_urban_{site}.png` carries panels A–E and
+`fig_carriers_{site}.pdf` panel F. All three sites are drawn in the same form.
+
+**The presentation decisions, in the order they were made:**
+
+1. **No titles, no subtitles, no settings block** in the deliverable figures,
+   and the panel letters A–F printed in the figure so a caption can name them.
+2. **NA cells are `grey95`** — sea, out-of-range and exactly-zero cells —
+   everywhere, not only in the deliverable: `scale_fill_prob()` in
+   `00_kernel_functions.R`, which every probability map in the project goes
+   through, plus `colNA` by hand in `side_check_bounds.R` (base graphics) and
+   `na.value` in the two HSM figure scripts, which had been `white`. It was
+   ggplot2's unstated `grey50`, which on paper is nearly as dark as the deep
+   end of magma, so a day on which nobody is infectious read as a day on which
+   everybody is. Went grey90 first, then grey95 the same hour. **Cost,
+   recorded**: the palette's floor is a pale yellow, so "no surface" and
+   "rarer than 1 in a million" are now a subtler distinction than they were.
+3. **The colour bar says `Probability of WNV arriving in this 1 km cell`** —
+   the virus by name, and a capital first letter. The surfaces that carry no
+   viraemic weight are untouched and still say "the bird being" / "any of
+   these birds being": naming WNV on those would be the one wrong label.
+4. **Panel titles are `Day 3`, not `day 3`**, in 06, 08, 09, 10,
+   `plot_07_community.R`, the per-day facets of `contribution_bars()` and the
+   deliverable script. Axis labels stay lower case.
+5. **Panel B's three lines are solid / `"22"` / dotted** (urban, suburban,
+   rural), from one definition, `zone_linetypes`. ggplot2's default set is
+   solid and two dash patterns differing only in dash length, so suburban and
+   rural were one line. **Panel C uses the same key** for its two.
+6. **Panel B's caption leaves the deliverable figure** (`zone_curve(caption =
+   NULL)`): what the grey lines are belongs in the LaTeX legend. The pipeline's
+   own figures keep it, and the sentence lives in `zone_caption` so figure and
+   text cannot drift. Its wording was rewritten first — it used to say 'the
+   "reached" levels', which names a convention of ours without explaining it.
+7. **Panel D's y axis is `expected # of people`**, was "people,
+   probability-weighted", which named the arithmetic and not the quantity. It
+   is the expected number of people living in a cell an infectious bird
+   reaches that day; the rest goes in the caption.
+8. **Panel E's colours avoid the map's palette** (Anne Scharf: "choose a set of
+   colors that do not overlap with the probability scale of the maps").
+   `patch_palette`, eight colours picked by measurement, not by eye: candidates
+   from hue 110–230 at middle lightness, greedy maximin in CIE Lab, ≥25 from
+   every magma colour, ≥26 from the NA grey / coastline / start cross, ≥45 from
+   the urban-outline blue. A first set was discarded because its dark green and
+   dark teal vanished into the black core of the surface.
+9. **The ring on each highlighted town is gone** ("highlighting the polygon is
+   enough"); the outline went 0.7 → 0.9 as it is now the only mark.
+   `highlight_pts` is kept, unused, so it can come back.
+10. **The towns are NUMBERED 1–8**, on the map in a small white box with a
+    **black** number, and the same number starts the bar's label. Chosen over
+    "fewer towns" and "a full-wheel palette" when eight cool-only colours
+    turned out to be indistinguishable: colour now groups, the number
+    identifies, and the figure survives greyscale and colour blindness. A town
+    outside the zoomed box has a bar and no number — at Doñana that is
+    7 · San Pedro Alcántara, 116 km out.
+11. **Panel E's axis says it is a sum, not a chance** — see the question below.
+
+### The one that is not cosmetic: panel E's bars are sums, and were read as chances
+
+Anne Scharf, of the Haringvliet figure: *"is there over 3% change that it
+arrives rotterdam?"* — and the answer is that the figure invited the question.
+The Rotterdam bar is **3.563**, the sum of the arrival probability over the
+patch's **1 413 cells**; the most likely single km² in it carries **0.0155**
+(1 in 64), the mean cell 0.0025, and the absolute surface puts **3.26 expected
+infectious birds** in the patch. A sum over cells is not on a 0–1 scale and
+3.563 is not 3.5 %.
+
+**Decided: relabel now, and do not invent the missing quantity in a figure.**
+The axis of panel E reads "sum of the arrival probability over the patch's
+cells (a sum, not a chance: it can exceed 1)" in 09, 10 and the deliverable
+script. The town-level probability a reader actually wants — the chance the
+virus is *somewhere* in Rotterdam — is **open question 7.23**: combining cells
+as independent gives 0.97 and is wrong, since one bird is in one cell and the
+cells of a patch are strongly negatively correlated; a Poisson reading of the
+absolute surface gives ≈0.96 and is defensible but unsigned, and it needs the
+absolute surface while every headline column is on the probability one (7.21).
+
+### What was NOT done
+
+**Nothing was re-run.** Anne Scharf, mid-session: *"no need to run all the
+scripts, I will do that, I just need you to edit them... it is not worth it to
+run everything everytime I change one color."* So the figures on disk are a
+mixture of vintages — 08's and 09's were redrawn under grey90 before that
+instruction, 06's, 07's and 10's are older still — and **every figure in
+`../results/` predates most of this entry**. They are all one `redraw` away.
+The deliverable text was not touched either: `main_part2_spillover.tex` still
+includes the pipeline sheet `pics/Donana_community_urban.png`.
+
 ## 2026-12-29 — Anne Scharf · 10 measures the urban arrival of each community case, with 09's own functions
 
 Asked for as the last step of the show case: *"now, final step, include the

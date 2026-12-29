@@ -10,6 +10,9 @@ miss there:
 | `hsm/scripts/overleaf/hsm_fig_*.R` (7 files + this README) | `overleaf_scripts/` |
 | `spillover/scripts/deliverable/fig_spillover_buildup.R` | `overleaf_scripts/` |
 
+Two more were written here afterwards: `fig_spillover_urban_arrival.R` and
+`fig_spillover_show_case.R` (both 2026-12-29).
+
 Both source folders are now gone. Nothing else in the repository drew a
 deliverable figure, so this folder is the whole set.
 
@@ -27,7 +30,16 @@ Rscript overleaf_scripts/fig_spillover_buildup.R
 Rscript overleaf_scripts/hsm_fig_shannon.R
 ```
 
-The two halves are independent; each is described below.
+The two halves — spillover (sections 1–3) and habitat suitability
+(section 4) — are independent; each is described below.
+
+**Every figure in `spillover/results/overleaf/` has a written legend**, in
+[`figure_legends.md`](figure_legends.md) beside these scripts (2026-12-29).
+It is the text that goes into `\caption{}` in Overleaf. **A figure and its
+legend change in the same edit** — whoever changes what a figure shows updates
+the legend. Anne Scharf edits that file too, and an assistant **asks before
+rewriting a legend it did not write**. Figures that differ only by site share
+one legend.
 
 ---
 
@@ -70,17 +82,134 @@ includes. `--only=all` restores the behaviour a plain run had before.
 
 Two further things follow from that rewrite:
 
-- the one real figure the rewritten part shows, `pics/Donana_community_urban.png`,
-  comes **straight from the pipeline** (`09_urban_arrival_community.R`), not
-  from this folder, and so will the show-case figures (`10`). Not every
-  deliverable figure is drawn here any more.
+- the show-case figures come **straight from the pipeline** (`10`), not from
+  this folder: not every deliverable figure is drawn here. The urban-arrival
+  figure was in that position too — `pics/Donana_community_urban.png`, the
+  pipeline sheet of `09` — until 2026-12-29, when section 2 below was written
+  for it.
 - the five superseded figures are **still from the 2025-suitability runs**
   (`spillover/docs/open_questions.md`, 7.15); the Doñana numbers quoted in the
   rewritten text are from the 2023 run of 2026-12-29.
 
 ---
 
-## 2 — The habitat suitability figures: `hsm_fig_*.R`
+## 2 — The urban arrival of the three sites: `fig_spillover_urban_arrival.R`
+
+Written 2026-12-29, for the same reason the rest of this folder exists: the
+document was showing `09_urban_arrival_community.R`'s **own sheet**, which is a
+diagnostic — 19 × 15.5 inches, six panels, a bold title and seven lines of run
+settings and caveats above them. In a LaTeX figure that title repeats the
+caption in another typeface, and at `\textwidth` the type is unreadable.
+
+This script computes nothing. It redraws 09's tables and 07's probability
+rasters with 09's own functions (`urban_panel()`, `zone_curve()`,
+`patch_bars()`, `contribution_bars()` of `spillover/scripts/00_urban_functions.R`,
+on `prob_lims_community`), so **a panel here and a panel of 09's sheet are the
+same number in the same colour**. What changes is only the presentation:
+
+- **no title and no subtitle anywhere**, and the map panels say `day 3` and
+  nothing else — the shares 09 prints in each map title are panel B's subject
+  and are quoted in the text;
+- **the sheet is split in two** (Anne Scharf, 2026-12-29), because six panels
+  do not fit one A4 width. The panels keep the letters 09 refers to them by,
+  and the letters are printed in the figure so a caption can name them.
+
+```
+Rscript overleaf_scripts/fig_spillover_urban_arrival.R
+```
+
+| figure | panels | what they are |
+|:--|:--|:--|
+| `fig_urban_{site}.png` | A–E | A the day maps · B the shares by degree of urbanisation · C the same sums undivided · D the people under the surface · E the named urban and suburban patches of the peak day, each bar's colour ringing that town on that day's map |
+| `fig_carriers_{site}.pdf` | F | which species carries the virus how far, per day and distance band |
+
+**All three sites are drawn in the same form** — Doñana, Haringvliet, Valle
+Averto — so the document can include one, two or all three and compare them.
+
+It needs **09 to have run** for the site: the day surfaces come from 07's
+folder, every number from `urban_arrival_community.csv` and
+`urban_patches_community.csv`, and the town outlines and patch polygons from
+the cache 09 writes beside them (`urban_arrival_community/cache/`). Like 09's
+own `redraw`, it therefore **opens no GHSL layer**.
+
+Options: `--sites=Donana,Haringvliet`, `--variant=` (any variant 09 has rows
+for; the default is the full chain `kernel_hsm_viremia_abund`), `--only=urban`
+or `--only=carriers`.
+
+---
+
+## 3 — The show case, all species on one sheet: `fig_spillover_show_case.R`
+
+Written 2026-12-29, Anne Scharf: *"a plot putting together the plots of the
+different species when only including kernel, and then when including
+kernel+hsm, and so on"*. `10_species_show_case_spread.R` writes **one file per
+species and case**, because on a slide the cases are discussed one at a time;
+the deliverable needs the other cut — the six species **side by side, once per
+case** — so the reader sees what one data set does to all of them at once.
+
+It computes nothing: it reads the rasters 10 has already written and redraws
+them on the pipeline's fixed scale (`prob_lims_species`), so a panel here and a
+panel of 10's own sheet are the same number in the same colour.
+
+```
+Rscript overleaf_scripts/fig_spillover_show_case.R
+```
+
+| figure | grid | the surface |
+|:--|:--|:--|
+| `fig_showcase_set{A|B}_kernel.png` | 6 species × 5 days | the movement kernel alone — `p_d` |
+| `fig_showcase_set{A|B}_kernel_hsm.png` | the same | + habitat suitability — still `p_d` |
+| `fig_showcase_set{A|B}_kernel_hsm_viremia.png` | the same | + `P(s) × f(s,d)`, the chance an **infectious** bird is there; each panel carries its own `P×f` |
+| `fig_showcase_set{A|B}_roost_{case}.png` | with `--roost` | the roost chain, where the next day starts from |
+
+The rows are ordered **by role, not as the setup file lists them**: medium
+step, long step, heavy tail, and within each class the faithful roost above the
+loose one, so the pair of a class is adjacent and the page reads from the bird
+that stays to the bird that goes (Anne Scharf, 2026-12-29). `--order=file`
+restores the file's order.
+
+Three things to know when reading them:
+
+- **the colour is not the same quantity in all three** (the rule of
+  2026-12-28): the first two colour "the bird is here", the third "an
+  infectious bird is here". Each figure is one case and carries the bar that
+  belongs to it, so unlike the build-up figure's shared bar there is nothing to
+  misread. The numeric range is the same in all of them;
+- **every row has its own window** (`--window=species`, the default): the 99 %
+  box of that species' kernel surface on the last day, 5 % wider. The six
+  differ by a factor of 20 in how far they get — *Pernis apivorus* ± 570 km
+  against *Ardeola ralloides* ± 30 km — so one window for all of them draws the
+  squacco heron as a dot. The row is the **same** window in all three files, so
+  what habitat and viraemia take away shows up as shrinking and fading; every
+  panel has a scale bar. `--window=shared` puts all species in one window when
+  size is the point;
+- **the numbers under each species are how far its surface reaches**, not how
+  big the window is (changed 2026-12-29): the radius from the start cell
+  holding 99 %, 90 % and 50 % of the day's probability mass, on the first and
+  the last day drawn, with the growth between the two in brackets.
+  `--quantiles=99` or `--quantiles=99,50` keeps fewer lines. In the viraemic figure those are the species' **infectious** days —
+  "days 2–4" against "days 1–5" in the other two — because a day with
+  `P×f = 0` has no surface to measure. The roost figures print the radius of
+  the roost surface;
+- **an empty panel is a statement**: in the viraemic figure, day 1 and the last
+  day of most species are grey because `P×f = 0`, which the panel says in its
+  corner. The bird is still flying there — the first two figures show it.
+
+It needs **10 to have run**. 10 writes one folder per species set —
+`spillover/results/show_case_setA/`, `show_case_setB/`, and the plain
+`show_case/` for a run that named its species by hand — and this script
+searches all of them, taking the newest unless `--set=B` or `--dir=` says
+otherwise. **The set is in the figure's file name** for the same reason it is
+in the folder's: without it, drawing one set silently overwrites the other's
+figures. The rows are labelled from the run's `run_settings.csv` and
+`show_case_setup.csv`, so the figure follows whichever set it was drawn from;
+a folder moved by hand is recognised by its name when the run predates 10
+recording the set. Other options: `--days=2:4`, `--cumulative` (adds the "any day" column, an
+upper bound — question 3.16), `--order=file`, `--quantiles=`, `--dpi=`.
+
+---
+
+## 4 — The habitat suitability figures: `hsm_fig_*.R`
 
 Not part of the modelling pipeline (`hsm/scripts/01`–`12`): these scripts only draw
 figures for the deliverable text, which lives in `overleaf/`. They read the finished

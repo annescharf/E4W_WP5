@@ -45,7 +45,7 @@ map_layer <- function (r, title) {
   ggplot() +
     geom_spatraster(data = r) +
     geom_spatvector(data = eu, fill = NA, colour = "grey30", linewidth = 0.15) +
-    scale_fill_viridis_c(limits = rich_lim, oob = scales::squish, na.value = "white",
+    scale_fill_viridis_c(limits = rich_lim, oob = scales::squish, na.value = "grey95",
                          name = fill_name) +
     coord_sf(crs = crs_plot, expand = FALSE) +
     labs(title = title) +
@@ -70,7 +70,7 @@ p12 <- ggplot() +
   geom_spatraster(data = rich_p) +
   geom_spatvector(data = eu, fill = NA, colour = "grey30", linewidth = 0.08) +
   facet_wrap(facets = ~lyr, ncol = 4) +
-  scale_fill_viridis_c(limits = rich_lim, oob = scales::squish, na.value = "white",
+  scale_fill_viridis_c(limits = rich_lim, oob = scales::squish, na.value = "grey95",
                        name = fill_name) +
   coord_sf(crs = crs_plot, expand = FALSE) +
   theme_map + theme(strip.text = element_text(face = "bold", size = 12))

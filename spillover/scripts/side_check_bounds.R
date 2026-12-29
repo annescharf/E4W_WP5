@@ -145,6 +145,12 @@ for (day in DAYS) {
              sprintf("B / A    1 = the choice does not matter\nday %d", day))[p]
     plot(x, main = ttl, cex.main = 0.95, axes = FALSE, mar = c(1, 1, 3.6, 4.5),
          col = if (p < 3) prob_cols else ratio_cols,
+         # THE PROJECT'S NA COLOUR, by hand (Anne Scharf, 2026-12-29: "NA
+         # should be grey95 everywhere"). This is the one probability figure
+         # drawn with base graphics rather than ggplot2, so it cannot inherit
+         # scale_fill_prob()'s `na_value` - it has to repeat it. If that
+         # default moves, move this with it.
+         colNA = "grey95",
          range = if (p < 3) prob_lims_community else c(0, 1))
     if (!is.null(eu)) plot(eu, add = TRUE, border = "grey30", lwd = .5)
     if (all(is.finite(ctr))) points(ctr[1], ctr[2], pch = 3, cex = 1.4, col = "red", lwd = 2)
