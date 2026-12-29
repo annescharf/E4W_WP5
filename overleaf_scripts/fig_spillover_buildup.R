@@ -4,14 +4,31 @@
 ### Anne K Scharf
 ###
 ###   NOT PART OF THE PIPELINE. This script computes nothing and measures
-###   nothing: it redraws what 06, 07, 08 and 09 have already written, in the
-###   shape the deliverable needs - the three sites side by side, one row per
-###   variant, so that what each data set adds can be read off the page.
-###   The pipeline's own figures stay as they are; they are diagnostic, carry
-###   their settings in the subtitle and are meant for us, not for a reader.
+###   nothing: it redraws what 05-09 have already written, in the shape the
+###   deliverable needs. The pipeline's own figures stay as they are; they are
+###   diagnostic, carry their settings in the subtitle and are meant for us,
+###   not for a reader.
 ###
-###   THE BUILD-UP IS THE POINT. 06 runs four variants per species and 07 five
-###   per community, each adding one data set to the one before it:
+###   ONLY SECTION 6 IS STILL A FIGURE OF THE DELIVERABLE (2026-12-29). The
+###   write-up of the spillover half was rebuilt that day around the CASES of
+###   10_species_show_case_spread.R - kernel, + habitat, + viraemia, and for a
+###   community + abundance - shown species by species at one pixel and then
+###   applied to the three sites. Sections 1-5 below draw the OLDER five-variant
+###   build-up, three sites side by side; main_part2_spillover.tex no longer
+###   includes any of their five files. Only `fig_sites.pdf` of section 6 is
+###   still in it, as pics/spillover_sites.pdf.
+###
+###   THEY ARE KEPT, NOT DELETED, and they still run - `--only=species_maps`
+###   and so on - because they read 06/07/08/09 and are the only side-by-side
+###   view of the three sites we have. What changed is the DEFAULT: a plain run
+###   now draws section 6 alone, so that nobody regenerates five figures that
+###   no document includes. The old build-up is also still referenced by the
+###   legacy single-document main.tex in the Overleaf folder, which was not
+###   rewritten.
+###
+###   THE FIVE-VARIANT LIST OF SECTIONS 1-5 IS NOT THE DOCUMENT'S LIST ANY
+###   MORE. 06 runs four variants per species and 07 five per community, and
+###   that is what these sections draw:
 ###     1 kernel                   the movement kernel alone
 ###     2 + habitat                suitability chooses among the reachable cells
 ###     3 + viraemia               the daily epidemiological weight W(s,d)
@@ -19,6 +36,10 @@
 ###     5 + abundance              how many birds of each species are there
 ###                                (communities only - a single species has no
 ###                                 mixture for abundance to reweight)
+###   The document's Table "The build-up" is 10's cumulative cases instead:
+###   1 kernel, 2 + habitat, 3 + viraemia, 4 + abundance, plus the roost pair.
+###   Variant 3 of 06 (viraemia without habitat) is in neither of 10's figures
+###   nor in the document; it is still drawn here.
 ###
 ###   Input (all already on disk):
 ###     spillover/results/start_pixels/start_pixels_chosen.csv           (05)
@@ -30,16 +51,20 @@
 ###     spillover/results/urban_arrival_species/urban_arrival_species.csv   (08)
 ###     spillover/results/urban_arrival_community/urban_arrival_community.csv (09)
 ###     spillover/data/europe/Europe.gpkg
+###     - sections 1-5 read the first eight; section 6 reads only the first
+###       and the last
 ###
 ###   Output: spillover/results/overleaf/
+###     fig_sites.pdf                      where the three start pixels are.
+###                                        THE ONLY ONE A PLAIN RUN WRITES, and
+###                                        the only one the deliverable uses
+###     and, when asked for by name with --only=, the superseded five:
 ###     fig_buildup_species_maps.png       4 variants x 3 sites, one species
 ###     fig_buildup_species_curves.pdf     what each layer does to the numbers
 ###     fig_buildup_community_maps.png     5 variants x 3 sites
 ###     fig_buildup_community_curves.pdf   the same, for the communities
 ###     fig_buildup_abundance_mixture.pdf  which species the weight sits on,
 ###                                        with and without abundance
-###     fig_sites.pdf                      where the three start pixels are
-###                                        (section 6; it runs by default too)
 ###
 ###   THE PANELS OF ONE COLUMN SHARE A WINDOW, and the window is the box
 ###   holding 99 % of that column's KERNEL-ONLY surface on the drawn day. So
@@ -58,12 +83,16 @@
 ###   panel here and a panel of the pipeline figure are the same number in the
 ###   same colour, and the two kinds of figure can be shown together.
 ###
-###   Run from the project folder (E4W/), after 06-09:
-###     Rscript spillover/scripts/deliverable/fig_spillover_buildup.R
+###   Run from the project folder (E4W/). A plain run needs 05 only:
+###     Rscript overleaf_scripts/fig_spillover_buildup.R        # fig_sites.pdf
+###   The superseded build-up figures need 06-09 and have to be named:
+###     Rscript overleaf_scripts/fig_spillover_buildup.R --only=species_maps
+###     Rscript overleaf_scripts/fig_spillover_buildup.R --only=all
 ###   Options:
 ###     --day=3        the day the maps are drawn for (curves use every day)
 ###     --species=Sturnus vulgaris   the species of the single-species maps
-###     --only=species_maps,community_curves   just these figures
+###     --only=species_maps,community_curves   just these figures; `all` is
+###                    every figure, as a plain run did before 2026-12-29
 ###############################################################################
 
 suppressPackageStartupMessages({
@@ -88,8 +117,12 @@ source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
 day_map  <- as.integer(.arg("day", "3"))
 sp_focus <- .arg("species", "Sturnus vulgaris")
-only     <- strsplit(.arg("only", ""), ",")[[1]]
-want     <- function(x) !length(only) || x %in% only
+# WHAT A PLAIN RUN DRAWS (changed 2026-12-29): the sites map alone. Sections
+# 1-5 draw the superseded five-variant build-up, which no document includes any
+# more (see the header), so they are opt-in: --only=species_maps, or --only=all
+# for the behaviour a plain run had before.
+only     <- strsplit(.arg("only", "sites"), ",")[[1]]
+want     <- function(x) "all" %in% only || x %in% only
 
 spread_dir <- file.path("spillover", "results", "spread")
 comm_dir   <- file.path("spillover", "results", "community")
@@ -217,6 +250,9 @@ win_around <- function(lon, lat, r_km) {
 
 #-------------------------------------------------------------------------------
 # 1. Single species: four variants x three sites
+#
+# SUPERSEDED 2026-12-29, opt-in (--only=species_maps): the document shows
+#   10's cases, species by species, instead. Kept and still correct.
 
 if (want("species_maps")) {
   st <- fread(file.path(spread_dir, "spread_stats.csv"))
@@ -258,6 +294,8 @@ if (want("species_maps")) {
 
 #-------------------------------------------------------------------------------
 # 2. Single species: the same build-up as numbers
+#
+# SUPERSEDED 2026-12-29, opt-in (--only=species_curves).
 #
 #    Three panels, because the three data sets do three different things:
 #      a  how far   the radius holding 90 % of the day's surface
@@ -339,6 +377,8 @@ if (want("species_curves")) {
 
 #-------------------------------------------------------------------------------
 # 3. The community: five variants x three sites
+#
+# SUPERSEDED 2026-12-29, opt-in (--only=community_maps): see the header.
 
 if (want("community_maps")) {
   st <- fread(file.path(comm_dir, "community_stats.csv"))
@@ -382,6 +422,8 @@ if (want("community_maps")) {
 
 #-------------------------------------------------------------------------------
 # 4. The community, as numbers: how far, how many species, and how much in town
+#
+# SUPERSEDED 2026-12-29, opt-in (--only=community_curves): see the header.
 
 if (want("community_curves")) {
   st <- fread(file.path(comm_dir, "community_stats.csv"))
@@ -445,6 +487,8 @@ if (want("community_curves")) {
 
 #-------------------------------------------------------------------------------
 # 5. What abundance does: which species the weight sits on
+#
+# SUPERSEDED 2026-12-29, opt-in (--only=abundance_mixture): see the header.
 #
 #    Variant 4 weights every species by its viraemia alone; variant 5 multiplies
 #    that by how many birds of it are at the pixel. This is the figure that says
@@ -511,6 +555,9 @@ if (want("abundance_mixture")) {
 
 #-------------------------------------------------------------------------------
 # 6. Where the three start pixels are
+#
+# THE ONE FIGURE OF THIS SCRIPT THE DELIVERABLE STILL USES, and the only one a
+# plain run writes (2026-12-29): pics/spillover_sites.pdf of main_part2_spillover.tex.
 #
 #    05 draws this too, but its version carries the settings in the subtitle and
 #    spells the sites as the folders do. The pixel is 1 km and the dot is not:
