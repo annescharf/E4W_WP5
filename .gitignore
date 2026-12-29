@@ -12,6 +12,10 @@ data
 !spillover/data/
 spillover/data/*
 !spillover/data/README.md
+# ...and so is show_case_setup.csv: it is not delivered data but a DECISION -
+# the six species and the start pixel of the show case (2026-12-29) - that
+# 10_species_show_case_spread.R reads and that four documents refer to.
+!spillover/data/show_case_setup.csv
 gbif_download
 gbif_occurrence_data_per_species_eu_2016_2025
 global_MOD13A3.061__1km_monthly_NDVI_filtered
@@ -24,7 +28,11 @@ species
 species.zip
 OLD
 local
-overleaf
+# only the top-level Overleaf copy. The rule is ANCHORED: a bare `overleaf`
+# would match a directory of that name at any depth and hide the figure
+# scripts. Those now live in overleaf_scripts/ (2026-12-29), which no rule
+# here matches - the name was chosen to stay visible to git.
+/overleaf
 
 # rendered copies of the docs, made for reading; the .md is the record
 spillover/docs/*.html

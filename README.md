@@ -11,7 +11,7 @@ The folder name tells you where it is kept:
 
 | Folder name | Kept in | Contents |
 |---|---|---|
-| `scripts/`, `docs/`, `reference/`, `collaboration/`, top-level files | git (this repository) | code and text |
+| `scripts/`, `docs/`, `reference/`, `collaboration/`, `overleaf_scripts/`, top-level files | git (this repository) | code and text |
 | `data/`, `results/` | Globus | inputs and outputs, too large for git |
 | `local/` | only on your own machine | old versions, logs, temporary and rebuildable files |
 
@@ -37,7 +37,7 @@ E4W/
 │   │   │                        AUC_above_PFU6 competence is no longer read)
 │   │   ├── estimated_WNV_infection_parameters/   the viraemia-curve estimates
 │   │   │                        read by 03 - the whole epidemiology (170 kB)
-│   │   ├── hsm_maps/{set}/     suitability maps, copied from hsm/results/maps/
+│   │   ├── hsm_maps/2023/      suitability maps, copied from hsm/results/maps/
 │   │   ├── ghsl/               urban layers, downloaded by 01
 │   │   ├── ERProbaLLC2019Water/   wet share, defines the start cells
 │   │   ├── ramsar/             wetland polygons (context only, read by nothing)
@@ -50,6 +50,10 @@ E4W/
 │   │                   urban_arrival_community/, checks/
 │   └── local/          logs/, kernels_test/,                 local
 │                       kernels_synthetic/ (the eight invented species)
+├── overleaf_scripts/   every script that draws a figure   git
+│                       for the deliverable, from BOTH
+│                       pipelines (2026-12-29). Run from
+│                       E4W/, like everything else
 └── overleaf/           NOT in git (.gitignore)             local
     ├── E4Warning_Horizon_Europe_Project_Deliverable_5_6/    local
     └── local/          tracked-changes PDF, main.tex backup local
@@ -61,9 +65,9 @@ habitat suitability side — the maps, the Esri land-cover classes and
 half can go to Globus and be worked on without the HSM half (decided
 2026-12-21). When a new suitability run is produced, copy it to
 `spillover/data/hsm_maps/{set}/` and point `hsm_set` in
-`spillover/scripts/00_settings.R` at it; nothing else changes. Two sets are on
-disk: **`2023`, the default since 2026-12-28**, and `2025`, still readable with
-`--hsm-set=2025`.
+`spillover/scripts/00_settings.R` at it; nothing else changes. The set in use is
+**`2023`** (since 2026-12-28); the older `2025/` is still on disk and no longer
+used by anything.
 
 
 ## Getting started from a fresh clone

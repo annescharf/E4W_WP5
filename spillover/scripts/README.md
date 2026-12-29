@@ -11,8 +11,20 @@ The number is the whole convention:
 | prefix | meaning |
 |:--|:--|
 | `00_` | **sourced, never run.** Shared settings and functions. Running one does nothing useful |
-| `01_`–`09_` | **the pipeline**, in that order. Not every step needs every earlier one — the "needs" column below is the truth (07 does not need 06, 04 does not need 03, and 01 is needed only by 05, 08 and 09) |
+| `01_`–`10_` | **the pipeline**, in that order. Not every step needs every earlier one — the "needs" column below is the truth (07 does not need 06, 04 does not need 03, and 01 is needed only by 05, 08 and 09). **10 is the end of the line**: it is a show case, and nothing reads it |
+| `plot_` | **draws what a numbered script has already written, and computes nothing.** It opens no suitability map, convolves nothing and writes no table — only figures. `plot_07_community.R` is 07's figure, split out of it on 2026-12-29. *(Prefix introduced that day; assistant's choice of name, open to being renamed.)* |
 | `side_` | **not the pipeline.** Nothing downstream reads their output; they can be run at any time, or never |
+
+> **The suitability maps are the 2023 set** (`hsm_set <- "2023"` in
+> `00_settings.R`, since 2026-12-28, when that set was delivered and the 2025
+> one was dropped). Suitability, abundance and the default date are all 2023;
+> the PROBA water layer (2019) and the GHSL settlement and population layers
+> (epoch 2020) are the two that are not.
+>
+> **Every number quoted in this file, and everything now in `../results/`, was
+> measured on the superseded 2025 maps.** They are kept as the last known
+> values, not as results of the current model, and are owed a re-measurement by
+> the three-site rerun (`docs/open_questions.md`, 7.15).
 
 ---
 
@@ -20,15 +32,17 @@ The number is the whole convention:
 
 | # | script | what it does | needs | writes |
 |:--|:--|:--|:--|:--|
-| 01 | `01_download_layers.R` | fetches the external layers (Ramsar, PROBA surface water, GHSL) into `data/`. **Run once**, and only if those folders are missing — it downloads about a gigabyte | the internet | `data/ramsar/`, `data/ERProbaLLC2019Water/`, `data/ghsl/`, and the cropped 1 km layers 08/09 actually read: `results/urban/ghsl_smod_{epoch}.tif`, `ghsl_pop_{epoch}.tif`, `download_log.txt` |
+| 01 | `01_download_layers.R` | fetches the external layers (Ramsar, PROBA surface water, the GeoNames gazetteer, GHSL) into `data/`. **Run once**, and only if those folders are missing — it downloads about a gigabyte. `--skip=` takes `ramsar`, `proba`, `gazetteer`, `ghsl` | the internet | `data/ramsar/`, `data/ERProbaLLC2019Water/`, `data/gazetteer/geonames_cities1000.csv` (the place names of 09's patch bars, added 2026-12-29), `data/ghsl/`, and the cropped 1 km layers 08/09 actually read: `results/urban/ghsl_smod_{epoch}.tif`, `ghsl_pop_{epoch}.tif`, `download_log.txt` |
 | 02 | `02_species_names.R` | resolves every species name the four deliveries use against the eBird 2024 taxonomy: one row per species, one column per delivery | `data/abundance/eBird_taxonomy_v2024.xlsx`, the four deliveries | `results/species_names/species_names.csv` (+ `_review`, `_unresolved`) |
 | 03 | `03_epi_parameters.R` | checks the delivered WNV table and turns *L* and *D* into the viraemic window each species is flown for | 02, `data/estimated_WNV_infection_parameters/`, `data/kernels/Studies/` (the folder names are the species list) | `results/epidemiology/wnv_epi_parameters_kernel_species.csv` |
 | 04 | `04_kernel_steps.R` | what the delivered tracking steps actually look like, per species: the quantiles the tail is cut at and the roost-fidelity share | `data/kernels/` (02, for the accepted names) | `results/kernels/kernels_ranges.csv` |
 | 05 | `05_start_pixels.R` | picks **one 1 km start pixel per site** and the week: the pixel where the most species have all four data sets, in one week shared by the three sites. A tie is broken **at random** from `--seed=` (default 1), not by cell number (2026-12-28, question 7.17); `n_tied` and `tie_seed` are columns of `start_pixels_chosen.csv`, and the default seed reproduces the three published pixels | 02, 03, 04 is not needed; `data/sample_areas.gpkg`, water, maps, abundance | `results/start_pixels/` (the chosen pixels, the species at each, `start_pixels.png` and `start_pixels_overview.png` — the three sites on one map of Europe) |
 | 06 | `06_species_spread.R` | the chain: from that pixel outwards, day by day, in four variants (kernel / + habitat / + viraemia / + both), for two species per site — one medium-stepping, one long-stepping | 02, 03, **04**, 05 | `results/spread/` (rasters per species, `spread_stats.csv`, `chain_checks.csv`, figures). Since 2026-12-28 it also writes `{variant}_cumulative_prob.tif` — `1 − ∏_d (1 − p_d·P·f)`, drawn as the figure's **cumulative row** (question 7.20) — and `spread_stats.csv` carries the mass accounting of 7.11: `mass_off_map`, `mass_no_suit`, `mass_kept_day` and the **compounded** `mass_kept_cum` |
-| 07 | `07_community_spread.R` | the same chain for **every species at the pixel that passes the tail cap**, summed into one surface per day, in five variants — the fifth adds abundance. `--max-tail-km=500` is a machine limit and it is severe: 15 of 42 species dropped at Doñana, leaving 27; 16 of 43 at Valle Averto, leaving 27; 18 of 38 at Haringvliet, leaving 20 — every long-distance migrant among them, so a default run is a community of residents and short-distance movers. Needs more machine than 06: read its HPC note before running all three sites | 02, 03, **04**, 05 | `results/community/` (per site: the day surfaces, who was in and who was left out; `community_stats.csv`, `community_contribution.csv`, `community_species_urban.csv`, a figure per site). Since 2026-12-28 it also writes `envelope_{variant}_prob_day{d}.tif` — `max_s q_s`, the **lower Fréchet bound** that goes with the map's upper one (questions 7.18 and 4.9) — and `community_stats.csv` carries `prob_envelope_max` and `bound_ratio_q10/median/q90`. `--abund-scale=` (default 1) multiplies every abundance index, for variant 5's sensitivity run (question 7.19). |
-| 08 | `08_urban_arrival_species.R` | how much of **one species'** day surfaces sits in urban, suburban and rural cells, which towns, and how many people live there. Measures the fullest chain only (`kernel_hsm_viremia`; `--variant=` picks another). No arrival *date*: the first day each stated level is passed, and whether it stays passed | 06, and 01 for the GHSL layers | `results/urban_arrival_species/urban_arrival_species.csv`, `urban_first_day_species.csv`, `urban_patches_species.csv`, a figure per species and site |
-| 09 | `09_urban_arrival_community.R` | the same for **the community** surfaces of 07, for the fullest chain only (`kernel_hsm_viremia_abund`; `--variant=` picks another). Since 2026-12-28 the shares are measured on the **probability** surface the maps colour, with the absolute ones kept beside them under an `_abs` suffix and a `measured_on` column (question 7.21), and the figure carries a **population-exposure panel**, `Σ P(cell)×people(cell)` (question 5.2). Unlike in 08 the variants here really do differ — the weight is per species, so it changes which birds the sum is made of — so comparing two of them means two runs | 07, and 01 for the GHSL layers | `results/urban_arrival_community/urban_arrival_community.csv`, `urban_first_day_community.csv`, `urban_patches_community.csv`, a figure per site with four rows: the day maps, the zone curves and town bars, the per-species urban curves (07's `community_species_urban.csv`) and the per-day stacked bars of species by distance band (07's `community_contribution.csv`) |
+| 07 | `07_community_spread.R` | the same chain for **every species at the pixel that passes the tail cap**, summed into one surface per day, in five variants — the fifth adds abundance. `--max-tail-km=500` is a machine limit and it is severe: 15 of 42 species dropped at Doñana, leaving 27; 16 of 43 at Valle Averto, leaving 27; 18 of 38 at Haringvliet, leaving 20 — every long-distance migrant among them, so a default run is a community of residents and short-distance movers. Needs more machine than 06: read its HPC note before running all three sites | 02, 03, **04**, 05 | `results/community/` (per site: the day surfaces, who was in and who was left out; `community_stats.csv`, `community_contribution.csv`, `community_species_urban.csv`). **No figure since 2026-12-29** — that is `plot_07_community.R`, the row below. Since 2026-12-28 it also writes `envelope_{variant}_prob_day{d}.tif` — `max_s q_s`, the **lower Fréchet bound** that goes with the map's upper one (questions 7.18 and 4.9) — and `community_stats.csv` carries `prob_envelope_max` and `bound_ratio_q10/median/q90`. `--abund-scale=` (default 1) multiplies every abundance index, for variant 5's sensitivity run (question 7.19). |
+| plot_07 | `plot_07_community.R` | **07's figure, and nothing else** (split out 2026-12-29, Anne Scharf: *"these should be separate things"*). One row per variant the run computed, the days across, plus variant 5 again zoomed to the box holding 99 % of it. Every number in the caption — pixel, date, suitability set and month, species in and out — is read from `community_stats.csv`, so a figure drawn today of last week's run says **last week's** settings. `--sites=`, `--variants=`, `--dpi=` | 07 | `results/community/{Site}_community.png` |
+| 08 | `08_urban_arrival_species.R` | how much of **one species'** day surfaces sits in urban, suburban and rural cells, which towns, and how many people live there. Measures the fullest chain only (`kernel_hsm_viremia`; `--variant=` picks another). No arrival *date*: the first day each stated level is passed, and whether it stays passed | 06, and 01 for the GHSL layers and the gazetteer | `results/urban_arrival_species/urban_arrival_species.csv`, `urban_first_day_species.csv`, `urban_patches_species.csv` (with a `place` column since 2026-12-29), a figure per species and site, plus **every panel again on its own** in `panels/{site}__{species}_{letter}_{name}.png`: **A** the day maps · **B** the shares by degree of urbanisation · **C** the same sums undivided · **D** the named urban and suburban patches. Three changes of 2026-12-29 (Anne Scharf, the same as 09's): the patch bars print the **town's name** from the GeoNames gazetteer instead of its coordinates, the **y axes are labelled**, and the **variant is named in no panel**. Same defect fixed too: the patch bars did not filter on the variant. The **wording** changed the same day as well, in both scripts: the three classes together are the **degree of urbanisation** (the EU/UN DEGURBA standard GHS-SMOD is built to), not "settlement zones", and the urban + suburban union is **spelled out** rather than called "built-up" — the `share_built`/`mass_built` columns keep their names |
+| 09 | `09_urban_arrival_community.R` | the same for **the community** surfaces of 07, for the fullest chain only (`kernel_hsm_viremia_abund`; `--variant=` picks another). Since 2026-12-28 the shares are measured on the **probability** surface the maps colour, with the absolute ones kept beside them under an `_abs` suffix and a `measured_on` column (question 7.21), and the figure carries a **population-exposure panel**, `Σ P(cell)×people(cell)` (question 5.2). Unlike in 08 the variants here really do differ — the weight is per species, so it changes which birds the sum is made of — so comparing two of them means two runs | 07, and 01 for the GHSL layers and the gazetteer | `results/urban_arrival_community/urban_arrival_community.csv`, `urban_first_day_community.csv`, `urban_patches_community.csv` (with a `place` column since 2026-12-29), a figure per site with **three** rows, plus **every panel again on its own** in `panels/{site}_{letter}_{name}.png`. The panels, by the letters they are referred to by: **A** the day maps · **B** the shares by degree of urbanisation · **C** the same sums undivided · **D** the people under it · **E** the named urban and suburban patches, **each bar in its own colour, which also rings that town on the map of the day the bars are for** (2026-12-29; the polygons are cached in `cache/{site}_patches_{epoch}.gpkg`, so a redraw needs no GHSL layer) · **F** which species carries it how far (07's `community_contribution.csv`). Three changes of 2026-12-29 (Anne Scharf): the per-species urban curves (07's `community_species_urban.csv`) are **dropped** — not informative, though `species_curve()` and the table both survive; the patch bars print the **town's name**, from the GeoNames gazetteer 01 now downloads, instead of its coordinates; and the **variant is named in no panel** (there is one, and every CSV row carries it). A fourth, a defect: the patch bars did not filter on the variant, so a table still holding an older variant's rows drew those |
+| 10 | `10_species_show_case_spread.R` | **the show case** (Anne Scharf, 2026-12-29; written as `06a_` and renamed the same day, when the community half was added). 06's chain for a hand-picked list of at most six species at one pixel, with **every case as its own figure file** — three per species (kernel / + habitat / + habitat + viraemia), two roost figures (kernel / + habitat), and then those same species added into **the community they make, in four cases**, the fourth weighting each species by an **invented abundance**. **The species and the pixel are read from `../data/show_case_setup.csv`** (2026-12-29), one row per species, for whichever site `--site=` names — not from the script, which used to carry them in its settings block, and not from 05, whose Doñana pixel is a different cell in a different week. For Doñana that file holds six species, one per movement type, and cell 20403500 (−6.337500 / 36.854167); `../docs/show_case_donana.md` says why and `side_donana_show_case_pixel.R` re-makes it. `--setup=`, `--species=`, `--lon=`/`--lat=` and `--date=` override it for one run, and a hand-given pixel turns 06's "is this species at the pixel?" test into a warning. The abundances are a setting too: `--abundance="Ciconia nigra=8"` or an edit to `species_abundance.csv` moves one bird without touching the others. It then measures **the urban arrival of each of the four community cases, with 09's own functions** (`00_urban_functions.R`; added 2026-12-29, "include the urban arrival like in script 9"): the settlement zones, the amount in town, the people under it and the named built-up patches, on the arrival-probability surface as question 7.21 requires, one figure per case. 09's panel F ("which species carries it how far") is the one piece not here — it needs 07's species × distance-band table, which this script does not write. **Nothing downstream reads it**; 08 and 09 read 06 and 07 | 02, 03, **04**, 05, and **01** for the GHSL layers the urban half reads | `results/show_case/{site}__{pixel}/` — its **own** folder, not 06's, so the two cannot overwrite each other: rasters and the five PNGs per species, `community/` with the four cases' day surfaces, four `{site}__urban__{case}.png`, `species_abundance.csv`, `run_settings.csv`; and at the top `show_case_species_stats.csv`, `show_case_community_stats.csv`, `show_case_community_contribution.csv`, `show_case_urban_arrival.csv`, `show_case_urban_first_day.csv`, `show_case_urban_patches.csv` |
 
 **04 is easy to forget and 06 stops without it** — it holds the tail cut and the
 roost-fidelity share for every species. It used to be called
@@ -53,24 +67,31 @@ folder is empty, `Rscript spillover/scripts/01_download_layers.R
 --skip=ramsar,proba` builds them from the zips already in `data/ghsl/` without
 downloading anything.
 
-**`redraw` — every one of 06, 07, 08 and 09 takes it** (2026-12-28): the
-figures again from the rasters and tables already on disk, computing and
+**`redraw` — 06, 08, 09 and 10 take it** (2026-12-28; 10 since 2026-12-29):
+the figures again from the rasters and tables already on disk, computing and
 measuring nothing and writing no table. Use it whenever only plotting code has
 changed.
 
+**07 does not: its figure is a separate script** (2026-12-29). Where you would
+have written `07 … redraw`, run `plot_07_community.R`. 07 refuses `redraw` and
+`--no-figure` with a message rather than ignoring them, because `redraw` used
+to mean "draw, compute nothing" and silently accepting it would start hours of
+convolution for someone who wanted a picture.
+
 ```sh
-Rscript spillover/scripts/07_community_spread.R redraw --sites=Donana
+Rscript spillover/scripts/plot_07_community.R --sites=Donana   # was: 07 redraw
+Rscript spillover/scripts/09_urban_arrival_community.R redraw --sites=Donana
 ```
 
 What it is worth, measured on this machine:
 
-| script | full | `redraw` |
+| script | full | `redraw` / `plot_` |
 |:--|--:|--:|
-| 07, Doñana (27 species) | 25 min of convolution | **74 s** |
+| 07, Doñana (27 species) | 25 min of convolution | **74 s** (now `plot_07_community.R`) |
 | 09, one site | ~32 s | 13 s |
 | 08, one species | 19 s | 17 s |
 
-So it is 07 that it exists for. In 08 and 09 the cost was never the measuring —
+So it is 07 that the split exists for. In 08 and 09 the cost was never the measuring —
 it is ggplot rendering the maps, which a redraw still has to do — and the switch
 buys certainty rather than time: nothing is re-measured and no table is
 rewritten. 07's redrawn figure was checked byte-for-byte against the full run's.
@@ -79,6 +100,74 @@ rewritten. 07's redrawn figure was checked byte-for-byte against the full run's.
 settlement context — the town outlines — in `cache/*.gpkg` beside their figures,
 named by GHSL epoch. A redraw therefore opens no GHSL layer at all; a cache miss
 builds that one context and says so.
+
+**A figure can only be drawn for a site that has been computed.**
+`plot_07_community.R` needs that site's rows in `community_stats.csv` and its
+day rasters; 09's redraw needs its rows in `urban_arrival_community.csv`. Both
+say which site is missing and what to run (added 2026-12-28, after 09 failed
+with "argument is of length zero" for a site whose rows had been lost).
+
+### Computing one night, drawing the next morning
+
+For the community chain, which is the expensive one
+(2026-12-28, asked for by Anne Scharf):
+
+```sh
+# unattended, surviving a closed terminal - this is the one to use at night
+nohup bash spillover/scripts/run_community_overnight.sh \
+      > spillover/results/community/logs/night.out 2>&1 &
+tail -f spillover/results/community/logs/night.out        # watch it
+
+bash spillover/scripts/run_community_overnight.sh --max-tail-km=800  # or a cap
+MIN_FREE_GB=40 bash spillover/scripts/run_community_overnight.sh     # stricter floor
+```
+
+It runs **07 once per site** with `--max-tail-km=Inf --skip-done`
+and `--variants=kernel_hsm_viremia_abund` — the only variant wanted
+(2026-12-29). `--variants=` is not just a filter on the output: the five
+variants sit on two chains, and the fullest one needs the habitat chain alone,
+so the kernel-only convolutions are never done. Measured on a 3-species test
+site, one variant against five: **24 s against 39 s, 0.50 GB against 0.76 GB
+peak, 24 rasters against 107**. Any argument given to the runner replaces both
+defaults, so pass them together if you only mean to change one. It is
+logging each to `results/community/logs/`, then **09 once** over the sites that
+succeeded so that its tables and its cached outlines exist. **One command, the
+sites in sequence, nothing to trigger by hand.**
+
+Each site is a **separate `Rscript` process**, started only when the previous
+one has ended. That is the point of the loop, not an accident of it: a site
+that fails or is killed does not take the others with it, terra's temporary
+rasters are cleaned when a process exits so peak temp disk is one site's worth
+rather than three, and memory is released between sites.
+
+**It stops itself before it fills the disk.** Before each site it checks the
+free space and refuses to start another below `MIN_FREE_GB` (default 25). The
+sites already finished stay valid, so freeing space and giving the same command
+again finishes the job. It also prints each site's minutes and the free space
+after it, and ends with a summary of what was computed, what failed and what it
+would not start.
+
+The next morning, as often as the plots need:
+
+```sh
+Rscript spillover/scripts/plot_07_community.R
+Rscript spillover/scripts/09_urban_arrival_community.R redraw
+```
+
+Two things make that safe, both added 2026-12-28:
+
+- **07 checkpoints per site.** `community_stats.csv`,
+  `community_contribution.csv` and `community_species_urban.csv` are written as
+  each site finishes, not after the last one. A crash in site 3 used to throw
+  away sites 1 and 2 — which is what happened on 2026-12-28.
+- **`--skip-done`** passes over a site that already has its rows and its
+  rasters, so the same command can simply be given again after a crash.
+
+**Before launching the uncapped run, read 07's HPC note.** Uncapped is about
+40 % more species and they are the widest ones (radii to 1209 km), so the
+accumulators sit near the full European grid; the run is bounded by time and
+temp disk rather than memory, and this machine had 87 GB of disk and 9 GB of
+RAM free when that was measured. Try one site first.
 
 **Every map in 06-09 colours a probability** (2026-12-28): the chance that an
 infectious bird is in that 1 km cell **on that day**. For one species that is
@@ -133,7 +222,7 @@ cap `n_days_max` = 6 (2026-12-27; it does not bind on the delivered table, and
 
 | script | holds |
 |:--|:--|
-| `00_settings.R` | the paths and constants more than one script needs, the two vintages (`abundance_year` = 2023, `hsm_set` = `"2023"` since 2026-12-28 — both 2023 now, and `--hsm-set=2025` reads the other set on disk), `grid_template()`, the species-name helpers (`read_names()`, `name_key()`, `name_as()`) and the epidemiology helpers (`epi_days()`, `epi_weights()`, which returns both the bird-days weight `weight` and the probability weight `weight_prob`) |
+| `00_settings.R` | the paths and constants more than one script needs, the two vintages, both 2023 since 2026-12-28 (`abundance_year` = 2023, `hsm_set` = `"2023"`), `grid_template()`, the species-name helpers (`read_names()`, `name_key()`, `name_as()`) and the epidemiology helpers (`epi_days()`, `epi_weights()`, which returns both the bird-days weight `weight` and the probability weight `weight_prob`) |
 | `00_kernel_functions.R` | the kernel maths: the distance families, `kernel_matrix()`, `kernel_pair()`, the FFT convolution, `conv_day()` (the habitat-weighted day) and the shared map scales |
 | `00_urban_functions.R` | everything 08 and 09 share: the GHS-SMOD zones, `urban_levels` (and since 2026-12-28 `urban_level_head` = 0.001, the level the text names — question 5.5), `urban_context()` (mask, people, town patches and distances for one window), `urban_row()` (what a day surface is worth in each zone), `first_day_table()` and the figure pieces. **Town patches are built on urban centres alone since 2026-12-28** (question 7.12): urban + suburban made the whole Randstad one table row. The zone shares and the map outlines are unchanged and still urban + suburban |
 
@@ -147,9 +236,10 @@ place — `W(s,d)` is in `00_settings.R` and nowhere else.
 |:--|:--|
 | `side_synthetic_kernels.R` | invents eight species whose truth is known and writes them in the delivered shape, so the chain can be run on data whose answer can be computed by hand |
 | `side_check_convolution.R` | runs the chain on those synthetic species and checks the closed-form identities. Needs `side_synthetic_kernels.R` first. The same identities run inside 06 on the real species, into `chain_checks.csv` |
+| `side_donana_show_case_pixel.R` | picks **the six species and the one pixel of the Doñana show case** and writes them into `../data/show_case_setup.csv`, the file 10 reads. Runs the four-source test of 05 over all 1 658 1 km cells of the **Ramsar** polygon of Doñana for the 13 weeks of June–August, reproduces the 53-species pool of `../docs/synthetic_species_real_equivalents_Donana.md`, falls back from a species that is absent (it is *Pernis apivorus*: 1 pixel of 1 658) to the pair's other pick, and takes the cell where all six co-occur in the most weeks. `--no-write` reports without touching the csv. Also `results/checks/donana_show_case_pool.csv` and `donana_show_case_pixels.csv`. The reasoning is `../docs/show_case_donana.md` |
 | `side_check_bounds.R` | draws 07's comonotone lower bound and independence estimate side by side with their ratio, from rasters 07 has already written: `--site=`, `--variant=`, `--days=`. Writes `results/checks/envelope_bounds/`, the figure the briefing in `../docs/question_species_dependence.md` embeds (question 7.18) |
 
-None of the three is read by the pipeline. They exist so that a claim about the
+None of the four is read by the pipeline (`side_donana_show_case_pixel.R` writes a file that 10 reads, but 10 reads the **file**, not the script, and the file is edited by hand). They exist so that a claim about the
 chain can be tested where the right answer is known rather than argued about —
 and, for `side_check_bounds.R`, so that the size of an assumption can be seen
 rather than asserted. It draws its maps on **07's** scale and palette
@@ -160,18 +250,24 @@ one.
 
 ---
 
-## `deliverable/` — the figures of D5.6 (2026-12-28)
+## The figures of D5.6: `overleaf_scripts/fig_spillover_buildup.R` (2026-12-28; moved and cut back 2026-12-29)
 
 | script | what it is for |
 |:--|:--|
-| `deliverable/fig_spillover_buildup.R` | redraws what 06-09 have already written, in the shape the deliverable needs: the three sites side by side, one row per variant. Computes nothing, measures nothing, writes no table |
+| `overleaf_scripts/fig_spillover_buildup.R` | redraws what 05-09 have already written, in the shape the deliverable needs. Computes nothing, measures nothing, writes no table. **No longer in this folder**: it moved out of `deliverable/` to the top-level `overleaf_scripts/` on 2026-12-29, with every other figure script of the write-up, and `deliverable/` is gone |
 
-It writes six files into `results/overleaf/`, which are then copied by hand into
-the Overleaf project (`overleaf/README.md` outside this folder is the upload log):
-`fig_sites.pdf`, `fig_buildup_species_maps.png`, `fig_buildup_species_curves.pdf`,
-`fig_buildup_community_maps.png`, `fig_buildup_community_curves.pdf` and
-`fig_buildup_abundance_mixture.pdf`. `--day=`, `--species=` and `--only=` pick
-what is drawn.
+It writes into `results/overleaf/`, from where the files are copied by hand into
+the Overleaf project (`overleaf/README.md` outside this folder is the upload log).
+**A plain run writes one file**, `fig_sites.pdf` — the map of the three start
+pixels, and the only figure of this script the deliverable still uses. The five
+build-up figures it also knows how to draw (`fig_buildup_species_maps.png`,
+`fig_buildup_species_curves.pdf`, `fig_buildup_community_maps.png`,
+`fig_buildup_community_curves.pdf`, `fig_buildup_abundance_mixture.pdf`) were
+superseded on 2026-12-29, when the write-up was rebuilt around the cases of
+`10_species_show_case_spread.R`; they are kept and still run, but only when asked
+for by name: `--only=species_maps`, or `--only=all` for all six. `--day=` and
+`--species=` pick what is drawn. The full account is in
+`overleaf_scripts/README.md`.
 
 It differs from the pipeline's own figures in two ways that are the point of it:
 **no figure carries a title**, because a LaTeX caption says what the figure is
@@ -186,8 +282,11 @@ same colour.
 **The folder is not called `overleaf`** (2026-12-28): `.gitignore` carries a bare
 `overleaf` rule, which matches a directory of that name *anywhere*, so a script
 under `spillover/scripts/overleaf/` could never be committed. It was written
-there first and renamed for exactly that reason. `hsm/scripts/overleaf/` keeps
-its name because all of `hsm/` is outside this repository's record anyway.
+there first and renamed for exactly that reason. **Since 2026-12-29 the
+question is moot for this folder**: every deliverable-figure script, from both
+pipelines, now sits in the top-level `overleaf_scripts/` (a name no ignore rule
+matches), and `spillover/scripts/deliverable/` is gone with
+`hsm/scripts/overleaf/`.
 
 ---
 

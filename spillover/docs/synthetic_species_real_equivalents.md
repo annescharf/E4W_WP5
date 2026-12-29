@@ -27,6 +27,18 @@ faithful roost).
 Nothing here is a decision and nothing in the chain changes. It is a reading of
 tables that already exist.
 
+**Suitability set: checked, and nothing in this document moves.** The pool was
+found on the **2025** maps, hours before the 2023 set replaced them on
+2026-12-28. Re-measured the same day: over the 1 658 Doñana Ramsar pixels, the
+79 kernel species with a map there and the three months June–August — 235
+species-months — **the set of pixels with suitability > 0 is identical in the
+two map sets**, cell for cell. The four-source test is a presence test, so the
+53 candidates are the same 53, and the classes and picks come from kernel
+traits (`stay_share`, `step_q50`, `spread_q999_q50`), which never touch the
+maps. What did change is the suitability *values* (mean |2023 − 2025| of 11 %
+of the 2025 level at Doñana) — that moves the spread surfaces, not this
+document.
+
 ---
 
 ## How "closest" was measured

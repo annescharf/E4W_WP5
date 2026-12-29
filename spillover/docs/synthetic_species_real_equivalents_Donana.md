@@ -8,6 +8,16 @@ a faithful roost. The long version, which also matches each invented
 the invented birds themselves are described in
 [`synthetic_species.md`](synthetic_species.md).
 
+**Suitability set: checked, and the twelve species are unaffected.** This
+document was built on the **2025** maps, hours before the 2023 set replaced
+them on 2026-12-28. Re-measured the same day over all 1 658 Ramsar pixels, the
+79 kernel species with a map there and June–August: **the pixels with
+suitability > 0 are identical in the two sets**, so the four-source test — a
+presence test — returns the same 53 candidates. The values differ (by 11 % of
+the 2025 level on average), which moves the spread surfaces but not the pool,
+and the kernel and fidelity numbers come from the tracking data and never
+touched the maps.
+
 ## Where the candidates come from
 
 Every 1 km pixel whose centre lies inside the **Ramsar polygon of Doñana**
@@ -115,3 +125,22 @@ those two rests on a very thin kernel.
    into readable groups; moving them swaps the borderline species
    (*Ciconia ciconia* between medium and long, *Calidris canutus* between
    medium and tail), not the extreme picks of each cell.
+
+## What was actually taken from this table (added 2026-12-29)
+
+Anne Scharf asked for **one** species per type, not two, and for a single pixel
+where all six occur together. The choice, the measurements behind it and the
+one substitution it forced are in
+[`show_case_donana.md`](show_case_donana.md); the machine-readable result, which
+`10_species_show_case_spread.R` reads, is
+[`../data/show_case_setup.csv`](../data/show_case_setup.csv).
+
+In short: *Gyps fulvus*, *Hydroprogne caspia* (over the 4-bird
+*Larus audouinii*, as this document recommends), *Turdus merula*, *Ardea alba*,
+**Calidris canutus** and *Gallinago gallinago* (over the 1-bird *Fulica atra*,
+as this document recommends). ***Pernis apivorus* could not be used**: over the
+1 658 Ramsar pixels and the 13 weeks of June–August its eBird index is above
+zero in **one single pixel**, so no cell holds it together with the other five,
+and *Calidris canutus* — the second pick of that cell here — took its place.
+The six co-occur in 21 pixels and 4 weeks; cell 20403500, −6.337500 /
+36.854167, is the one used.

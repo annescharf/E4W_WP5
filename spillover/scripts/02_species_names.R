@@ -100,7 +100,7 @@
 ###                   names no rule could place (empty is the goal)
 ###
 ###   Options:
-###     --hsm-set=2023         which map set to read the names of (2023 or 2025)
+###     --hsm-set=2023         which map set to read the names of
 ###     --abundance-year=2023  which eBird epoch to read the names of
 ###
 ###   HPC: no. Reads file and folder NAMES only, opens no raster, ~10 seconds.

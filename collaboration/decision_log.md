@@ -19,6 +19,762 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-29 — Anne Scharf · 10 measures the urban arrival of each community case, with 09's own functions
+
+Asked for as the last step of the show case: *"now, final step, include the
+urban arrival like in script 9"*.
+
+**Every measurement is 09's**, function for function, from the file 08 and 09
+already share (`00_urban_functions.R`): `urban_context()`, `on_window()`,
+`urban_row()`, `first_day_table()`, `patch_rows()`, `name_patches()`,
+`urban_outline()`, `urban_panel()`, `zone_curve()`, `patch_bars()`. Nothing was
+re-implemented, so a number in `show_case_urban_arrival.csv` and a number in
+`urban_arrival_community.csv` are the same quantity computed by the same code.
+Measured on the **arrival-probability** surface, with the absolute surface in
+the parallel `_abs` columns and `measured_on` in every row — question 7.21,
+which is what keeps a figure from colouring one quantity and printing
+percentages of another.
+
+**What differs from 09, and why.** 09 measures ONE variant at each of three
+sites; this measures **all four community cases** at one pixel, because
+comparing the cases is the whole point of the script, and writes **one urban
+figure per case**, as everything else here does. One settlement context is
+built and all four cases are measured in it, so their shares have the same
+denominator and the same towns in them.
+
+**One panel of 09's sheet is missing and it is not an oversight**: panel F,
+"which species carries the virus how far", is drawn from 07's
+`community_contribution.csv`, a species × distance band × day table. This
+script's contribution table has no distance bands, so the panel would need a
+measurement that is not taken. Panels A–E are all here.
+
+**The maps are the one place in the script where the cases are NOT in a shared
+window** (assistant's default): each urban figure is zoomed to the box holding
+99 % of its own case, as 09 does, because a town panel that shows no town is
+useless. Every panel carries a scale bar and the caption says so.
+
+**Verified on the two-species placeholder pixel**, the only folder with a
+complete chain at the time: habitat roughly halves the urban share (day 1,
+0.254 % → 0.136 %), which is the direction question 5.6 predicts for wetland
+birds; cases 3 and 4 are **not monotone** — the urban share rises to day 4 and
+falls on day 5 as the starling's viraemic window closes, exactly the behaviour
+09's `sustained` flag exists for; and the patches come out named now that the
+gazetteer is on disk: Jerez de la Frontera 23 km away, Sevilla at 51 km,
+Cadiz at 41 km.
+
+**Two caveats on those numbers, recorded because they are not results:** the
+abundances of case 4 are invented, so its level and its exposure figure are a
+demonstration of the quantity and not an estimate of it; and that placeholder
+folder briefly **mixed vintages** — its per-species rasters were computed under
+month 08 (05's week) before `show_case_setup.csv` existed, while a later
+`redraw` relabelled the figures with the setup file's week, month 07. **Both
+repaired the same day**: the folder was redrawn at the date its rasters were
+actually made under, so `results/show_case/Donana__p-62208_+369042/` is
+internally consistent again, and the guard of point 2 above now stops that
+happening unnoticed. It is still only a two-species placeholder — the real
+show case is the six-species pixel of the entry below.
+
+### What the two sessions broke in 10, and what was done about it
+
+Gone through line by line afterwards (Anne Scharf: *"go again through the
+script and fix what the two parallel sessions messed up"*). Four things were
+wrong, three of them repaired here and one deliberately left:
+
+**1. The header described a script that no longer existed.** It still said all
+three per-species cases share one map window - untrue since case 1 was given
+its own, wider one - and it listed neither the settlement layers the urban
+half reads, nor the urban figures and tables it writes, nor `--no-urban`, nor
+01 among the scripts that must have run. Its "HOW MANY DAYS" paragraph still
+said each species runs its own window, which the community rule had replaced.
+All corrected. A header that lies is worse than no header: it is the only
+description of this script anybody reads before running it.
+
+**2. `redraw` relabelled rasters it had not made, silently.** It draws
+surfaces from disk and captions them with the CURRENT run's settings, so when
+the setup file arrived naming another week, a redraw stamped month 07 on
+month-08 rasters and nothing said so. `redraw` now compares the run against
+the `run_settings.csv` that the COMPUTING run left in the folder - date,
+suitability set, month, `--min-p` and the species list - and warns, naming
+each setting, what computed the rasters and what is being drawn over them. A
+warning and not an error: relabelling is sometimes exactly what is wanted.
+
+**3. The setup file's week outlived the things it was a week OF.** That week
+means "the week these species were found at that pixel", and it was being
+used whatever else was overridden: a run given `--lon=/--lat=` and
+`--species=` kept it, which then chose the suitability MONTH and made the
+run's own date-check warn about a week belonging to neither its pixel nor its
+species. The week now applies only while both the pixel and the list are
+still the file's, and falls back to 05's week - what the script used before
+the file existed - with a line saying so. Checked both ways round: the real
+six-species show case still runs on 2023-07-26 / month 07 from the file, and
+an overridden run comes out on 2023-08-30 / month 08, matching its rasters.
+
+**4. Not fixed, on purpose: `mass_in_window_reach` is nonsense for the
+habitat cases** - 4.46 for *Sturnus vulgaris*, where a probability mass cannot
+exceed 1. It is **pre-existing and shared with 06**, which prints the same
+column from the same `conv_day()`, so it is not collision damage, and fixing
+it in 10 alone would make the two tables disagree while leaving the misleading
+name in both. Written up as **open question 7.22** instead.
+
+### Two sessions edited this script at the same time, and this is how it went
+
+Worth recording, because `working_together.md` assumes the two sides exchange
+work through branches and this did not. While the urban half was being written
+into `10_species_show_case_spread.R`, the other session was editing **the same
+file**: it emptied the `species_list` setting, added `species_role`, and moved
+the species, the pixel and the week into `spillover/data/show_case_setup.csv`.
+Nothing was lost in either direction — the urban section and the setup-file
+section are in the file side by side — but two things did go wrong and both
+were caught by running the script rather than by reading it:
+
+- a verification run wrote community and urban results **into the other
+  session's in-progress folder** (`Donana__p-63375_+368542`), measuring a
+  community of the one species that had been computed so far. Those rows are
+  partial and will be replaced when that run finishes;
+- `--lon=`/`--lat=` moves the pixel but the week still comes from the setup
+  file, so pinning the pixel on the command line while the setup file supplies
+  the week produced a run labelled with one month and built from another
+  month's rasters. Not a defect of either half on its own; a consequence of
+  overriding one of two settings that travel together.
+
+**Nothing of the other session's work was reverted**, and this entry does not
+change their design. What is still to be agreed is who owns this file from
+here.
+
+## 2026-12-29 — Anne Scharf · The show case's six species and its pixel live in `spillover/data/show_case_setup.csv`, which 10 reads
+
+*"take the species from the table `synthetic_species_real_equivalents_Donana.md`,
+and for each type pick the one that you would recommend. once you have the
+list, try to find a pixel within the donana ramsar polygon were all 6 co ocurr"*,
+and then *"I need a document that script 10 can read in, with the species names
+and the starting pixel."*
+
+**The file, not the script, is now where the choice lives.** `10` used to carry
+`species_list` and `start_lon`/`start_lat` in its settings block, with 06's two
+demonstration species as a placeholder and `NA` for the pixel. It now reads
+`spillover/data/show_case_setup.csv` — one row per species, columns `site lon
+lat cell week species role note` — for whichever site `--site=` names. The
+reason is that the list and the cell are a **result** that four other documents
+refer to, and a result should not sit where only one script can see it.
+`--species=`, `--lon=`/`--lat=`, `--date=` and the new `--setup=` still override
+it for one run; a site with no rows falls back to 05's pixel exactly as before.
+
+**The six, one per movement type** (assistant's recommendation from the two per
+type in `synthetic_species_real_equivalents_Donana.md`; Anne Scharf asked for
+one each): *Gyps fulvus* (long step, low fidelity), *Hydroprogne caspia* (long,
+high), *Turdus merula* (medium, low), *Ardea alba* (medium, high),
+***Calidris canutus*** (heavy tail, low), *Gallinago gallinago* (heavy tail,
+high). Where the two picks of a cell differ, the better-tracked one was taken
+unless the role itself would be lost: *H. caspia* (76 birds) over *L. audouinii*
+(**4 birds, 162 steps**), *G. gallinago* (10 birds, the heaviest tail of all
+191 species) over *Fulica atra* (**1 bird**). *T. merula* and *A. alba* are the
+thin-but-extreme picks kept on purpose, because they are what makes the medium
+class a *medium* class.
+
+**Against *Pernis apivorus*, and the measurement that decided it.** It was the
+recommended heavy-tail, low-fidelity bird (fidelity 0.291, spread 258, 77
+tracked birds). Over the 1 658 pixels of the Doñana Ramsar polygon and the 13
+weeks of June–August its weekly eBird index is **> 0 in one single pixel**, 6
+of 21 554 pixel-weeks: the honey buzzard is not at Doñana in the breeding
+season, and with it in the list no pixel holds more than five of the six.
+*Calidris canutus* replaces it — fidelity 0.347, the next-lowest of the
+heavy-tail class, and the second pick of that cell in the equivalents document.
+*Cuculus canorus* (0.547) never completes the set anywhere and *Anas acuta*
+(0.580) completes it in 3 weeks instead of 4, so neither is a better
+substitute. The first choice and its fallback are both in
+`side_donana_show_case_pixel.R`, so a delivery that later does put honey
+buzzards at Doñana picks it up again.
+
+**The pixel: cell 20403500, −6.337500 / 36.854167**, PROBA water share 100 %,
+all six present in each of the four weeks 2023-07-26 … 2023-08-16, 39.2 of the
+53 candidates present on average. It is one of 21 pixels where all six
+co-occur; within a 3 km eBird cell the counts are identical, so the *block* is
+the result and the single cell is a tie-break on water share and then on the
+pool count. The full table is
+`results/checks/donana_show_case_pixels.csv`.
+
+**This does NOT move 05's start pixel.** 06–09 still run Doñana from cell
+20373634, −6.2208 / 36.9042, week 2023-08-30 — which lies **outside** the
+Ramsar polygon, in the hand-drawn polygon only, and whose week is outside those
+four. The show case has its own folder and nothing downstream reads it, so no
+figure of 06–09 changes. Whether the two should be the same pixel is a question
+this entry does not answer.
+
+**Why the Ramsar polygon and not `sample_areas.gpkg`**: the pool of the
+equivalents document is the Ramsar one, and keeping the same polygon makes the
+53 candidates literally the same 53. The winning cell was then checked to lie
+inside the hand-drawn polygon as well, and it does (732 of the 1 658 Ramsar
+pixels are).
+
+New: `spillover/scripts/side_donana_show_case_pixel.R` (makes the csv and the
+two check tables), `spillover/data/show_case_setup.csv`,
+`spillover/docs/show_case_donana.md`. Measured on the 2023 suitability set and
+the 2023 eBird epoch.
+
+---
+
+## 2026-12-29 — Anne Scharf · The show case grows a community and a tweakable abundance, and `06a` becomes `10_species_show_case_spread.R`
+
+The second half of the same request as the entry below, which created `06a`:
+*"now take these species, and assign them a random abundance, but provide the
+possibility to tweak the abundance … Then calculate the community spread for
+these 6 species also for case 1,2,3 and 4 including abundance. rename the
+script to 10_species_show_case_spread.R."*
+
+**The rename is the substantive part of it.** `06a` said "a variant of 06"; with
+a community in it the script is no longer that, so it is a step of its own —
+and the last one, because **nothing downstream reads it**. 08 and 09 still read
+06 and 07. The letter-suffix convention I had added to
+`spillover/scripts/README.md` that morning is removed again, having lasted one
+script. The results folder moved with it, `results/spread_cases/` →
+`results/show_case/`, and the two tables are now `show_case_species_stats.csv`
+and `show_case_community_stats.csv`.
+
+**The community, in four cases**, one figure each, over the same species the
+per-species half flies:
+
+| case | probability map | the surface beside it |
+|---|---|---|
+| 1 kernel | `1 − ∏_s (1 − p_s)` | `Σ_s p_s` |
+| 2 + habitat | the same, on the habitat chain | the same |
+| 3 + viraemia | `1 − ∏_s (1 − q_s)`, `q_s = p_s·P·f` | `Σ_s W(s,d)·p_s` |
+| 4 + abundance | `1 − ∏_s (1 − q_s)^A(s)` | `Σ_s A(s)·W(s,d)·p_s` |
+
+**Anne Scharf chose the exponent rule when asked**: each of a species' `A(s)`
+birds contributes independently, as in 07, so a case-4 panel here and 07's
+variant-5 panel are the same kind of number on the same colour range
+(`prob_lims_community`, 10⁻⁶…1 — *not* the per-species range of the same
+script's other figures, and the captions say so). The alternative offered, and
+declined, was to let abundance touch only the bird-days surface, which would
+have made case 4's map identical to case 3's.
+
+**The abundances are invented, and that is the point.** A log-uniform draw over
+0.1–10 from `--seed=`, written to `species_abundance.csv` — and **that file is
+the record from then on**: it is read back on every later run, so a number
+edited by hand sticks. `--abundance="Ciconia nigra=8"` moves one bird and
+writes the change into the file with its provenance in a `source` column;
+`--new-abundance` draws again. A species added to the list is drawn and
+appended, and the others keep their values, because re-rolling five birds
+because a sixth arrived would silently change figures that had been looked at.
+**Log-uniform and not uniform** (assistant's choice): a uniform draw over
+0.1–10 puts nine tenths of its mass above 1 and makes every species roughly
+equally common, which is the one thing case 4 exists to break.
+
+**Changing an abundance is cheap by construction, and this is the design
+decision worth knowing.** The community is summed from the per-species rasters
+the script has already written — no convolution happens in it — so a tweak is a
+`redraw`. **Measured: 75 s to rebuild all four community cases against 7 min 18
+for the whole run.** The price is that `redraw`, documented everywhere else as
+computing nothing, *does* re-sum the community here. That is deliberate and
+said in the header: the alternative is re-flying every bird to change a weight
+applied at the end.
+
+**Verified on the two placeholder species**, not asserted: setting *Ciconia
+nigra* from its drawn 0.241 to 8 moved case 4's day-5 peak from 1.45e−5 to
+4.8e−4 and its day-3 `dist_q90_km` from 26.6 to 62.6 km — the far-ranging stork
+taking over the community — while **cases 1, 2 and 3 did not move at all**
+(day-5 maxima 0.0634, 0.113, 6e−5 before and after). The file recorded the new
+value with `source = --abundance=`, and `--new-abundance` put the draw back.
+
+**Two decisions taken by the assistant while building it:**
+- **Every species is now flown for the COMMUNITY's window**, the longest
+  viraemic window among them, because adding six species on day 5 needs a day-5
+  surface for each — 07's rule. The per-species *figures* still show only that
+  species' own days, which is 06's rule, and the per-species "any day" layer is
+  still built over its own window alone, so it still agrees with 06. A
+  `n_days_own` / `in_own_window` pair in the statistics says which is which.
+- **Two map windows, not one** — found by looking at the first community
+  figures. The cases that are read against each other (everything from case 2
+  on, the habitat chain) share one window; **case 1 gets its own**, because the
+  kernel alone has no land mask and over five days covers roughly ten times the
+  area, which squeezed the cases that matter into a few pixels. Each figure
+  says which window it is in, and every panel carries a scale bar. The same
+  split now applies to the per-species figures, so the rule is one rule.
+
+**Still open, and not closed by any of this:** the community probability
+assumes the species move independently (7.18). The lockstep lower bound
+`max_s q_s` is written beside every day as `{case}_envelope_day{d}.tif` and
+`bound_ratio_max` is in the statistics, so the size of the assumption can be
+measured here as it can in 07.
+
+## 2026-12-29 — Anne Scharf · 09's figure: six panels, each also saved on its own, the species curves dropped, the towns named
+
+Asked for directly, after a panel-by-panel walk through `09_urban_arrival_community.R`'s
+figure (the panels were lettered A, B, C … by row for that conversation, and the
+script's header now keeps those letters):
+
+- **The per-species urban curves are dropped** — *"it is not informative"*. The
+  panel drew 07's `community_species_urban.csv`, each species measured on its
+  own day surface. **Nothing is deleted**: 07 still writes the table and
+  `species_curve()` is still in `00_urban_functions.R`, so the panel can be put
+  back in one line. The figure now has three rows, not four.
+- **Every panel is also saved on its own**, into
+  `results/urban_arrival_community/panels/{site}_{letter}_{name}.png`. The
+  combined sheet is for reading the whole story at once; a talk or a paper takes
+  one panel, and cropping it out of a 19-inch PNG loses its resolution.
+- **The built-up patches are named, not located.** The bars said
+  "37.21 W 36.85 N"; they now say "Jerez de la Frontera (ES)". GHS-SMOD and
+  GHS-POP carry a class and a head count per cell and **no name anywhere**, and
+  the GHSL family's named product (GHS-UCDB) names urban centres only — a
+  suburban-only patch would stay unnamed — so the names come from the
+  **GeoNames `cities1000`** dump (CC BY 4.0), which 01 now downloads and crops
+  to `urban_extent` (69 457 places, `data/gazetteer/geonames_cities1000.csv`).
+  The rule is the **most populous** place within the patch's own radius
+  (`5 + sqrt(area/pi)` km), not the nearest: a peak cell in a suburb of Sevilla
+  should say Sevilla. The name is written into `urban_patches_community.csv`,
+  so a `redraw` needs no gazetteer. It is optional everywhere: without the file
+  the bars fall back to coordinates.
+- **The y axes are labelled** (B, C, D and F had none) and the **variant is
+  named in no panel**: 09 measures one variant, so the legend had a single
+  entry and "kernel_hsm_viremia_abund" is a word from the code. Every row of
+  every CSV still carries it.
+
+Found while doing it, and fixed the same day: the patch bars selected on site
+and day but **not on variant**, so a `urban_patches_community.csv` that still
+held an older variant's rows — it keeps every variant ever measured — drew
+those under this variant's title.
+
+**Panel E is colour-keyed to the map, same day.** *"would it be possible to
+give each bar of plot E a different colour, and mark the corresponding polygon
+of the selected day, in this case day 3, on the map?"* — done, in 09 only. Each
+bar gets its own colour from a qualitative palette, and the same colour draws
+that town's **urban-centre polygon** and a ringed dot at its peak cell on the
+map of **the day the bars are for** (the day with the most in town, not every
+day: marking all five would say the towns are the same every day, which panel E
+does not claim). The polygons come from `ctx$patch_id` through the new
+`patch_polygons()`, built once while the context is in memory and **cached** as
+`cache/{site}_patches_{epoch}.gpkg` beside the outline, so a `redraw` opens no
+GHSL layer. A town further out than the zoomed map box has a bar and no ring,
+and the figure's caption says so. 08 keeps its single blue: `patch_bars(cols=)`
+defaults to the old behaviour.
+
+**The words on the plots, same day.** *"in all plots referring to urban areas,
+do not write built up areas or settlements, just urbanized areas … or is there
+a better expression?"* — there is, and it was taken: the three classes together
+are the **degree of urbanisation**, the EU/UN DEGURBA standard that GHS-SMOD is
+built to, so the legend and the share panels now say "degree of urbanisation:
+urban, suburban, rural". "Urbanized areas" was the alternative and was turned
+down for one reason: a rural cell is not an urbanized area, and a reviewer
+would say so. The union of urban + suburban, which the code calls `*_built` and
+the figures called "built-up", is now **spelled out as "urban + suburban"** in
+every title and map label rather than given a name of its own. The COLUMN names
+(`share_built`, `mass_built`) are unchanged - renaming them would break every
+table written so far - and `00_urban_functions.R` still documents what they
+mean. "Settlement zone" and "built-up area" appear in no plot any more.
+
+**08 got the same treatment the same day**, asked for right after
+(*"make the same update in 8"*): named patches, every panel also on its own in
+`results/urban_arrival_species/panels/{site}__{species}_{letter}_{name}.png`
+(**A** maps · **B** zone shares · **C** amount in town · **D** named patches),
+labelled y axes, no variant in any panel, and the same missing variant filter
+on its patch bars fixed. What 08 did NOT take from 09: it has no
+population-exposure panel and no species-by-distance panel, and it draws no
+per-species curves to drop. All three sites of both scripts were rerun on
+2026-12-29, so every patch row written that day carries a `place`; rows from
+earlier runs keep an empty one.
+
+## 2026-12-29 — Anne Scharf · A Doñana script that draws each case as its own figure: `06a_species_spread.R`
+
+> **Superseded the same day, in name and in scope**: the script is now
+> `10_species_show_case_spread.R` and has a community half. See the entry
+> above. Everything below still describes its per-species half, and the file
+> paths in it have moved: `results/spread_cases/` → `results/show_case/`,
+> `spread_cases_stats.csv` → `show_case_species_stats.csv`. The one thing below
+> that was reversed outright is the shared map window across a species' three
+> cases — case 1 now has its own, for the reason the newer entry gives.
+
+Asked for directly: *"I need a script 6a_species_spread.r … for a set of
+species that occur in Donana, the exact pixel still needs to be determined. For
+each of species I need the probability of a virus present in a 1km pixel for
+the following cases, and the plots should be saved separately for each case:
+only kernel, kernel+hsm, kernel+hsm+viremia. and also for the roosts, two
+separate plots of kernel, and kernel+hsm."*
+
+**What it is.** The same chain as 06 — the same two convolutions, the same
+kernels, the same `conv_day()` normalisation, the same epidemiology — run for
+one site and a short named list of species, writing **five figures per
+species** instead of one sheet: three spread cases (kernel / + habitat / +
+habitat + viraemia) and two roost cases (kernel / + habitat). Nothing about the
+model is new; what is new is that each case is a file, because the cases are
+shown one at a time and a six-row sheet cannot go on a slide.
+
+**What Anne Scharf decided when asked, the same session:**
+- **the species are a list she gives**, at most six, not a rule over 05's pool;
+- **the pixel is one she gives**, not 05's choice, and it was still to be
+  determined when the script was written;
+- **one figure per species per case** (not one file per case with the species
+  as rows);
+- the file is **`06a_species_spread.R`**, keeping the folder's two-digit,
+  capital-`.R` convention rather than the `6a_…r` of the request.
+
+**Decisions taken by the assistant because nobody said otherwise** — each is
+open to being overruled:
+- **06's variant 3 (viraemia WITHOUT habitat) is not one of the cases.** Three
+  were named and that list is the setting `cases`. 06 still writes all four, so
+  the comparison is one command away.
+- **A separate results folder, `results/spread_cases/`.** The rasters are the
+  same quantities under the same names as 06's, so a shared folder would have
+  the two scripts overwrite each other's files whenever they ran on the same
+  pixel — harmless while they agree, impossible to untangle the day they do not
+  (one run with another `--min-p=` or `--date=`). It also keeps
+  `spread_stats.csv` holding 06's four variants and `spread_cases_stats.csv`
+  these three cases, so neither table needs reading with "which script wrote
+  this row?" in mind.
+- **The closed-form checks and the Monte Carlo of 06 are NOT repeated.** They
+  assert properties of the chain, not of a run, and the chain is the one 06 and
+  `side_check_convolution.R` already test through the same functions. Repeating
+  them would slow every run to re-prove what is in `chain_checks.csv`.
+- **An "any day of the window" panel is appended to each spread figure**
+  (`--no-cumulative` removes it). This is 06's cumulative row in a one-row
+  figure, and it exists for the same reason: the per-day panels fade as a
+  species stops being infectious and read as the virus retreating. It is an
+  upper bound and labelled as one — open question 7.20, which is still open and
+  which this does not close.
+- **One window and one colour scale across a species' five files.** The point
+  of separate files is comparing them, so the three spread figures share the
+  map window of the widest case and the two roost figures share theirs; the
+  colour range is the fixed `prob_lims_species`, the one 06 and 08 use. Three
+  files each zoomed to their own data would show the narrowing that habitat
+  causes as three identical-looking maps.
+- **With `--lon=`/`--lat=` the "is this species at the pixel?" test becomes a
+  warning**, not an error. 05's species list belongs to 05's pixel; a cell
+  picked by hand has none, and a species with no abundance or no suitability
+  there is then the user's to justify. With 05's own pixel it is still an error,
+  as in 06.
+
+**Verified by running it, not asserted.** *Sturnus vulgaris* at the Doñana
+pixel (41 s, 4 days) and *Ciconia nigra* (4 min 50 s, 5 days, tail 458 km): the
+five figures are written for each, and `redraw` rebuilds them from disk without
+computing. **It reproduces 06 exactly**, which is the test that matters for a
+script that claims to run the same chain: all **18** shared rows of
+`dist_q90_km` (two species × two chains × their days) are identical to 06's
+`spread_stats.csv` to the last digit, difference 0 — the black stork's day 5 is
+125.191 km kernel-only against 86.726 km with habitat in both tables.
+
+**One real defect came out of testing the hand-picked pixel, and it is the
+reason that path was run at all.** With `--lon=-6.35 --lat=37.05` the rasters
+went to their own folder, as the folder naming intends — but the figures were
+named for the site and the species only, and `spread_cases_stats.csv` was keyed
+on site/species/case, so **the second pixel's rows replaced the first pixel's
+while the first pixel's rasters stayed on disk beside them**: the exact bug 06's
+folder names exist to prevent (check_10). Fixed by putting `start_tag` in the
+table and in the key, and by filing the five figures **inside the pixel's own
+folder** instead of at the top of `spread_cases/`. Re-tested: the two pixels now
+coexist, six rows each, and neither one's figures touch the other's.
+
+Three cosmetic defects were found and fixed the same way, by looking at the
+output rather than at the code:
+the subtitle ran off the right edge of the image (it is now wrapped to the
+figure's own width), a one-line panel title beside a two-line one pushed its map
+down out of the row, and a day-1 surface was drawn as a small box floating in
+white because it is smaller than the shared window (every panel is now extended
+to that window first).
+
+**Left as it is, deliberately:** the placeholder list in the script is 06's two
+Doñana species and the placeholder pixel is 05's, both marked as placeholders
+and not as decisions. `results/spread_cases/` currently holds those two species,
+computed today with `hsm_set = "2023"` — as `results/spread/` now is too: the
+Doñana rows of `spread_stats.csv` carry `hsm_set 2023` and are dated
+2026-12-28 23:42, so 06 was rerun after the set changed.
+
+## 2026-12-29 — Anne Scharf · The deliverable is split into two documents, and the habitat suitability one is written first
+
+*"instead of editing the existing main.tex, we'll create two documents. one for
+habitat suitability, and one for spillover."* The single D5.6 `main.tex` had grown
+into two reports that share a title page and little else, and the two halves are
+written by different people at different times.
+
+**What was done.** `overleaf/habitat_suitability/` is a self-contained Overleaf
+project (its own `main.tex`, plus copies of `packages/config/macros/frontmatter/
+partners/revision`, `biblio.bib`, `logos/` and only the six figures it uses). Its
+text is **extracted, not rewritten**: §4 of `main.tex` and the parts of §1.2, §3.1
+and §3.2 that describe the maps, reorganised into Introduction, Methods, Results,
+Limitations, Data and code availability. The numbers that sat in the methods prose
+(1,229 → 524 → 489, the 4,705 maps, the quality classes, the algorithm medians)
+moved into Results; the equations for H and S moved from the old §3.2 into Methods,
+because they describe the product rather than the spillover model. Title:
+"D5.6 Part 1: Bird habitat suitability models for Europe". It compiles clean —
+24 pages, no unresolved reference or citation.
+
+**Sections beyond the two that were asked for**, decided by the assistant and open
+to being overruled: an Introduction (what the document covers, what the maps are
+and what they are not, and the open-data choice), Limitations and next steps (the
+bullet list that was §4.8, plus "relative, not calibrated"), and a short Data and
+code availability. The reasoning is that a reader of the standalone document has no
+surrounding deliverable to supply any of it.
+
+**Both parts live in one Overleaf project, and the standalone folders were deleted**
+(asked for the same evening: *"what I need is a document containing the section now
+written in a separate folder to be uploaded to the overleaf"*, then *"yes, delete
+them"*). The project folder keeps one set of shared files and one complete `.tex` per
+document, `main_part1_habitat_suitability.tex` and `main_part2_spillover.tex`; on
+Overleaf the Main-document setting picks which is compiled. Only the title and the
+title-page abstract differ per part, redefined with `\renewcommand` after
+`\input{config}` — there is no `\renewcommandx`, because `packages.tex` defines
+`\newcommandx` as `\newcommand` + `\xspace`. Both compile inside the project folder
+with no unresolved reference. `overleaf/habitat_suitability/` and
+`overleaf/spillover/` were removed once their contents were in the project folder,
+and `assemble_spillover_doc.py` now writes straight into it, so there is one copy of
+each text and no drift.
+
+**Part 2 followed the same day** (`overleaf/spillover/`, "D5.6 Part 2:
+Wetland-to-urban WNV spillover models", 59 pages, compiles clean). It is assembled
+by a script, `overleaf/local/assemble_spillover_doc.py`, which cuts the blocks out
+of the deliverable's `main.tex` at named markers and re-orders them, so that what is
+extracted verbatim and what was newly written is visible in one place and the build
+can be repeated after an edit to the source. Structure: Introduction (§1 of the
+source, minus the SDM paragraph that went to Part 1), WP5 objectives (§2 unchanged),
+Methods (the four inputs — suitability from Part 1, abundance, kernels, viraemia and
+its imputation — then the chain), Results (the competence phylogeny, then the
+build-up: one species, the community, the mixture, urban arrival, the checks),
+"Towards a European reservoir risk surface (planned)" for the parts of old §3 that
+are designed and not built (competence weights V_i, the risk index, the wetland
+mask, the suitability–abundance comparison, the seasonality), and Limitations.
+One duplicated paragraph in the competence section was dropped; three sentences that
+pointed at "this deliverable" or "this section" were repointed.
+
+**Still open:** the old `main.tex` is untouched and still holds both halves; the
+**Executive Summary of the old document is in neither part** — it summarises the
+whole deliverable and would have to be split or rewritten, which was not done; the
+author list of both new documents was copied from the deliverable unchanged, which
+is Anne Scharf's call, not the assistant's.
+
+**Also today:** `.gitignore` line 27 was a bare `overleaf`, which matched every
+folder of that name and so hid `hsm/scripts/overleaf/` — the deliverable figure
+scripts — from git. It is now `/overleaf`, the top-level copy only.
+
+## 2026-12-29 — Anne Scharf · Every deliverable-figure script moves to one top-level folder, `overleaf_scripts/`
+
+*"Move the scripts used to do figures for the overleaf to the overleaf_scripts
+folder."* They were in two places, neither obvious:
+
+| was | now |
+|:--|:--|
+| `hsm/scripts/overleaf/` — `hsm_fig_config.R`, `_thresholds`, `_stacks`, `_richness`, `_shannon`, `_species`, `_evaluation`, README | `overleaf_scripts/` |
+| `spillover/scripts/deliverable/fig_spillover_buildup.R` | `overleaf_scripts/` |
+
+Both source folders are now **gone**, and nothing else in the repository draws
+a deliverable figure, so the folder is the whole set. The spillover file was
+moved with `git mv`, so its history follows; the HSM ones were untracked.
+
+**What had to change with them.** Five scripts sourced
+`"hsm/scripts/overleaf/hsm_fig_config.R"` and now source
+`"overleaf_scripts/hsm_fig_config.R"`; every "Run from the top folder" line in
+their headers; the folder README, rewritten to cover both halves instead of
+only the HSM one; and the pointers in `overleaf/README.md` (four),
+`spillover/scripts/README.md`, the top-level `README.md` tree and its
+"kept in git" table.
+
+**Two things this tidies up beyond the tidying.**
+- `hsm/scripts/overleaf/` was **the one place this project wrote inside
+  `hsm/`**, an exception granted on 2026-12-23. The exception is no longer
+  needed: `hsm/` is read-only again, without a carve-out.
+- `.gitignore` holds a `/overleaf` rule. It is anchored, so only the top-level
+  copy is ignored — but a bare `overleaf` would have matched a directory of
+  that name at any depth, which is why the spillover script was called
+  `deliverable/` in the first place (2026-12-28). `overleaf_scripts` matches no
+  rule at all, so the question is closed rather than worked around; the
+  comment in `.gitignore` now says so.
+
+**Verified, not assumed:** all eight scripts parse from the new location;
+`hsm_fig_config.R` loads and resolves `map_year = 2023`;
+`overleaf_scripts/hsm_fig_shannon.R` was **run in full** and rewrote
+`shannon_calendar_2023.pdf`; and `fig_spillover_buildup.R`, run with its output
+redirected to a scratch folder, drew its first two figures and then stopped on
+a DATA problem it names correctly — Valle Averto has no rows in
+`community_stats.csv`, from the `write_keyed` loss of 2026-12-28 — not on a
+path problem. That site returns with the overnight run.
+
+## 2026-12-29 — Anne Scharf · 07's figure moves into a script of its own
+
+*"Take out the plots produced by 07 into an extra script so avoid any mixing
+up. these should be separate things."* The compute/draw split of earlier the
+same day was a SWITCH inside one script; this makes it two files.
+
+**Added:** `spillover/scripts/plot_07_community.R` — the per-site community
+figure and nothing else. It reads `community_stats.csv` and the
+`{variant}_prob_day{d}.tif` rasters, opens no suitability map, convolves
+nothing, and writes `.png` files and no table. Options `--sites=`,
+`--variants=`, `--dpi=`.
+
+**Removed from 07:** the whole figure block, `make_fig`, `--no-figure` and
+`redraw`. The two switches are **refused with a message** rather than ignored:
+`redraw` used to mean "draw, compute nothing", so quietly accepting it would
+start hours of convolution for someone who wanted a picture. 07 ends by
+printing the command that draws.
+
+**One improvement the split forced, and it is worth stating.** The caption now
+takes the pixel, the date, the suitability set and month, and the species
+counts from `community_stats.csv` — the run's own record — instead of from the
+settings the drawing process happens to load. A figure drawn today of a run
+from last week therefore says **last week's** settings. In one script that bug
+was impossible to see; in two it was impossible to avoid noticing.
+
+**A new file-name prefix, `plot_`** — "draws what a numbered script has already
+written, computes nothing" — documented in `scripts/README.md` beside `00_`,
+the number, the letter and `side_`. *Assistant's choice of name because nobody
+had said otherwise; rename it freely.* A letter (`07a`) would have been wrong
+by the README's own rule: a letter marks a variant run **instead of** a step,
+never after it.
+
+**Verified:** 07 with one variant wrote its rasters and tables and **no .png**;
+`plot_07_community.R` then drew the figure and left all three tables at their
+earlier timestamps; `07 redraw` and `07 --no-figure` both stop with the
+pointer; and the plot script, asked for a site with no rows, names the sites
+that do have them.
+
+## 2026-12-29 — Anne Scharf · The community chain is split into one overnight computation and many cheap redraws
+
+Asked for directly: *"run over night the complete code of 7 for all sites
+without a max tail, and then tomorrow run the different plots in 7 and also in
+9 without it needing to do any heavy calculations."* The `redraw` switch of
+2026-12-28 already did the second half; what was missing was a computation that
+survives the night and a way to resume it.
+
+**Changed in `07_community_spread.R`:**
+- **Checkpoint per site.** `community_stats.csv`, `community_contribution.csv`
+  and `community_species_urban.csv` were written only after the LAST site, so a
+  crash in site 3 discarded sites 1 and 2 — exactly what happened on
+  2026-12-28. All three are keyed by site, so each site now writes its own rows
+  as it finishes (`checkpoint_site()`).
+- **`--skip-done`**, so the same command given again after a crash carries on
+  instead of starting over.
+- **One post-loop path.** The summary and the figure now always read the tables
+  back from disk, for a fresh run as for a `redraw`, so a figure can only ever
+  show what a reader would find in the tables.
+- **The settlement window comes from the widest species actually in the
+  community, not from the cap.** With `--max-tail-km=Inf` the old line asked
+  `urban_context()` for the whole of Europe and a distance-to-built-up surface
+  over 21 M cells. The drop rule guarantees no species reaches past
+  `max(radius_km)`, so nothing is lost.
+
+**Changed in `09_urban_arrival_community.R`:** a redraw for a site that was
+never measured said "argument is of length zero" several frames deep; it now
+names the site and the command to run.
+
+**Added:** `spillover/scripts/run_community_overnight.sh` — 07 once per site
+(uncapped, no figures, `--skip-done`, one log per site), then 09 once over the
+sites that succeeded so that its tables and cached town outlines exist for the
+morning. One site at a time, so one failure does not take the others down.
+
+**Extended the same day, asked for by Anne Scharf** (*"run each site at a time,
+but do not have to manually trigger each of them"*, with 180 GB free by then):
+the sites were already chained in one command; what was added is what an
+unattended night needs. Each site is a **separate `Rscript` process**, started
+only when the previous ends — so a killed site costs one site, terra's temp
+rasters are freed between sites (peak temp disk is one site's worth, not
+three), and so is memory. Before each site the runner checks free disk and
+**refuses to start another below `MIN_FREE_GB`, default 25**, naming the sites
+it would not start; the finished ones stay valid and `--skip-done` resumes.
+It prints each site's minutes and the free space after it, ends with a summary
+of computed / failed / not-started, and is documented to be launched with
+`nohup … &` so it survives a closed terminal.
+
+**Only one variant is computed from now on** (Anne Scharf, 2026-12-29: *"I
+actually only need to run the kernel_hsm_viremia_abund variant. all others are
+not relevant"*). 07 takes **`--variants=`**, comma separated, defaulting to all
+five so nothing else changes; the overnight runner passes
+`--variants=kernel_hsm_viremia_abund`. It is not only a filter on the output:
+the five variants sit on **two chains**, and the fullest one needs the habitat
+chain alone, so `chain_one()` never convolves the kernel-only chain and the
+per-day accumulators drop from 17 to 3. The unweighted envelope is written for
+the chains in use, `run_settings.csv` gains a `variants` column, and the
+figure's zoom row is drawn only when variant 5 is among them. Measured on a
+3-species test site, one variant against five: **24 s against 39 s wall,
+0.50 GB against 0.76 GB peak RSS, 24 rasters written against 107**. The
+variants left out are not deleted from the code and `--variants=` brings any of
+them back, because the five-row figure is still what the deliverable shows.
+
+**Verified on the real pixels, writing to a scratch output folder so no result
+was touched:** a one-variant run wrote only `kernel_hsm_viremia_abund*` and
+`envelope_hsm` (no `envelope_kernel`), its figure drew, and
+`community_stats.csv` held that variant alone; the three sites chain in order and "Valle Averto" survives the
+space in its name; with a 20 km cap two sites fail and the runner reports each
+and carries on; with 150 km all three finish; the same command again skips all
+three through `--skip-done`; and with `MIN_FREE_GB` set absurdly high it starts
+nothing, says why for each site, and exits 1 before 09.
+
+**Measured before writing any of it** (2026-12-28, on the three start pixels):
+uncapped is 38, 43 and 42 species with a fit, of which 15–18 per site are the
+ones the 500 km cap drops, and the radii run to 1209 km (*Numenius phaeopus*,
+Doñana), 1104 km (*Anser albifrons*, Haringvliet) and 951 km (*Calidris
+canutus*, Valle Averto). Every surface is clipped by the suitability maps'
+extent, so the accumulators sit near the full European grid — 17 of them per
+day, 85 at a 5-day window, about 15 GB if terra holds them in memory, against
+31 GB on this machine with ~9 GB free and 87 GB of disk. terra spills to disk
+rather than fail, so the limit is time and temp disk. **The recommendation on
+record is to run ONE site first and read the per-species seconds**, and the
+standing answer to 6.7 is still that the uncapped run belongs on an HPC.
+
+**Verified, not assumed:** `07 redraw --sites=Haringvliet` rewrote only the
+`.png` and left all three tables at their earlier timestamps; `09 redraw` drew
+Doñana and refused Haringvliet with the new message, writing nothing.
+
+## 2026-12-28 — Anne Scharf · 2023 is the example year of the deliverable, and the habitat suitability figures were redrawn from it
+
+Asked for the habitat suitability section of D5.6 to be rewritten with 2023 as the
+example year, and for every figure of it to be rerun: *"From now on the example
+year used for the HSM is 2023. all figures must be rerun too."*
+
+**The provenance of the 2023 maps, which the record did not hold.** Asked where
+the set comes from, Anne Scharf answered: **the same models — fitted per calendar
+month on the occurrence window 2016–2025 — projected onto the environmental
+conditions of 2023.** It is a projection set, not a new model generation. So the
+evaluation, the ensemble rule, the range masks and all the quality numbers of
+§4.6/§4.8 are unchanged, and §4.1 no longer says "the most recent complete year":
+set (ii) is "the twelve months of a complete year", computed for 2025 and for
+2023, with 2023 the one this deliverable uses.
+
+**What was redrawn** (from `spillover/data/hsm_maps/2023/`, the only local copy of
+the set; `hsm/results/maps/` holds 2025 only):
+`hsm_species_ciconia_2023.png` (§4.7), `shannon_calendar_2023.pdf` and
+`hsm_richness_jan_jun.png` (§3.2). The per-species-month thresholds τ_i(t) of
+equation (2) were recomputed as well: the 10th-percentile training-presence
+threshold is taken at the records *in the projected map*, so it moves with the
+projection year. The evaluation figures (`hsm_algorithms.pdf`,
+`hsm_model_quality.pdf`) were rerun and came out **byte-identical**, as they must:
+they read the fits, which the projection year does not touch.
+
+**New scripts, in `hsm/scripts/overleaf/`** (the one place in `hsm/` this project
+writes, by the exception of 2026-12-23): `hsm_fig_config.R` (the example year, map
+location, shared settings), `hsm_fig_thresholds.R`, `hsm_fig_stacks.R` (richness
+and Shannon per month in one pass over the 4,705 maps), `hsm_fig_richness.R`,
+`hsm_fig_species.R`; `hsm_fig_shannon.R` now only draws. Figures go to
+`overleaf/local/figures/out/2023/`, and **each month is written on its own** as a
+5 km GeoTIFF and an image, beside the assembled figures, because Anne asked to be
+able to recompose the panels.
+
+**Also decided: §6.2 of the deliverable now calls the chain a 2023 run** (asked
+for explicitly). Suitability, abundance epoch and modelled date are all 2023;
+PROBA water (2019) and GHSL (epoch 2020) are named in the same paragraph as the
+two that stay off-year. The numbers and maps of §6 still come from the
+2025-suitability runs until the three-site rerun (7.15) replaces them — that is
+recorded in `overleaf/README.md` as the one thing the upload still owes.
+
+## 2026-12-28 — Anne Scharf · The 2025 suitability set is dropped, not kept for comparison
+
+Asked, the same evening the 2023 set went in, whether the 2025 results should be
+preserved before the rerun overwrites them: *"I am not interested in 2025
+anymore, I just need the results for 2023."*
+
+**What it settles.** Open question 6.8, opened an hour earlier — the output path
+carries the site and the start pixel but not the suitability set, so a rerun
+overwrites the 2025 surfaces in place. That is now the intended outcome rather
+than a trap, so **the path layout is left alone**: no set in the folder name, no
+second copy of the results, and `run_settings.csv` plus the `hsm_set` column
+remain the record of which maps made a file, which is enough when only one set
+is ever used. 6.8 is answered and moved to `answered_questions.md`.
+
+**What was NOT done.** `spillover/data/hsm_maps/2025/` (34 GB, 4705 maps) is
+still on disk and `--hsm-set=2025` still reads it. Nothing in the chain points
+at it; deleting it is a data deletion and was not done without being asked.
+`spillover/data/README.md` says it is superseded, should not travel to Globus,
+and can be deleted.
+
+**What stands.** The results in `spillover/results/` are still 2025-suitability
+results until the manual rerun replaces them (7.15). Anne Scharf is doing those
+runs by hand.
+
 ## 2026-12-28 — Anne Scharf · The 2023 suitability set is on disk and is now the default
 
 The set 6.2 and 6.6 were waiting for was delivered: `spillover/data/hsm_maps/2023/`,

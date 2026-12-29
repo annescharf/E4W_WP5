@@ -133,23 +133,61 @@
 ###                             community comes in, more slowly
 ###     --max-species=10        only the first n species (by abundance), to try
 ###                             the script out without running the whole pixel
-###     redraw                  the figures again from the rasters and tables on
-###                             disk: NOTHING is computed and no table written
-###                             (2026-12-28). The one switch that saves real
-###                             time here - a three-site run is hours
+###     --variants=kernel_hsm_viremia_abund
+###                             only these of the five variants (comma
+###                             separated). Default: all five. This is not only
+###                             a filter on the output - the variants decide
+###                             which CHAINS are convolved, and the fullest one
+###                             alone needs the habitat chain only. Measured
+###                             2026-12-29 on a 3-species test site, one
+###                             variant against five: 24 s against 39 s,
+###                             0.50 GB against 0.76 GB peak, 24 rasters
+###                             against 107
+###     --skip-done             pass over a site that is already computed (its
+###                             rows in community_stats.csv and its day rasters
+###                             on disk). Give the SAME command again after a
+###                             crash and it carries on where it stopped
 ###     --keep-species          also write every per-species day surface
 ###     --date=, --hsm-set=, --hsm-month=   as in 06
-###     --no-figure
+###
+###   THERE IS NO FIGURE SWITCH. This script computes and writes; the figure is
+###   `plot_07_community.R` (split out 2026-12-29). `redraw` and `--no-figure`
+###   are refused with a message rather than ignored.
 ###
 ###   HPC: PROBABLY, for the full community - ASK FIRST (E4W/CLAUDE.md). With the
 ###   default 500 km cap one site is roughly 25-30 species and runs in about an
-###   hour on this machine; without the cap the widest species (Cuculus canorus,
-###   920 km; Limosa lapponica, 722 km) each build grids of tens of millions of
-###   cells and the three sites together are an overnight job at best. Run one
-###   site first and read the printed grid sizes before starting all three.
+###   hour on this machine.
+###
+###   WITHOUT THE CAP (--max-tail-km=Inf), measured on the three start pixels
+###   2026-12-28: 38, 43 and 42 species have a fit and a step summary, of which
+###   15-18 per site are dropped by the 500 km cap, so uncapped is about 40 %
+###   more species AND they are the widest ones. The radii reach 1209 km
+###   (Numenius phaeopus at Donana), 1104 km (Anser albifrons at Haringvliet)
+###   and 951 km (Calidris canutus at Valle Averto), so every surface is
+###   clipped by the suitability maps' own extent and the accumulators sit near
+###   the full European grid (4980 x 4320 = 21.5 M cells, 172 MB each as
+###   double). With all five variants this script holds 17 accumulator rasters
+###   PER DAY (5 x acc, 5 x pac, 5 x env_q, 2 x env), which at a 5-day window is
+###   85 of them: about 15 GB if terra keeps them in memory, against 31 GB on
+###   this machine. With --variants=kernel_hsm_viremia_abund it is 3 per day.
+###   terra spills to disk rather than fail, so the run is bounded by TIME and
+###   TEMP DISK, not by RAM. RUN ONE SITE FIRST, with --skip-done so the next
+###   two can be added without redoing it, and watch the per-species seconds
+###   the loop prints.
 ###
 ### Run from the project folder (E4W/), after 02, 03, 04 and 05:
-###   Rscript spillover/scripts/07_community_spread.R --sites=Donana --max-tail-km=500 
+###   Rscript spillover/scripts/07_community_spread.R --sites=Donana --max-tail-km=500
+###
+###   THE OVERNIGHT / NEXT-MORNING SPLIT (2026-12-28, sharpened 2026-12-29 when
+###   the figure moved out). Compute once; then draw as often as you like, in
+###   scripts that compute nothing:
+###     Rscript spillover/scripts/07_community_spread.R --max-tail-km=Inf \
+###             --variants=kernel_hsm_viremia_abund --skip-done   # the night
+###     Rscript spillover/scripts/plot_07_community.R                # 07's figure
+###     Rscript spillover/scripts/09_urban_arrival_community.R redraw   # 09's
+###   `spillover/scripts/run_community_overnight.sh` is that night run with
+###   logging, one site at a time, and 09 measured once at the end so that its
+###   own redraw has tables and cached town outlines to read.
 ###############################################################################
 
 suppressPackageStartupMessages({
@@ -228,6 +266,26 @@ abund_scale <- as.numeric(.arg("abund-scale", "1"))
 if (!is.finite(abund_scale) || abund_scale <= 0)
   stop("--abund-scale= must be a positive number, e.g. --abund-scale=0.5")
 max_tail_km <- as.numeric(.arg("max-tail-km", "500"))
+# WHICH VARIANTS TO COMPUTE (2026-12-29, Anne Scharf: "I actually only need to
+# run the kernel_hsm_viremia_abund variant. all others are not relevant").
+# The default is still all five, because that is what the figure's five rows
+# and the variant-to-variant comparisons are; --variants= narrows it.
+#
+# IT IS NOT ONLY A FILTER ON THE OUTPUT. The variants that remain decide which
+# CHAINS chain_one has to convolve: the five sit on two chains, kernel-only and
+# habitat-weighted, and asking for kernel_hsm_viremia_abund alone leaves only
+# the habitat chain - half the convolutions, and 3 accumulator rasters per day
+# in place of 17.
+want_var <- .arg("variants", NA_character_)
+if (!is.na(want_var)) {
+  want <- trimws(strsplit(want_var, ",")[[1]])
+  bad  <- setdiff(want, variants$variant)
+  if (length(bad))
+    stop("--variants=: no such variant: ", paste(bad, collapse = ", "),
+         "\n  the five are: ", paste(variants$variant, collapse = ", "))
+  variants <- variants[variant %in% want]
+}
+chains_needed <- unique(variants$chain)
 max_species <- suppressWarnings(as.integer(.arg("max-species", NA)))
 only_sites  <- .arg("sites", NA_character_)
 hsm_set     <- .arg("hsm-set", hsm_set)
@@ -239,8 +297,21 @@ keep_sp     <- "--keep-species" %in% .args
 # is the one that matters - a full three-site run is hours of convolution and
 # seconds of drawing, so a change to a title or a colour must not pay for the
 # chain again. Nothing is written but the .png files.
-redraw      <- "redraw" %in% .args
-make_fig    <- !"--no-figure" %in% .args
+# `redraw` AND `--no-figure` ARE GONE (2026-12-29), with the figure itself.
+# They are refused rather than ignored: `redraw` used to mean "draw, compute
+# nothing", so silently accepting it here would start HOURS of convolution for
+# someone who wanted a picture, and `--no-figure` would promise a saving this
+# script no longer has to make.
+if ("redraw" %in% .args)
+  stop("`redraw` is no longer a switch of this script (2026-12-29).\n",
+       "  07 computes; the figure is drawn by:\n",
+       "    Rscript spillover/scripts/plot_07_community.R")
+if ("--no-figure" %in% .args)
+  stop("--no-figure is no longer a switch of this script (2026-12-29): it ",
+       "never draws one.\n  The figure is drawn by plot_07_community.R")
+# RESUME (2026-12-28): pass over a site that is already computed, so the same
+# command can be given again after a crash or a stop. See checkpoint_site().
+skip_done   <- "--skip-done" %in% .args
 if (!is.na(only_sites)) only_sites <- trimws(strsplit(only_sites, ",")[[1]])
 if (!is.na(date_arg)) date_arg <- as.Date(date_arg)
 
@@ -282,7 +353,7 @@ cat(sprintf("date: %s | suitability: set %s, month %02d | abundance epoch of 05:
 # Nothing is ever chained from the reach. Both chains - with and without
 # habitat - are run here, because variants 1/3 need one and 2/4/5 the other.
 
-chain_one <- function(sp, cs, nd, hsm_name) {
+chain_one <- function(sp, cs, nd, hsm_name, chains = chains_needed) {
   ft <- cs$fits[species == sp]
   if (!nrow(ft)) return(NULL)
   pars <- parse_pars(ft$parameters)
@@ -304,29 +375,42 @@ chain_one <- function(sp, cs, nd, hsm_name) {
   values(W0) <- 1
   R_k <- W0; R_h <- W0
   out <- list(kernel = vector("list", nd), hsm = vector("list", nd))
+  # only the chains the wanted variants sit on (2026-12-29): with
+  # --variants=kernel_hsm_viremia_abund the kernel-only chain is never
+  # convolved at all.
+  need_k <- "kernel" %in% chains
+  need_h <- "hsm"    %in% chains
+  last_w <- NULL
   for (d in seq_len(nd)) {
-    ro <- conv_day_kernel(W = R_k, K = K$roost, min_prob = min_p)
-    if (is.null(ro)) break
-    R_k <- ro$W
-    re <- conv_day_kernel(W = R_k, K = K$move, min_prob = min_p)
-    if (is.null(re)) break
-    out$kernel[[d]] <- re$W
-
-    oh <- conv_day(W = R_h, K = K$roost, hsm = hsm, min_prob = min_p, weight = TRUE)
-    eh <- if (is.null(oh)) NULL else
-      conv_day(W = oh$W, K = K$move, hsm = hsm, min_prob = min_p, weight = TRUE)
-    if (is.null(oh) || is.null(eh)) {
-      # the habitat chain is dropped from here on rather than carried stale: a
-      # day that re-uses the previous day's roost would be a quiet lie
-      warning("the habitat chain died on day ", d, " for ", sp)
-      break
+    if (need_k) {
+      ro <- conv_day_kernel(W = R_k, K = K$roost, min_prob = min_p)
+      if (is.null(ro)) break
+      R_k <- ro$W
+      re <- conv_day_kernel(W = R_k, K = K$move, min_prob = min_p)
+      if (is.null(re)) break
+      out$kernel[[d]] <- re$W
+      last_w <- re$W
     }
-    R_h <- oh$W
-    out$hsm[[d]] <- eh$W
+
+    if (need_h) {
+      oh <- conv_day(W = R_h, K = K$roost, hsm = hsm, min_prob = min_p, weight = TRUE)
+      eh <- if (is.null(oh)) NULL else
+        conv_day(W = oh$W, K = K$move, hsm = hsm, min_prob = min_p, weight = TRUE)
+      if (is.null(oh) || is.null(eh)) {
+        # the habitat chain is dropped from here on rather than carried stale: a
+        # day that re-uses the previous day's roost would be a quiet lie
+        warning("the habitat chain died on day ", d, " for ", sp)
+        break
+      }
+      R_h <- oh$W
+      out$hsm[[d]] <- eh$W
+      last_w <- eh$W
+    }
   }
+  if (is.null(last_w)) return(NULL)
   list(days = out, radius_km = rad, kernel = ft$kernel,
        stay = rng[species == sp, stay_share],
-       grid = paste(dim(re$W)[1:2], collapse = "x"))
+       grid = paste(dim(last_w)[1:2], collapse = "x"))
 }
 
 # add `v` (a species day surface, times its weight) into the running sum `acc`,
@@ -398,7 +482,57 @@ stats_file   <- file.path(out_dir, "community_stats.csv")
 contrib_file <- file.path(out_dir, "community_contribution.csv")
 
 stats <- list(); contrib <- list(); sp_urban <- list()
-for (s in if (redraw) character() else chosen$site) {
+
+# ONE SITE'S ROWS, ONTO DISK, THE MOMENT THAT SITE IS FINISHED (2026-12-28).
+# All three tables are keyed by site, so this replaces the site's own rows and
+# leaves every other site's standing - the same rule the post-loop writes used,
+# only per site instead of once at the end. An overnight run that dies on
+# species 30 of site 3 now keeps sites 1 and 2.
+checkpoint_site <- function(site, stats, contrib, sp_urban) {
+  this <- site                       # not `site`: that is a column name below
+  if (length(stats)) {
+    st1 <- rbindlist(stats)[site == this]
+    if (nrow(st1)) write_keyed(dt = st1, file = stats_file,
+                               keys = c("site", "variant"))
+  }
+  su1 <- sp_urban[[this]]
+  if (!is.null(su1) && nrow(su1))
+    write_keyed(dt = su1, file = file.path(out_dir, "community_species_urban.csv"),
+                keys = c("site", "species"))
+  if (length(contrib)) {
+    cb1 <- rbindlist(contrib)[site == this]
+    if (nrow(cb1)) {
+      cb1 <- cb1[, .(mass = sum(mass)),
+                 by = .(site, species, species_ebird_2024, day, band)]
+      cb1[, share := mass / sum(mass), by = .(site, day)]
+      write_keyed(dt = cb1, file = contrib_file, keys = c("site", "species"))
+    }
+  }
+  invisible(NULL)
+}
+
+# WHICH SITES STILL NEED COMPUTING. --skip-done lets a crashed or interrupted
+# overnight run be restarted with the same command: a site that already has its
+# rows in community_stats.csv and its day rasters on disk is passed over
+# (2026-12-28). Without the switch every named site is computed again.
+todo_sites <- chosen$site
+if (skip_done) {
+  have <- if (file.exists(stats_file)) unique(fread(stats_file)$site) else character()
+  keep <- vapply(chosen$site, function(s) {
+    cs0 <- chosen[site == s]
+    sd  <- file.path(out_dir, sprintf("%s__%s", tag(s), stag(cs0$lon, cs0$lat)))
+    !(s %in% have && file.exists(file.path(sd, "run_settings.csv")) &&
+      length(list.files(sd, pattern = "_prob_day[0-9]+\\.tif$")) > 0)
+  }, logical(1))
+  if (any(!keep))
+    cat("--skip-done: already computed, passing over: ",
+        paste(chosen$site[!keep], collapse = ", "), "\n", sep = "")
+  todo_sites <- chosen$site[keep]
+  if (!length(todo_sites))
+    cat("--skip-done: every named site is already on disk - nothing to compute\n")
+}
+
+for (s in todo_sites) {
   cs0 <- chosen[site == s]
   here <- at_site[site == s]
   site_dir <- file.path(out_dir, sprintf("%s__%s", tag(s), stag(cs0$lon, cs0$lat)))
@@ -485,7 +619,14 @@ for (s in if (redraw) character() else chosen$site) {
   # mass_outside_window rather than silently mis-measured.
   sp_urb <- list()
   ctx_sp <- try({
-    mkm  <- max_tail_km * 1.05 + 5                 # the cap, with a small margin
+    # The widest species ACTUALLY IN this community, with a small margin - not
+    # the cap (changed 2026-12-28). They were the same thing while the cap was
+    # finite and binding, but --max-tail-km=Inf made mkm infinite, which asked
+    # urban_context() for the whole of Europe and a distance-to-built-up
+    # surface over 21 million cells. The drop rule guarantees no species
+    # reaches past max(radius_km), so this window is still the box every
+    # species fits inside.
+    mkm  <- min(max_tail_km, max(com$radius_km, na.rm = TRUE)) * 1.05 + 5
     dlat <- mkm / 111.32
     dlon <- mkm / (111.32 * max(cos(ctr[2] * pi / 180), 0.2))
     win_sp <- ext(max(cs0$lon - dlon, urban_extent[1]), min(cs0$lon + dlon, urban_extent[2]),
@@ -505,7 +646,10 @@ for (s in if (redraw) character() else chosen$site) {
   # into the drawn probability 1 - prod below (2026-12-28)
   pac <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
                   variants$variant)
-  env <- list(kernel = vector("list", nd), hsm = vector("list", nd))
+  # the unweighted per-chain envelope, for the chains actually being computed
+  # (2026-12-29): with one variant there is one of these, not two.
+  env <- setNames(lapply(chains_needed, function(cn) vector("list", nd)),
+                  chains_needed)
   # the per-variant envelope on the q scale: the comonotone lower bound that
   # goes with pac's independence estimate (2026-12-28, question 7.18; named
   # correctly 2026-12-28 after a review). The unweighted `env`
@@ -573,7 +717,7 @@ for (s in if (redraw) character() else chosen$site) {
         if (w == 0) next                    # nothing to add, and extending costs
         acc[[vr]][[d]] <- add_into(acc[[vr]][[d]], v, w)
       }
-      for (cn in c("kernel", "hsm")) {
+      for (cn in names(env)) {
         v <- ch$days[[cn]][[d]]
         if (!is.null(v)) env[[cn]][[d]] <- max_into(env[[cn]][[d]], v)
       }
@@ -641,7 +785,7 @@ for (s in if (redraw) character() else chosen$site) {
     if (!is.null(acc[[vr]][[d]]))
       full <- if (is.null(full)) ext(acc[[vr]][[d]]) else
                 union(full, ext(acc[[vr]][[d]]))
-  for (cn in c("kernel", "hsm")) for (d in seq_len(nd))
+  for (cn in names(env)) for (d in seq_len(nd))
     if (!is.null(env[[cn]][[d]])) full <- union(full, ext(env[[cn]][[d]]))
   for (vr in variants$variant) for (d in seq_len(nd))
     if (!is.null(env_q[[vr]][[d]])) full <- union(full, ext(env_q[[vr]][[d]]))
@@ -747,7 +891,7 @@ for (s in if (redraw) character() else chosen$site) {
         abundance_year = abundance_year, max_tail_km = max_tail_km, abund_scale = abund_scale)
     }
   }
-  for (cn in c("kernel", "hsm")) for (d in seq_len(nd)) {
+  for (cn in names(env)) for (d in seq_len(nd)) {
     if (is.null(env[[cn]][[d]])) next
     e <- extend(env[[cn]][[d]], full); e[e <= 0] <- NA
     names(e) <- sprintf("envelope_%s_day%d", cn, d)
@@ -761,44 +905,35 @@ for (s in if (redraw) character() else chosen$site) {
                     hsm_set = hsm_set, hsm_month = cs0$month,
                     abundance_year = abundance_year, max_tail_km = max_tail_km, abund_scale = abund_scale,
                     n_species = n_in, n_dropped = nrow(dropped), fit_key = fit_key,
-                    tail_rule = tail_rule, min_p = min_p),
+                    tail_rule = tail_rule, min_p = min_p,
+                    variants = paste(variants$variant, collapse = "|")),
          file.path(site_dir, "run_settings.csv"))
   if (length(sp_urb)) sp_urban[[s]] <- rbindlist(sp_urb)
+
+  # CHECKPOINT, as each site finishes (2026-12-28, for the uncapped overnight
+  # run). Until now the three shared tables were written only after the LAST
+  # site, so a crash in site 3 threw away sites 1 and 2 - which is exactly what
+  # happened on 2026-12-28 and left community_stats.csv holding one site. All
+  # three are keyed by site, so writing them here replaces this site's rows and
+  # leaves the others standing; the post-loop block now only assembles what is
+  # already on disk for the summary and the figures.
+  checkpoint_site(site = s, stats = stats, contrib = contrib, sp_urban = sp_urban)
   rm(acc, pac, env, sp_urb); gc(verbose = FALSE)
+  cat(sprintf("    [checkpoint] %s written to %s\n", s, out_dir))
 }
 
-if (redraw) {
-  if (!file.exists(stats_file))
-    stop("redraw: nothing has been computed yet - run the script once without `redraw`")
-  st <- fread(stats_file, colClasses = c(date = "character", week_from_05 = "character"))
-  st <- st[site %in% chosen$site]
-  if (!nrow(st))
-    stop("redraw: ", stats_file, " holds no row for ",
-         paste(chosen$site, collapse = ", "), " - run those sites once without `redraw`")
-  if (file.exists(contrib_file)) cb <- fread(contrib_file)[site %in% chosen$site]
-  cat("redraw: reading ", stats_file, " - nothing is computed\n", sep = "")
-} else {
-
-st <- rbindlist(stats)
-# the rows of the sites this run touched replace theirs; the other sites stay in
-# the table (2026-12-27). Rewriting it whole is what left Haringvliet's panels
-# without their "x of N species infectious" label after a Donana-only run.
-write_keyed(dt = st, file = stats_file, keys = c("site", "variant"))
-# WHICH SPECIES IS OVER A TOWN, day by day (2026-12-28). Keyed by site, so a
-# run of one site replaces that site's rows and leaves the others standing, the
-# same rule as the two tables above.
-if (length(sp_urban)) {
-  su <- rbindlist(sp_urban)
-  write_keyed(dt = su, file = file.path(out_dir, "community_species_urban.csv"),
-              keys = c("site", "species"))
-}
-if (length(contrib)) {
-  cb <- rbindlist(contrib)
-  cb <- cb[, .(mass = sum(mass)), by = .(site, species, species_ebird_2024, day, band)]
-  cb[, share := mass / sum(mass), by = .(site, day)]
-  write_keyed(dt = cb, file = contrib_file, keys = c("site", "species"))
-}
-}
+# THE TABLES ARE ALREADY ON DISK: each site wrote its own rows as it finished
+# (checkpoint_site, 2026-12-28). What is left here is to read back what the
+# SUMMARY below prints, so that what is printed is what a reader would find in
+# the tables rather than what this process happens to hold in memory.
+if (!file.exists(stats_file))
+  stop("no ", stats_file, " after the run - every site must have failed")
+st <- fread(stats_file, colClasses = c(date = "character", week_from_05 = "character"))
+st <- st[site %in% chosen$site]
+if (!nrow(st))
+  stop(stats_file, " holds no row for ", paste(chosen$site, collapse = ", "))
+if (file.exists(contrib_file)) cb <- fread(contrib_file)[site %in% chosen$site]
+cat("reading back ", stats_file, " - nothing is computed from here on\n", sep = "")
 
 #-------------------------------------------------------------------------------
 # What it found
@@ -820,143 +955,19 @@ cat(sprintf("\nwritten to %s\n", out_dir))
 #-------------------------------------------------------------------------------
 # Figure: five rows, the days across
 
-if (make_fig) {
-  eu <- if (file.exists(eu_file)) vect(eu_file) else NULL
-
-  # One window over the figure, and ONE FIXED colour scale over everything this
-  # this script draws (prob_lims_community, 2026-12-27). It is NOT 06's range:
-  # a community sum is spread over millions of cells and never reaches as far
-  # down as one species' faintest day, so it gets a shallower floor.
-  common <- function(rl) {
-    rl <- Filter(Negate(is.null), rl)
-    win <- ext(rl[[1]]); for (r in rl) win <- union(win, ext(r))
-    # the LIMITS ARE NOT READ OFF THESE RASTERS (2026-12-27): they are
-    # prob_lims_community, the same numbers in every figure of THIS script
-    # colour of a cell means the same thing at Donana as at Haringvliet. Only
-    # the window still comes from the data.
-    list(win = win, lims = prob_lims_community)
-  }
-  panel <- function(r, title, lims, win, mark_start = FALSE, centre = NULL) {
-    # log10 of the surface, not the surface: prob_lims() returns limits in log10
-    # space (it is a scale of "1 in 10^k cells"), so a raw raster paints every
-    # cell at the top of the scale and the map comes out solid black.
-    p <- ggplot() +
-      geom_spatraster(data = log10(ifel(r <= 0, NA, r)), maxcell = 2.5e5) +
-      # titled (2026-12-27), and since 2026-12-28 every row carries the same
-      # quantity, so the title no longer has to name a unit per row. The sums
-      # the rows used to show - bird-equivalents, bird-days, abundance-weighted
-      # birds - are still written as {variant}_abs_day{d}.tif.
-      scale_fill_prob(lims = lims,
-                      # the drawn surface is 1 - prod_s (1 - q_s), an arrival
-                      # probability, so the bar says so (2026-12-28). It read
-                      # "share of that day's community" while the normalised
-                      # sums were drawn, which was true of those and is not
-                      # true of these.
-                      # rows 1-2 carry NO viraemic weight - they are "where
-                      # could any bird of this community be" - so only rows 3-6
-                      # are about the virus, and the bar says both (2026-12-28)
-                      name = paste0("rows 1-2: ",
-                                    prob_fill_name(what = "a bird of this community being"),
-                                    "\nrows 3-6: ", prob_fill_name()))
-    if (!is.null(eu))
-      p <- p + geom_spatvector(data = eu, fill = NA, colour = "grey45", linewidth = 0.15)
-    if (mark_start && !is.null(centre))
-      p <- p + annotate("point", x = centre[1], y = centre[2], shape = 3,
-                        size = 1.6, colour = "red")
-    p + ggspatial::annotation_scale(location = "bl", width_hint = 0.33,
-                                    style = "ticks", height = unit(0.1, "cm"),
-                                    text_cex = 0.45, line_width = 0.4,
-                                    text_col = "grey20", line_col = "grey20") +
-      coord_sf(xlim = c(xmin(win), xmax(win)), ylim = c(ymin(win), ymax(win)),
-               expand = FALSE) +
-      labs(title = title, x = NULL, y = NULL) +
-      theme_void(base_size = 12) +
-      theme(plot.title = element_text(size = 11.5, hjust = 0.5),
-            legend.title = element_text(size = 11),
-            legend.text = element_text(size = 10),
-            legend.key.width = unit(0.4, "cm"),
-            legend.key.height = unit(0.75, "cm"))
-  }
-  vlab <- c(kernel = "1 kernel", kernel_hsm = "2 + habitat",
-            kernel_viremia = "3 + viraemia", kernel_hsm_viremia = "4 + both",
-            kernel_hsm_viremia_abund = "5 + abundance")
-  for (s in unique(st$site)) {
-    cs0 <- chosen[site == s]
-    site_dir <- file.path(out_dir, sprintf("%s__%s", tag(s), stag(cs0$lon, cs0$lat)))
-    nd <- max(st[site == s, day])
-    # THE FIGURE DRAWS THE PROBABILITY SURFACES (Anne Scharf, 2026-12-28), not
-    # the normalised sums it drew until that date. A normalised sum is a SHARE
-    # of the day's community and says nothing about how likely the virus is to
-    # be anywhere; 1 - prod_s (1 - q_s) is the chance at least one infectious
-    # bird of the community is in the cell, which is the question the whole
-    # chain exists to answer, and it is on the same 0-1 scale as 06's maps.
-    # A day on which nobody is infectious has an all-zero file, written on the
-    # same grid; log10() turns those zeros into NA, so the panel comes out as
-    # an empty map exactly the size of its neighbours - the honest picture of
-    # "nobody is infectious yet" (2026-12-27), and better than a hole.
-    day_r <- lapply(variants$variant, function(vr)
-      lapply(seq_len(nd), function(d) {
-        f <- file.path(site_dir, sprintf("%s_prob_day%d.tif", vr, d))
-        if (file.exists(f)) rast(f) else NULL
-      }))
-    names(day_r) <- variants$variant
-    # ONE colour scale and ONE window for the whole figure (2026-12-27). Every
-    # row is now an arrival probability per cell - the same unit in all five -
-    # so one bar is right and five would invite reading a difference that is
-    # not there. The bar is the FIXED one, so it is also the same bar as the
-    # other sites' figures.
-    cm <- common(unlist(day_r, recursive = FALSE))
-    # the sixth row: variant 5 again, in the box holding 99 % of it, grown to
-    # the shape of the rows above so patchwork's equal row heights do not make
-    # it look like a different kind of map
-    zoom_win <- fit_aspect(hdr_window(day_r$kernel_hsm_viremia_abund, 0.99), cm$win)
-
-    row_of <- function(vr, win, lab) {
-      rl <- day_r[[vr]]
-      if (!length(Filter(Negate(is.null), rl)) || is.null(win)) return(NULL)
-      ps <- lapply(seq_len(nd), function(d) {
-        if (is.null(rl[[d]])) return(NULL)
-        n_i <- st[site == s & day == d, n_infectious[1]]
-        panel(rl[[d]], paste0(if (d == 1) paste0(lab, " - ") else "",
-                              sprintf("day %d", d),
-                              if (vr %in% variants[use_epi == TRUE, variant])
-                                sprintf("\n%d of %d species infectious",
-                                        n_i, st[site == s, n_species[1]]) else ""),
-              cm$lims, win, mark_start = (d == 1), centre = c(cs0$lon, cs0$lat))
-      })
-      ps <- Filter(Negate(is.null), ps)
-      if (!length(ps)) return(NULL)
-      wrap_plots(ps, nrow = 1)
-    }
-    rows <- lapply(variants$variant, function(vr) row_of(vr, cm$win, vlab[[vr]]))
-    names(rows) <- variants$variant
-    rows[["zoom"]] <- row_of("kernel_hsm_viremia_abund", zoom_win,
-                             "6 + abundance,\nzoomed to the 99 %")
-    rows <- Filter(Negate(is.null), rows)
-    if (!length(rows)) next
-    g <- wrap_plots(rows, ncol = 1, guides = "collect") +
-      plot_annotation(
-        title = sprintf("%s - the whole community of the start pixel, day by day", s),
-        subtitle = sprintf(paste0(
-          "%d species at one pixel (%.4f, %.4f), %s | suitability set %s, month %02d",
-          " | %d species left out (see community_species_dropped.csv)\n",
-          "every species flies all %d days; rows 1-2 weight them all alike, rows 3-6 drop",
-          " a species as its viraemic weight falls to 0\n",
-          "each cell is 1 - prod over species of (1 - chance that species has an infectious ",
-          "bird here): a PROBABILITY, not a share of the day, so all six rows share ONE bar\n",
-          "exact if the species are independent of one another; the intensity I is left out ",
-          "of it (a viral load is not a count) and lives in the _abs_ rasters instead\n",
-          "that bar is FIXED and is this script's own: every site's community figure carries ",
-          "the same colours, but 06's single-species figures run on a different range\n",
-          "row 6 is row 5 again, in the box holding 99 %% of it. Every panel of a site is on ",
-          "the same grid: an empty map means nobody is infectious that day, not no data."),
-          st[site == s, n_species[1]], cs0$lon, cs0$lat, format(cs0$date), hsm_set,
-          cs0$month, st[site == s, n_dropped[1]], nd),
-        theme = theme(plot.title = element_text(face = "bold", size = 15),
-                      plot.subtitle = element_text(size = 10.5)))
-    f <- file.path(out_dir, sprintf("%s_community.png", tag(s)))
-    ggsave(f, g, width = 3.1 * nd + 1.4, height = 3.2 * length(rows) + 1.4,
-           dpi = 150, limitsize = FALSE)
-    message("  saved: ", f)
-  }
-}
+#-------------------------------------------------------------------------------
+# THE FIGURE IS NOT HERE ANY MORE
+#
+# Split out on 2026-12-29 into `plot_07_community.R` (Anne Scharf: "take out
+# the plots produced by 07 into an extra script so avoid any mixing up. these
+# should be separate things"). This script computes; that one draws. With the
+# figure went `redraw` and `--no-figure`, which only existed to choose between
+# the two halves - see the argument check at the top, which stops rather than
+# letting either be a silent no-op.
+#
+#   Rscript spillover/scripts/plot_07_community.R
+#
+cat("\nthe figure is drawn by a separate script, which computes nothing:\n",
+    "  Rscript spillover/scripts/plot_07_community.R",
+    if (!is.na(only_sites[1])) sprintf(" --sites=%s", paste(only_sites, collapse = ",")) else "",
+    "\n", sep = "")

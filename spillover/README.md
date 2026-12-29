@@ -16,9 +16,10 @@ viraemic window, and how much of that has arrived in a town?**
   applied by grid convolution, twice a day: `roost_d = roost_{d-1} ⊛ K_roost`,
   which carries the state, and `reach_d = roost_d ⊛ K_move`, a read-out of where
   the bird could have been during that day;
-- **habitat suitability** for that month (the `hsm/` pipeline's maps) chooses
-  among the cells the bird can reach, at **both** steps — decided 2026-12-27,
-  and the largest single lever on every urban number;
+- **habitat suitability** for that month (the `hsm/` pipeline's maps, the
+  **2023** set since 2026-12-28) chooses among the cells the bird can reach, at
+  **both** steps — decided 2026-12-27, and the largest single lever on every
+  urban number;
 - each species is carried for **its own** latent and infectious window, and
   contributes `W(s,d) = P(s)·I(s)·f(s,d)` on each day it can transmit;
 - the species are summed into a **community surface** per day, in five variants
@@ -84,11 +85,11 @@ There are **no run folders and no run hashes** in this build; each script writes
 | `spillover/data/ghsl/` | GHS-SMOD (degree of urbanisation) and GHS-POP zips, downloaded by **01**, which also writes the cropped 1 km layers to `results/urban/` |
 | `spillover/data/ERProbaLLC2019Water/` | Copernicus/PROBA 100 m land cover 2019, aggregated to 1 km — defines the eligible start cells, read by **05** |
 | `spillover/data/ramsar/` | Ramsar polygons. Context only: **no script in the live chain reads them** |
-| `spillover/data/hsm_maps/{set}/` | habitat suitability maps, `{Genus_species}_{MM}.tif`, copied from `hsm/results/maps/`. Two sets, `2023` (the default, `hsm_set`, since 2026-12-28) and `2025`; 4705 maps each |
+| `spillover/data/hsm_maps/{set}/` | habitat suitability maps, `{Genus_species}_{MM}.tif`, copied from `hsm/results/maps/`. The set in use is **`2023`** (`hsm_set`), 4705 maps; the older `2025/` is still on disk but no longer used |
 | `spillover/data/sample_areas.gpkg` | the three wetlands 05 chooses a pixel inside |
 | `spillover/data/grid_template_1km.tif` | the ~1 km grid as geometry only (`grid_template()`), 97 kB |
 | `spillover/data/europe/Europe.gpkg` | land polygons, copied from `hsm/data/` |
-| `spillover/results/` | everything the scripts write (see the pipeline table above) |
+| `spillover/results/` | everything the scripts write (see the pipeline table above). **What is there now was computed on the superseded 2025 suitability maps** and is replaced by the rerun (`docs/open_questions.md`, 7.15) |
 | `spillover/local/` | only on your own machine: logs, `kernels_test/` (two species, the shape of the delivery), `kernels_synthetic/` (the eight invented species of `side_synthetic_kernels.R`) |
 | `spillover/archive/` | the first build, untouched |
 

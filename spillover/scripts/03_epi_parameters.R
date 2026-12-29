@@ -56,8 +56,11 @@
 ###   Neotropical and Nearctic, with some African and Asian hornbills and
 ###   vultures - and they are written with NA parameters. They are simply not
 ###   modelled (05 drops them), so this script only reports them.
-###   Of the 99 species of the July 2025 Donana run, exactly one needed a
+###   Of the 99 species of the July Donana run, exactly one needed a
 ###   synonym (Ixobrychus minutus = Botaurus minutus) and none is left uncovered.
+###   That count was taken before the 2023 suitability set replaced the 2025 one
+###   (2026-12-28): the species list depends on the maps, so re-measure it with
+###   the rerun. The synonym itself does not depend on the maps.
 ###
 ###   REDUCED 2026-12-25, when it came out of the archive into spillover/scripts/
 ###   (user). Two things of the first build are NOT carried over:

@@ -28,7 +28,13 @@
 ###      chain reads - so only the wanted files are extracted and the archive is
 ###      then deleted (`proba_files`, `proba_all`, `proba_keep_zip` below).
 ###
-###   C. The two Global Human Settlement Layer products that the urban-arrival
+###   C. The GeoNames `cities1000` gazetteer: every populated place of at least
+###      1000 inhabitants, cropped to the study extent. It carries the NAMES
+###      that the patch bars of 08 and 09 print; the GHSL rasters hold a class
+###      and a head count per cell and no name at all. Optional - without it
+###      those bars fall back to coordinates (added 2026-12-29).
+###
+###   D. The two Global Human Settlement Layer products that the urban-arrival
 ###      script (10) needs, resampled onto the 1/120° grid of the habitat
 ###      suitability maps:
 ###     - GHS-SMOD: degree of urbanisation (the EU/UN DEGURBA standard), 1 km.
@@ -59,11 +65,13 @@
 ###
 ###   Input : https://rsis.ramsar.org/ (open, see the licence link above)
 ###           https://zenodo.org/records/11164943 (open, CC-BY)
+###           https://download.geonames.org/export/dump/ (open, CC BY 4.0)
 ###           https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/ (open)
 ###           spillover/data/grid_template_1km.tif (geometry only; grid_template()
 ###             writes it from a suitability map on first use)
 ###   Output: spillover/data/ramsar/features_published/                (the site polygons)
 ###           spillover/data/ERProbaLLC2019Water/*.tif                (the water layers)
+###           spillover/data/gazetteer/geonames_cities1000.csv      (the place names)
 ###           spillover/results/urban/ghsl_smod_{epoch}.tif          (INT1U, classes)
 ###           spillover/results/urban/ghsl_pop_{epoch}.tif           (people per cell)
 ###           spillover/results/urban/download_log.txt
@@ -79,9 +87,11 @@
 ### Run from the project folder (e4w):
 ###   Rscript spillover/scripts/01_download_layers.R
 ###   Rscript spillover/scripts/01_download_layers.R --skip=proba,ghsl
+###   Rscript spillover/scripts/01_download_layers.R --skip=ramsar,proba,ghsl   # names only
 
 suppressPackageStartupMessages({
   library(terra)
+  library(data.table)   # the GeoNames dump, part C
 })
 
 # region, urban_extent, ghsl_dir, raw dirs: 00_settings.R
@@ -124,11 +134,17 @@ proba_keep_zip <- FALSE
 proba_cite   <- paste0("Wint, W. (2024). 2019_ERPROBA__SeasonalSurfaceWater [Dataset]. ",
                        "Zenodo. https://doi.org/10.5281/zenodo.", proba_record)
 
-# --skip=proba / --skip=ghsl: do only the other half
+# GeoNames: the place names of the patch bars (part C). cities1000 = every
+# populated place of at least 1000 inhabitants, 11 MB zipped. Licence CC BY 4.0.
+gaz_url  <- "https://download.geonames.org/export/dump/cities1000.zip"
+gaz_dir  <- dirname(gazetteer_file)      # spillover/data/gazetteer (00_settings.R)
+gaz_cite <- "GeoNames cities1000, https://www.geonames.org/, CC BY 4.0"
+
+# --skip=proba / --skip=ghsl / ...: do only the other parts
 args  <- commandArgs(trailingOnly = TRUE)
 skip  <- unlist(strsplit(sub("^--skip=", "", grep("^--skip=", args, value = TRUE)), ","))
-if (!all(skip %in% c("ramsar", "proba", "ghsl")))
-  stop("--skip= takes ramsar, proba and/or ghsl, comma separated; got: ",
+if (!all(skip %in% c("ramsar", "proba", "gazetteer", "ghsl")))
+  stop("--skip= takes ramsar, proba, gazetteer and/or ghsl, comma separated; got: ",
        paste(skip, collapse = ", "))
 
 base_url <- "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL"
@@ -299,7 +315,76 @@ say("PROBA surface water, Zenodo record ", proba_record, ":")
 }
 
 #-------------------------------------------------------------------------------
-# C. GHSL: download and unzip
+# C. GeoNames: the gazetteer that gives the built-up patches their NAMES
+
+# Why this is here at all: GHS-SMOD holds a class per cell and GHS-POP a head
+# count, and neither carries a name, so the patch bars of 08 and 09 could only
+# be labelled "37.21 N, 6.03 W". The GHSL family's named product (GHS-UCDB)
+# names urban centres only - a purely suburban patch would stay unnamed - so the
+# GeoNames dump is used instead: every populated place of at least 1000
+# inhabitants, which is the scale of the rural clusters these patches often are
+# (Anne Scharf, 2026-12-29).
+#
+# The dump is tab separated and has no header; the column order is the one
+# GeoNames documents at https://download.geonames.org/export/dump/readme.txt.
+# Only populated places (feature class P) inside urban_extent are kept, which
+# turns an 11 MB zip into a table of a few MB.
+
+get_gazetteer <- function() {
+  if (file.exists(gazetteer_file)) {
+    say("  already there: ", gazetteer_file)
+    return(TRUE)
+  }
+  dir.create(gaz_dir, recursive = TRUE, showWarnings = FALSE)
+  zipf <- file.path(gaz_dir, basename(gaz_url))
+  if (!file.exists(zipf)) {
+    say("  downloading ", gaz_url)
+    ok <- tryCatch({
+      old <- options(timeout = timeout_s); on.exit(options(old), add = TRUE)
+      utils::download.file(url = gaz_url, destfile = zipf, mode = "wb", quiet = TRUE)
+      TRUE
+    }, error = function(e) { say("  FAILED: ", conditionMessage(e)); FALSE })
+    if (!ok || !file.exists(zipf)) return(FALSE)
+  } else {
+    say("  archive already downloaded: ", zipf)
+  }
+  ex <- file.path(tempdir(), "geonames")
+  dir.create(ex, recursive = TRUE, showWarnings = FALSE)
+  txt <- tryCatch(utils::unzip(zipfile = zipf, exdir = ex), error = function(e) NULL)
+  txt <- grep("\\.txt$", txt, value = TRUE)
+  if (!length(txt)) { say("  no .txt inside ", zipf); return(FALSE) }
+  g <- data.table::fread(file = txt[1], sep = "\t", quote = "", header = FALSE,
+                         encoding = "UTF-8", showProgress = FALSE,
+                         select = c(2, 5, 6, 7, 8, 9, 15),
+                         col.names = c("name", "lat", "lon", "fclass", "fcode",
+                                       "country", "population"))
+  g <- g[fclass == "P" &
+           lon >= urban_extent[1] & lon <= urban_extent[2] &
+           lat >= urban_extent[3] & lat <= urban_extent[4]]
+  g[, fclass := NULL]
+  data.table::setorder(g, -population)
+  data.table::fwrite(x = g, file = gazetteer_file)
+  say(sprintf("  %d populated places inside the study extent -> %s",
+              nrow(g), gazetteer_file))
+  TRUE
+}
+
+if ("gazetteer" %in% skip) {
+  say("")
+  say("GeoNames gazetteer: skipped (--skip=gazetteer)")
+} else {
+  say("")
+  say("GeoNames gazetteer (", gaz_cite, "):")
+  if (!get_gazetteer())
+    # NOT fatal, unlike the water and the GHSL layers: without it the patch bars
+    # of 08 and 09 fall back to coordinates, which is what they did before
+    # 2026-12-29. Nothing that is measured depends on it.
+    say("  the gazetteer is missing - 08 and 09 will label their patches with ",
+        "coordinates")
+}
+
+#-------------------------------------------------------------------------------
+# D. GHSL: download and unzip
 
 get_product <- function(p) {
   stem <- sprintf("GHS_%s_E%d_GLOBE_%s_%s_%s", p$prod, ghsl_epoch, ghsl_release, p$crs, p$res)

@@ -86,11 +86,11 @@ hsm_dir <- file.path("spillover", "data", "hsm_maps")
 # are NOT the per-place dates of the new aim (question 1.7).
 #
 # CHANGED 2026-12-28 from "2025" to "2023", the day the 2023 set landed on disk
-# (open question 6.2). Both sets are complete (4705 maps each) and share one
-# grid, so this is a drop-in - but it changes every number, and the output path
-# (results/spread/{site}__{tag}/) does NOT carry the set, so a rerun OVERWRITES
-# the 2025 surfaces in place. Only run_settings.csv and the statistics tables
-# say which set a result came from. Copy the old folder first if you want both.
+# (open question 6.2). 2023 is now THE set: Anne Scharf said the same evening
+# that the 2025 results are no longer wanted, so there is nothing to compare and
+# nothing to preserve. A rerun overwrites the 2025 surfaces in place, which is
+# the intended outcome. The older set is still in spillover/data/hsm_maps/2025/
+# and --hsm-set=2025 would still read it; nothing in the project asks for it.
 hsm_set   <- "2023"
 hsm_month <- 1L
 
@@ -110,12 +110,11 @@ hsm_month <- 1L
 #                   The week is matched on MONTH AND DAY alone, so the year of
 #                   the detection never has to equal this one.
 #   hsm_set         the suitability maps, {hsm_dir}/{set}/{species}_{MM}.tif.
-#                   "2023" since 2026-12-28, when that set was delivered; "2025"
-#                   is the other set on disk and is still readable with
-#                   --hsm-set=2025. A set name rather than a year of
-#                   observation (the maps are monthly, not dated), but the 2023
-#                   set is the one that MATCHES the abundance epoch, which is
-#                   why it is the default.
+#                   "2023" since 2026-12-28, when that set was delivered and
+#                   replaced the 2025 one. A set name rather than a year of
+#                   observation (the maps are monthly, not dated), but this set
+#                   MATCHES the abundance epoch, which is why it is the one
+#                   used.
 #
 # They are settings and not constants because the answer to "which year is this
 # result for?" is "2023 for the suitability, the abundance and the date, and
@@ -151,6 +150,16 @@ n_days_max <- 6L
 # 01 writes the cropped GHSL layers here (the raw zips go to data/ghsl/, a path
 # 01 defines itself). 08 and 09 read these, through 00_urban_functions.R.
 ghsl_dir <- file.path("spillover", "results", "urban")
+
+# THE PLACE NAMES of the patch bars of 08 and 09 (Anne Scharf, 2026-12-29).
+# GHS-SMOD and GHS-POP carry a class and a head count per cell and no name
+# anywhere, so a built-up patch could only be labelled by its coordinates. 01
+# writes this table from the GeoNames `cities1000` dump (CC BY 4.0, every
+# populated place of at least 1000 inhabitants), cropped to urban_extent;
+# place_of() in 00_urban_functions.R reads it. It is optional: without it the
+# bars fall back to the coordinates, as they did before.
+gazetteer_file <- file.path("spillover", "data", "gazetteer",
+                            "geonames_cities1000.csv")
 
 #-------------------------------------------------------------------------------
 # the study area and the layers' vintage

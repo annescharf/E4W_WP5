@@ -90,7 +90,9 @@ zone_labels  <- c("urban", "suburban", "rural")
 # anywhere**. The last two stay in the tables precisely as the evidence that
 # they are not reached, so do not drop them to tidy up.
 #
-# THAT EVIDENCE IS STALE AND MUST BE REMEASURED (2026-12-28, external review).
+# THAT EVIDENCE IS STALE AND MUST BE REMEASURED (2026-12-28, external review,
+# and again the same evening when hsm_set moved to the 2023 maps: every run
+# quoted above read the superseded 2025 suitability set).
 # Every figure in the paragraph above was gathered while share_urban was taken
 # on the ABSOLUTE surface. Since 7.21, 08 and 09 take it on the probability
 # surface, which saturates near the source where the absolute one does not, so
@@ -324,6 +326,92 @@ patch_rows <- function(v, ctx, n = 10L) {
 }
 
 #-------------------------------------------------------------------------------
+# WHAT A BUILT-UP PATCH IS CALLED (Anne Scharf, 2026-12-29)
+#
+# The patch bars used to be labelled "37.21 N, 6.03 W", which is not a place a
+# reader knows. GHS-SMOD and GHS-POP carry a class and a head count per cell and
+# no name anywhere, so the names come from outside: the GeoNames cities1000
+# gazetteer that 01 crops to the study extent (`gazetteer_file`, 00_settings.R).
+#
+# THE RULE: among the populated places within `radius_km` of the patch's peak
+# cell, take the MOST POPULOUS, not the nearest. A peak cell in a suburb of
+# Sevilla should say Sevilla, not the name of the suburb it happens to sit in.
+# The nearest place is used only when every candidate has population 0 (GeoNames
+# leaves the count at 0 for many small places). Nothing is found -> NA, and the
+# bar falls back to its coordinates, as before.
+#
+# The radius is the patch's own size: a patch of A km² has an equivalent radius
+# of sqrt(A/pi), and 5 km is added so that a one-cell patch beside a town is
+# still named after the town.
+
+read_gazetteer <- function(file = gazetteer_file) {
+  if (!exists("gazetteer_file") || is.null(file) || !file.exists(file)) return(NULL)
+  g <- tryCatch(data.table::fread(file = file, showProgress = FALSE),
+                error = function(e) NULL)
+  if (is.null(g) || !nrow(g) || !all(c("name", "lat", "lon") %in% names(g))) NULL else g
+}
+
+place_of <- function(lon, lat, radius_km = 10, gaz = read_gazetteer()) {
+  n <- length(lon)
+  if (is.null(gaz) || !n) return(rep(NA_character_, n))
+  radius_km <- rep_len(radius_km, n)
+  vapply(seq_len(n), function(i) {
+    x0 <- lon[i]; y0 <- lat[i]; rr <- max(radius_km[i], 2)
+    if (!is.finite(x0) || !is.finite(y0)) return(NA_character_)
+    dlat <- rr / 111
+    dlon <- rr / (111 * max(cos(y0 * pi / 180), 0.2))
+    sub <- gaz[lat >= y0 - dlat & lat <= y0 + dlat &
+                 lon >= x0 - dlon & lon <= x0 + dlon]
+    if (!nrow(sub)) return(NA_character_)
+    d <- as.vector(terra::distance(x = cbind(x0, y0),
+                                   y = cbind(sub$lon, sub$lat),
+                                   lonlat = TRUE)) / 1000
+    sub <- sub[d <= rr]; d <- d[d <= rr]
+    if (!nrow(sub)) return(NA_character_)
+    pop <- if ("population" %in% names(sub)) sub$population else rep(0, nrow(sub))
+    j <- if (any(pop > 0, na.rm = TRUE)) which.max(pop) else which.min(d)
+    if ("country" %in% names(sub) && !is.na(sub$country[j]))
+      sprintf("%s (%s)", sub$name[j], sub$country[j]) else sub$name[j]
+  }, character(1))
+}
+
+# the patch table of patch_rows() with a `place` column added
+name_patches <- function(pt, gaz = read_gazetteer()) {
+  if (is.null(pt) || !nrow(pt)) return(pt)
+  pt <- data.table::copy(pt)
+  pt[, place := place_of(lon = lon, lat = lat,
+                         radius_km = 5 + sqrt(pmax(km2, 1) / pi), gaz = gaz)]
+  pt[]
+}
+
+# THE PATCHES AS POLYGONS, so the towns named in the bars can be drawn on the
+# map (Anne Scharf, 2026-12-29). `ctx$patch_id` is one value per window cell -
+# the connected urban centre the cell belongs to - so the polygons are simply
+# that raster, kept where the id is one of the wanted ones and dissolved. The
+# result carries `pid`, which is what joins it to the patch table.
+patch_polygons <- function(ctx, pids) {
+  pids <- unique(pids[is.finite(pids)])
+  if (!length(pids)) return(NULL)
+  r <- ctx$grid
+  v <- ctx$patch_id
+  v[!(v %in% pids)] <- NA
+  terra::values(r) <- v
+  p <- tryCatch(terra::as.polygons(x = r, dissolve = TRUE), error = function(e) NULL)
+  if (is.null(p) || !nrow(p)) return(NULL)
+  names(p) <- "pid"
+  p
+}
+
+# ONE COLOUR PER BAR, and the same colour on the map. A qualitative palette, not
+# a sequential one: the bars are places, not a quantity, and their ORDER already
+# says which holds most. "Dark 3" is saturated enough to be seen as a thin
+# outline over the map's yellow-to-black surface.
+patch_cols <- function(n) {
+  if (n < 1) return(character(0))
+  grDevices::hcl.colors(n = max(n, 2), palette = "Dark 3")[seq_len(n)]
+}
+
+#-------------------------------------------------------------------------------
 # Figure pieces
 #
 # The maps are drawn exactly as 06 and 07 draw them - same log10 surface, same
@@ -341,9 +429,18 @@ urban_outline <- function(ctx) {
 # `fill_name` TITLES THE COLOUR BAR. A bar labelled "1 in 1M" with nothing
 # saying what is 1 in a million was the state of every figure in this project
 # until 2026-12-27; prob_fill_name() has existed for it all along.
+# `highlight`: a SpatVector of patch polygons with a `col` column, drawn in that
+# colour over the map, and `highlight_pts` a data.frame of x, y and col - the
+# same patches' peak cells, marked with a ring of the same colour (2026-12-29). A town
+# can be a handful of 1 km cells in a 400 km window, where an outline alone is
+# invisible - the dot is what the eye finds, the outline is what it then reads.
+# They are drawn one polygon at a time, with the colour as a CONSTANT and not as
+# an aesthetic, so this adds no second colour scale to a panel that already has
+# the probability fill.
 urban_panel <- function(r, title, lims, win, outline = NULL, land = NULL,
                         centre = NULL, mark_start = FALSE,
-                        fill_name = prob_fill_name()) {
+                        fill_name = prob_fill_name(),
+                        highlight = NULL, highlight_pts = NULL) {
   # CROP BEFORE DRAWING. geom_spatraster thins the WHOLE raster to `maxcell`
   # before coord_sf() zooms, so a zoomed panel of a 4-million-cell surface was
   # drawn at 4-5 km, not 1 km, and the near-source structure - the point of the
@@ -359,6 +456,21 @@ urban_panel <- function(r, title, lims, win, outline = NULL, land = NULL,
   if (!is.null(outline))
     p <- p + tidyterra::geom_spatvector(data = outline, fill = NA,
                                         colour = "#1b64be", linewidth = 0.3)
+  if (!is.null(highlight) && nrow(highlight))
+    for (i in seq_len(nrow(highlight)))
+      p <- p + tidyterra::geom_spatvector(data = highlight[i, ], fill = NA,
+                                          colour = highlight$col[i],
+                                          linewidth = 0.7)
+  if (!is.null(highlight_pts) && nrow(highlight_pts))
+    # a white ring UNDER the coloured one: the surface runs from pale yellow to
+    # black, and a single ring disappears into one end of it or the other
+    p <- p +
+      ggplot2::annotate(geom = "point", x = highlight_pts$x, y = highlight_pts$y,
+                        shape = 21, size = 3.4, stroke = 1.1,
+                        colour = "white", fill = NA, alpha = 0.9) +
+      ggplot2::annotate(geom = "point", x = highlight_pts$x, y = highlight_pts$y,
+                        shape = 21, size = 2.8, stroke = 1.2,
+                        colour = highlight_pts$col, fill = NA)
   if (mark_start && !is.null(centre))
     p <- p + ggplot2::annotate(geom = "point", x = centre[1], y = centre[2],
                                shape = 3, size = 1.6, colour = "red")
@@ -385,8 +497,14 @@ urban_panel <- function(r, title, lims, win, outline = NULL, land = NULL,
 }
 
 # share of the surface in each zone, by day, one line per variant
+# `show_variant = FALSE` drops the variant from the plot altogether - no colour
+# legend and no variant in the line's identity (Anne Scharf, 2026-12-29): 09
+# measures ONE variant, so a legend naming it was a legend with one entry and a
+# label nobody outside the code reads. `y_label` names the y axis, which was
+# NULL in every panel of 08 and 09 until that day.
 zone_curve <- function(arr, levels = urban_levels, title, subtitle,
-                       variant_labels = NULL) {
+                       variant_labels = NULL, show_variant = TRUE,
+                       y_label = NULL) {
   pl <- data.table::melt(
     data = arr, id.vars = c("variant", "day"),
     measure.vars = c("share_urban", "share_suburban", "share_rural"),
@@ -402,9 +520,15 @@ zone_curve <- function(arr, levels = urban_levels, title, subtitle,
   # across all three zones. They sit at the RIGHT edge: pinned to x = 1 they
   # landed on top of the y-axis labels (fixed 2026-12-27).
   xmax <- max(pl$day, na.rm = TRUE)
-  ggplot2::ggplot(data = pl[!is.na(share)],
-                  mapping = ggplot2::aes(x = day, y = 100 * share,
-                                         colour = variant, linetype = zone)) +
+  p0 <- if (show_variant)
+    ggplot2::ggplot(data = pl[!is.na(share)],
+                    mapping = ggplot2::aes(x = day, y = 100 * share,
+                                           colour = variant, linetype = zone))
+  else
+    ggplot2::ggplot(data = pl[!is.na(share)],
+                    mapping = ggplot2::aes(x = day, y = 100 * share,
+                                           linetype = zone))
+  p0 +
     ggplot2::geom_hline(yintercept = 100 * levels, colour = "grey88", linewidth = 0.4) +
     ggplot2::annotate(geom = "text", x = xmax, y = 100 * levels,
                       label = paste0(100 * levels, " %"), hjust = 1.05, vjust = -0.4,
@@ -413,8 +537,12 @@ zone_curve <- function(arr, levels = urban_levels, title, subtitle,
     ggplot2::geom_point(size = 1.6) +
     ggplot2::scale_x_continuous(breaks = sort(unique(pl$day))) +
     ggplot2::scale_y_continuous(labels = function(v) paste0(v, " %")) +
+    # `colour` is named only when there IS a colour aesthetic: passing the label
+    # without it makes ggplot warn "Ignoring unknown labels" on every panel
     ggplot2::labs(title = title, subtitle = subtitle, x = "day post-infection",
-                  y = NULL, colour = "variant", linetype = "settlement zone",
+                  y = y_label,
+                  colour = if (show_variant) "variant" else NULL,
+                  linetype = "degree of urbanisation",
                   caption = "grey lines: the \"reached\" levels, read against the URBAN share") +
     ggplot2::theme_minimal(base_size = 11) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
@@ -450,7 +578,7 @@ species_curve <- function(arr, measure = "share_urban", top_n = 6,
   pl <- pl[is.finite(y)]
   if (!nrow(pl))
     return(ggplot2::ggplot() + ggplot2::theme_void() +
-             ggplot2::labs(title = title, subtitle = "no species reaches a built-up cell"))
+             ggplot2::labs(title = title, subtitle = "no species reaches an urban or suburban cell"))
   lab_of <- if ("species_ebird_2024" %in% names(pl)) "species_ebird_2024" else "species"
   pl[, who := get(lab_of)]
   top <- head(pl[, .(top = max(y, na.rm = TRUE)), by = who][order(-top)]$who, top_n)
@@ -527,7 +655,9 @@ species_curve <- function(arr, measure = "share_urban", top_n = 6,
 # The top `top_n` species by total mass are coloured and named; every other
 # species is one grey block labelled with how many of them there are, so the
 # bars still add to the day's whole and nothing is silently dropped.
-contribution_bars <- function(contrib, top_n = 8, title, subtitle) {
+# `y_label` and `x_label`: the axes were unlabelled until 2026-12-29
+contribution_bars <- function(contrib, top_n = 8, title, subtitle,
+                              y_label = NULL, x_label = NULL) {
   if (is.null(contrib) || !nrow(contrib))
     return(ggplot2::ggplot() + ggplot2::theme_void() +
              ggplot2::labs(title = title,
@@ -563,7 +693,7 @@ contribution_bars <- function(contrib, top_n = 8, title, subtitle) {
     ggplot2::scale_fill_manual(values = cols, name = NULL) +
     ggplot2::scale_y_continuous(labels = function(v) paste0(v, " %"),
                                 expand = ggplot2::expansion(mult = c(0, 0.08))) +
-    ggplot2::labs(title = title, subtitle = subtitle, x = NULL, y = NULL) +
+    ggplot2::labs(title = title, subtitle = subtitle, x = x_label, y = y_label) +
     ggplot2::theme_minimal(base_size = 11) +
     ggplot2::theme(panel.grid.major.x = ggplot2::element_blank(),
                    panel.grid.minor = ggplot2::element_blank(),
@@ -575,21 +705,46 @@ contribution_bars <- function(contrib, top_n = 8, title, subtitle) {
 }
 
 # the top patches of one day, as a bar chart
-patch_bars <- function(pt, title, subtitle, unit_label) {
+# `cols`: one colour per bar, in the table's own order, which is the colour the
+# same patch is drawn in on the map (2026-12-29). NULL keeps the old single
+# blue, which is what 08 still passes.
+patch_bars <- function(pt, title, subtitle, unit_label, cols = NULL) {
   if (is.null(pt) || !nrow(pt))
     return(ggplot2::ggplot() + ggplot2::theme_void() +
              ggplot2::labs(title = title,
-                           subtitle = "the surface never reaches a built-up cell"))
+                           subtitle = "the surface never reaches an urban or suburban cell"))
   pt <- data.table::copy(pt)
-  pt[, lab := sprintf("%.2f %s %.2f %s\n%.0f km away%s",
-                      abs(lon), ifelse(lon < 0, "W", "E"),
-                      abs(lat), ifelse(lat < 0, "S", "N"), dist_km,
+  # THE NAME IF THERE IS ONE (2026-12-29). `place` comes from name_patches();
+  # a table written before that, or a patch with no populated place within its
+  # own radius, keeps the coordinates it always had.
+  if (!"place" %in% names(pt)) pt[, place := NA_character_]
+  pt[, where := data.table::fifelse(
+    is.na(place) | place == "",
+    sprintf("%.2f %s %.2f %s", abs(lon), ifelse(lon < 0, "W", "E"),
+            abs(lat), ifelse(lat < 0, "S", "N")),
+    as.character(place))]
+  # two patches can take the same name (a town split by a gap in the mask):
+  # the distance on the second line keeps the bars apart
+  pt[, lab := sprintf("%s\n%.0f km away%s", where, dist_km,
                       ifelse(is.na(people), "",
                              sprintf(", %s people",
                                      format(round(people), big.mark = " "))))]
-  ggplot2::ggplot(data = pt,
-                  mapping = ggplot2::aes(x = stats::reorder(lab, mass), y = mass)) +
-    ggplot2::geom_col(fill = "#1b64be", width = 0.7) +
+  if (!is.null(cols)) {
+    pt[, col := cols[seq_len(.N)]]
+    g0 <- ggplot2::ggplot(
+      data = pt,
+      mapping = ggplot2::aes(x = stats::reorder(lab, mass), y = mass,
+                             fill = stats::reorder(lab, mass))) +
+      ggplot2::geom_col(width = 0.7) +
+      ggplot2::scale_fill_manual(
+        values = stats::setNames(pt$col, pt$lab), guide = "none")
+  } else {
+    g0 <- ggplot2::ggplot(
+      data = pt,
+      mapping = ggplot2::aes(x = stats::reorder(lab, mass), y = mass)) +
+      ggplot2::geom_col(fill = "#1b64be", width = 0.7)
+  }
+  g0 +
     ggplot2::coord_flip() +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.12))) +
     ggplot2::labs(title = title, subtitle = subtitle, x = NULL, y = unit_label) +

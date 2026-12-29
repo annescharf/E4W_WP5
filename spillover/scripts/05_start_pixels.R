@@ -107,8 +107,7 @@
 ###                            their folder names - a different year is a
 ###                            different delivery, and only 2023 is on disk)
 ###     --hsm-set=2023         which set of suitability maps ("the HSM year").
-###                            2023 is the default since 2026-12-28; 2025 is the
-###                            other set on disk
+###                            2023 since 2026-12-28, and the only one wanted
 ###     --months=6:8      the season. Default 1 June - 31 August (user,
 ###                       2026-12-25). NOTE that a week belongs to the season by
 ###                       its START date, so the winning week 2023-08-30 runs on
