@@ -14,8 +14,8 @@
 ###   same species into THE COMMUNITY THEY MAKE, in four cases, one file each.
 ###
 ###   It is called a SHOW CASE because the species are hand-picked and the
-###   abundances are invented: it shows what the model does, with birds chosen
-###   to differ, rather than measuring what is at the pixel. 07 is the script
+###   abundances, real since 2026-12-30, are read at one hand-picked cell: it
+###   shows what the model does, with birds chosen to differ. 07 is the script
 ###   that measures a real community, from 05's whole species list and the real
 ###   eBird index.
 ###
@@ -52,13 +52,13 @@
 ###   drawn. The rules are 07's, so a community panel here and 07's variant-5
 ###   panel are the same kind of number, on the same colour range.
 ###
-###   THE ABUNDANCES ARE INVENTED, and that is the point of case 4 (Anne
-###   Scharf, 2026-12-29: "assign them a random abundance, but provide the
-###   possibility to tweak"). A log-uniform draw from a seed, written to
+###   THE ABUNDANCES ARE REAL since 2026-12-30 (Anne Scharf: "instead of
+###   inventing them, use the real ones"): the weekly eBird relative index of
+###   the run's week, read at the start pixel and written to
 ###   species_abundance.csv, which is then THE record: edit a number there, or
 ###   pass --abundance="Ciconia nigra=8", and only what is named moves.
-###   --new-abundance draws again. Nothing here is a count of birds at Donana;
-###   07 is where the real eBird index is used.
+###   --new-abundance reads the rasters again. It is the same index 07 weights
+###   a whole community with, here for the four species of the set.
 ###
 ###   CHANGING AN ABUNDANCE IS CHEAP, by construction. The community is summed
 ###   from the per-species rasters this script has already written, not from a
@@ -160,9 +160,10 @@
 ###   The two roost figures share a window of their own.
 ###
 ###   Input : spillover/data/show_case_setup.csv   THE SPECIES AND THE PIXEL,
-###             one row per species: species_set, site, lon, lat, cell, week,
-###             species, role, note. Donana has TWO sets of six, A and B, each
-###             with its own pixel; --species-set= picks one (default A).
+###             one row per species: site, lon, lat, cell, week, species,
+###             role, note. ONE SET OF FIVE since 2026-12-29 (it briefly held
+###             two sets of six, A and B, marked by a `species_set` column;
+###             --species-set= is still read for a file that has one).
 ###             Hand-maintained; made and explained by
 ###             side_donana_show_case_pixel.R and docs/show_case_donana.md
 ###           spillover/results/species_names/species_names.csv              (02)
@@ -180,13 +181,13 @@
 ###             the NAMES of the built-up patches; without it they fall back to
 ###             their coordinates)
 ###           - the last three are the URBAN half only, and only 01 writes them
-###   Output: into spillover/results/show_case_set{A|B}/{site}__{start tag}/
-###           ONE FOLDER PER SPECIES SET of the setup file (2026-12-29):
-###           --species-set=A writes into show_case_setA/, =B into
-###           show_case_setB/. A run that takes no set from the file (a setup
-###           file without the column, or --species=) writes into the plain
-###           show_case/. The tables at the top of the folder are keyed by
-###           site and pixel, not by set, so the sets are kept apart whole.
+###   Output: into spillover/results/show_case/{site}__{start tag}/
+###           A setup file with a `species_set` column writes instead into
+###           show_case_set{X}/, one folder per set (2026-12-29): the tables
+###           at the top of a folder are keyed by site and pixel, not by set,
+###           so two sets in one folder would share them. The file holds one
+###           set of five since 2026-12-29, so the plain folder is what a run
+###           uses.
 ###             {species}/{case}_{roost|reach}_day{d}.tif
 ###             {species}/{case}_prob_day{d}.tif        case 3 only: p_d * P * f
 ###             {species}/{case}_cumulative_prob.tif    the "any day" panel
@@ -207,8 +208,8 @@
 ###               a file named only for the site and the species would be
 ###               overwritten by the next pixel while its rasters stayed
 ###               (found by running --lon=/--lat= on 2026-12-29).
-###             species_abundance.csv  the invented abundance of each species,
-###               with where its value came from (the draw, --abundance= or a
+###             species_abundance.csv  the abundance of each species, with
+###               where its value came from (the delivery, --abundance= or a
 ###               hand edit). READ BACK on every later run, so an edit sticks
 ###             community/{case}_prob_day{d}.tif    what the figures colour:
 ###               1 - prod_s (1 - q_s), and for case 4 (1 - q_s)^A(s)
@@ -227,12 +228,25 @@
 ###           and into that same folder
 ###             cache/{site}_outline_{epoch}.gpkg   the town outlines, so a
 ###               later run draws them without opening a settlement layer
+###             cache/{site}__{case}_townprob_{epoch}.gpkg  the polygons of
+###               panel E's towns, per case, for the same reason (2026-12-29)
 ###             show_case_urban_arrival.csv    one row per site, PIXEL, case and
 ###               day: the settlement zones, the people under it, the distances
 ###             show_case_urban_first_day.csv  the levels, and whether they stay
 ###               passed (they need not: see the urban section)
 ###             show_case_urban_patches.csv    the named built-up patches
 ###               holding the most, per case and day
+###             show_case_species_urban.csv    PER SPECIES (2026-12-29): that
+###               species' own surface summed over each class, with its
+###               abundance and its P x f beside it - 07's
+###               community_species_urban.csv in this folder's shape
+###             show_case_species_patch.csv    the same split by town: `z`, one
+###               species' surface summed over one built-up patch
+###             show_case_patches.csv          what each `pid` is: the town's
+###               name, distance, area, people and coordinates
+###             show_case_zone_probability.csv what panel C draws, every day
+###             show_case_town_probability.csv what panel E draws, every day and
+###               town, with p_pop and the conservative p_one beside it
 ###             show_case_species_stats.csv   one row per site, PIXEL, species, case
 ###               and day. `start_tag` is in the key for the same reason.
 ###             show_case_community_stats.csv  one row per site, PIXEL, case and
@@ -288,10 +302,10 @@
 ###     --species=Ciconia nigra,Sturnus vulgaris   the list, overriding the
 ###                           file. Any delivery's spelling is accepted
 ###     --site=Donana         which site's pixel and suitability month to use
-###     --species-set=A       WHICH OF THE SETUP FILE'S TWO SPECIES SETS for
-###                           that site (A, the default, or B; each has its own
-###                           pixel and week). Ignored when the file has no
-###                           species_set column or when --species= is given
+###     --species-set=A       WHICH SET of the setup file, for a file that
+###                           carries a `species_set` column (none does now).
+###                           Ignored when the column is absent or --species=
+###                           is given
 ###     --lon=-6.2208 --lat=36.9042   disperse from THIS cell instead of the
 ###                           setup file's
 ###     --date=2023-08-30     the date of the detection: its month picks the
@@ -302,8 +316,7 @@
 ###     --abundance="Ciconia nigra=8,Sturnus vulgaris=0.4"   set the abundance
 ###                           of the species named; the rest keep theirs. The
 ###                           values are written into species_abundance.csv
-###     --new-abundance       throw that file away and draw the whole list again
-###     --seed=1              the seed of the draw
+###     --new-abundance       throw that file away and read the index again
 ###     --no-community        the per-species half only, no community and no
 ###                           urban arrival (the urban half measures the
 ###                           community surfaces)
@@ -382,9 +395,11 @@ out_dir     <- file.path("spillover", "results", "show_case")
 #      a fallback where it is absent from the Ramsar polygon. The default.
 #   B  "the movement types, as named" - Gyps fulvus, Gelochelidon nilotica,
 #      Turdus merula, Circus aeruginosus, Pernis apivorus, Ardeola ralloides.
-#      Pernis apivorus is in it for its movement type although it is at one
-#      pixel of the polygon; the show-case abundances are invented, so the set
-#      is a statement about movement and fidelity, not about who is there.
+#      Pernis apivorus was in it for its movement type although it is at one
+#      pixel of the polygon. That ended on 2026-12-30 with the real
+#      abundances: a bird that is not there cannot carry a real index, so
+#      Calidris canutus took the slot and every species of the set is now at
+#      the pixel (see side_donana_show_case_pixel.R).
 # The two sets sit at different cells, so their figures land in different
 # `site__pixel` folders and neither overwrites the other. A file WITHOUT the
 # column is read as it was before the column existed: all its rows are used.
@@ -415,9 +430,10 @@ setup_file <- file.path("spillover", "data", "show_case_setup.csv")
 site_name <- "Donana"
 
 # WHICH SET OF SPECIES, when the setup file has a `species_set` column (see
-# above). NA means "whatever the file has", which is also what happens when
-# the column is absent.
-species_set_name <- "A"
+# above). Empty means "whatever the file has", which is also what happens
+# when the column is absent - and since 2026-12-29 it is absent: the file
+# holds one set of five.
+species_set_name <- ""
 set_label        <- ""      # filled in when the file does carry the column
 
 # Filled in from the setup file below, after the command line has been read
@@ -430,29 +446,20 @@ from_setup   <- FALSE        # TRUE once the setup file has filled the two in
 species_list <- character(0)
 species_role <- character(0)
 
-# HOW ABUNDANT EACH SPECIES IS, for case 4 of the community (Anne Scharf,
-# 2026-12-29: "assign them a random abundance, but provide the possibility to
-# tweak the abundance"). THE NUMBERS ARE INVENTED. This is a show case: the
-# point is to see what a community of six birds of DIFFERENT abundances does,
-# not to model the real mixture at the pixel - 07 does that, from 05's weekly
-# eBird index. Nothing here should be read as how many birds are at Donana.
+# HOW ABUNDANT EACH SPECIES IS, for case 4 of the community. Until 2026-12-30
+# these were invented - a log-uniform draw from a seed - and case 4 showed what
+# reweighting a mixture does without measuring one. They are now THE REAL
+# weekly eBird relative index of the run's week, read at the start pixel, the
+# same quantity 05 tabulates and 07 weights its variant 5 with. The reading
+# happens further down (`read_abundance`), beside the file that records it.
 #
-# The draw is log-uniform over `abund_range`, from `abund_seed`, so it is
-# reproducible; it is written to species_abundance.csv in the run's folder, and
-# THAT FILE IS THE ONE THAT COUNTS from then on. To tweak a species, either
-# edit its number there, or pass
-#   --abundance="Ciconia nigra=8,Sturnus vulgaris=0.4"
-# which overrides only the species named. --new-abundance throws the file away
-# and draws again. A species that is in the list but not in the file (because
-# the list grew) is drawn and appended, so adding a species never re-rolls the
-# others.
-#
-# LOG-UNIFORM, not uniform: abundance across bird species spans orders of
-# magnitude, and a uniform draw over 0.1-10 would put nine tenths of its mass
-# above 1 and make every species roughly equally common - which is the one
-# thing case 4 exists to break.
-abund_seed  <- 1L
-abund_range <- c(0.1, 10)     # relative, dimensionless: 100-fold between ends
+# species_abundance.csv in the run's folder IS THE RECORD from then on. To
+# change a species, either edit its number there, or pass
+#   --abundance="Calidris canutus=8,Turdus merula=0.4"
+# which overrides only the species named; --new-abundance deletes the file and
+# reads the rasters again. A species that is in the list but not in the file
+# (because the list grew) is read and appended, so adding a species never
+# changes another's number.
 
 ### >>> end of the things to fill in <<< ############################
 
@@ -576,7 +583,6 @@ if (any(grepl("^--lon=", .args))) from_setup <- FALSE
 start_lon  <- suppressWarnings(as.numeric(.arg("lon", start_lon)))
 start_lat  <- suppressWarnings(as.numeric(.arg("lat", start_lat)))
 sp_arg     <- .arg("species", NA_character_)
-abund_seed <- as.integer(.arg("seed", abund_seed))
 abund_arg  <- .arg("abundance", NA_character_)
 new_abund  <- "--new-abundance" %in% .args
 make_fig   <- !"--no-figure" %in% .args
@@ -607,10 +613,11 @@ if (length(species_list) > 6)
   warning(length(species_list), " species: this script was asked for at most six",
           " (it writes five figures per species)")
 
-# ONE RESULT FOLDER PER SPECIES SET (Anne Scharf, 2026-12-29): set A writes
-# into results/show_case_setA/ and set B into results/show_case_setB/, and a
-# run that took no set from the file - --species=, or a setup file without the
-# column - keeps the plain results/show_case/.
+# ONE RESULT FOLDER PER SPECIES SET (Anne Scharf, 2026-12-29), for a setup
+# file that marks sets: set X writes into results/show_case_setX/. A run that
+# took no set from the file - --species=, or a file without the column, which
+# is the case since the show case became one set of five - keeps the plain
+# results/show_case/.
 #
 # WHY NOT ONE FOLDER WITH TWO PIXEL SUBFOLDERS, which is what the pixel in the
 # folder name would already give: the tables at the TOP of the folder
@@ -798,36 +805,78 @@ cum_days_file <- function(i, case)
   file.path(sp_dir(i), sprintf("%s_cumulative.tif", case))
 
 #-------------------------------------------------------------------------------
-# HOW MANY BIRDS OF EACH KIND: the invented abundances of community case 4
+# HOW MANY BIRDS OF EACH KIND: the REAL weekly eBird index at the start pixel
 #-------------------------------------------------------------------------------
-# THE FILE IS THE RECORD, not the seed. The draw happens once; from then on
-# species_abundance.csv is read back, so a number edited by hand survives every
-# later run - which is the whole point of being able to tweak it. Three things
-# can change a value, and each says so in the file's `source` column:
-#   the draw            log-uniform over abund_range, from abund_seed
+# CHANGED 2026-12-30 (Anne Scharf: "instead of inventing them, use the real
+# ones"). Until today these were drawn log-uniformly, and community case 4
+# demonstrated what reweighting a mixture does without measuring any mixture.
+# They are now READ from the same delivery 05 and 07 read - the weekly eBird
+# relative index of the chosen week - at the start pixel itself, so case 4 is
+# the real mixture of the set at that cell in that week.
+#
+# WHAT THAT COST THE SPECIES SET, and why it is in the other script: a real
+# index can be zero, and a species with A(s) = 0 contributes nothing, so every
+# species of the set now has to be AT the pixel. Pernis apivorus never is at
+# Donana - 1 of 1 658 polygon cells, never with the other three - so
+# side_donana_show_case_pixel.R replaced it with Calidris canutus and now
+# requires all four.
+#
+# THE FILE IS STILL THE RECORD. species_abundance.csv is read back, so a value
+# edited by hand or set with --abundance= survives every later run, and the
+# `source` column says where each number came from:
+#   the delivery        the weekly index raster, read at the start pixel
 #   --abundance=        the species named there, this run and every later one
 #                       (it is written back into the file)
 #   editing the file    whatever is in the column when the script next reads it
-# --new-abundance deletes the file and draws the whole list again.
-#
-# A SPECIES ADDED TO THE LIST IS DRAWN AND APPENDED, and the species already in
-# the file keep their numbers: re-rolling five birds because a sixth was added
-# would silently change every figure that had been looked at.
+# --new-abundance deletes the file and reads the rasters again.
 abund_file <- file.path(site_dir, "species_abundance.csv")
 
-draw_abundance <- function(sp, seed, range) {
-  # one draw per species, reproducible from the seed, and NOT dependent on how
-  # many species are drawn at once: the stream is restarted per species from a
-  # seed mixed with its name, so adding a species cannot shift another's value.
-  vapply(sp, function(s) {
-    set.seed(seed + sum(utf8ToInt(s)))
-    exp(runif(1, log(range[1]), log(range[2])))
+# the two abundance deliveries, named exactly as 05_start_pixels.R names them
+abundance_dir <- file.path("spillover", "data", "abundance")
+ab_sets <- c(competence = file.path("Competence Species", "Weekly",
+                                    sprintf("Geotiff_index_%d_aligned", abundance_year)),
+             prevalence = file.path("Prevalenc Species", "Weekly",
+                                    sprintf("ebird_index_average_reference_%d", abundance_year)))
+
+abund_raster <- function(name, week, code = NA_character_, group = NA_character_) {
+  if (is.na(name)) return(NA_character_)
+  tg <- gsub(" ", "_", name)
+  f  <- file.path(abundance_dir, ab_sets[["competence"]], tg,
+                  sprintf("weekly_index_%s.tif", week))
+  if (file.exists(f)) return(f)
+  if (!is.na(code)) for (s in if (is.na(group) || group == "") c("Positive", "Negative")
+                              else strsplit(group, " | ", fixed = TRUE)[[1]]) {
+    g <- file.path(abundance_dir, ab_sets[["prevalence"]], s, tg,
+                   sprintf("%s_abundance_median_%s_index_avg.tif", code, week))
+    if (file.exists(g)) return(g)
+  }
+  NA_character_
+}
+
+# the index at ONE cell: the abundance layers are 3 km Equal Earth, so the
+# start pixel's centre is projected into them exactly as 05 projects it
+read_abundance <- function(sp, week, lon, lat) {
+  ab_nm <- unname(name_as(x = sp, source = "abundance", names_tab = nm_tab))
+  key   <- name_key(x = sp, names_tab = nm_tab)
+  cd    <- unname(nm_tab$code[match(key, nm_tab$code)])
+  gp    <- unname(nm_tab$prevalence_group[match(key, nm_tab$code)])
+  vapply(seq_along(sp), function(i) {
+    f <- abund_raster(ab_nm[i], week, cd[i], gp[i])
+    if (is.na(f))
+      stop("no weekly abundance raster for ", sp[i], " in the week of ", week,
+           " - the species cannot be weighted by a real index")
+    r  <- rast(f)
+    pt <- geom(project(vect(cbind(lon, lat), crs = crs(grid_template())),
+                       crs(r)))[, c("x", "y"), drop = FALSE]
+    v  <- as.numeric(terra::extract(r, pt)[, 1])
+    if (!length(v) || is.na(v)) 0 else v
   }, numeric(1), USE.NAMES = FALSE)
 }
 
 if (new_abund && file.exists(abund_file)) {
   file.remove(abund_file)
-  message("--new-abundance: ", basename(abund_file), " deleted, drawing again")
+  message("--new-abundance: ", basename(abund_file), " deleted, reading the ",
+          "weekly index again")
 }
 ab <- if (file.exists(abund_file)) {
   a <- fread(abund_file)
@@ -840,9 +889,21 @@ ab <- if (file.exists(abund_file)) {
 gap <- setdiff(species, ab$species)
 if (length(gap))
   ab <- rbindlist(list(ab, data.table(
-    species = gap, abundance = draw_abundance(gap, abund_seed, abund_range),
-    source = sprintf("log-uniform %.3g-%.3g, seed %d", abund_range[1],
-                     abund_range[2], abund_seed))), use.names = TRUE)
+    species = gap,
+    abundance = read_abundance(gap, todo$week[1], start_lon, start_lat),
+    source = sprintf("eBird weekly index at the start pixel, week %s, epoch %d",
+                     todo$week[1], abundance_year))), use.names = TRUE)
+
+# A REAL ZERO IS AN ERROR HERE, not a quiet weight of nothing: (1 - q)^0 = 1,
+# so a species with index 0 would be in every table and in no result. The
+# pixel is chosen so that this cannot happen; if it does, the setup and the
+# run have drifted apart.
+zero <- ab[species %in% gap & abundance <= 0]
+if (nrow(zero))
+  stop("the weekly index is 0 at the start pixel for: ",
+       paste(zero$species, collapse = ", "),
+       " - re-run side_donana_show_case_pixel.R, which requires every species ",
+       "of the set to be present, or set a value with --abundance=")
 
 # --abundance="Genus species=8,Other species=0.4". The names go through the
 # crosswalk like every other name in this script, so any delivery's spelling
@@ -875,8 +936,8 @@ ab[, species_ebird_2024 := unname(nm_tab$species_ebird_2024[
 fwrite(ab[, .(species, species_ebird_2024, abundance, source)], abund_file)
 abund_of <- function(sp) ab[.(sp), abundance]
 
-cat("\nabundance for community case 4 - INVENTED, not the real mixture",
-    "(edit ", abund_file, " or pass --abundance=):\n", sep = "")
+cat("\nabundance for community case 4 - the REAL weekly eBird index at the ",
+    "start pixel\n(edit ", abund_file, " or pass --abundance= to override):\n", sep = "")
 print(ab[order(-abundance), .(species_ebird_2024, abundance = round(abundance, 3),
                               source)], row.names = FALSE)
 
@@ -1060,7 +1121,7 @@ run_one <- function(i, cs) {
         # in_own_window FALSE is a day the bird flies but cannot infect: the
         # per-species figures leave it out, the community's cases 1-2 keep it.
         n_days_own = cs$nd_own, in_own_window = d <= cs$nd_own,
-        abundance = cs$abundance,       # invented; community case 4 only
+        abundance = cs$abundance,       # real index; community case 4 only
         kernel = cs$ft$kernel, stay_share = cs$stay, roost_same_cell = same_cell,
         tail_cut_km = cs$radius_km, dx_km = cs$dx, dy_km = cs$dy,
         # THE PIXEL IS PART OF THE KEY, because here it is a SETTING. Without
@@ -1452,12 +1513,14 @@ if (redraw) {
     cases = paste(cases, collapse = " | "),
     community_cases = paste(comm_cases, collapse = " | "),
     n_days_community = n_days_comm,
-    abundance_seed = abund_seed,
-    abundance_range = paste(abund_range, collapse = "-"),
-    abundance_caveat = paste("the abundances of community case 4 are INVENTED",
-                             "(a log-uniform draw, tweakable); they are in",
-                             "species_abundance.csv beside this file and are not",
-                             "the real mixture at this pixel - 07 uses that"),
+    abundance_source = sprintf(
+      "eBird weekly relative index at the start pixel, week %s, epoch %d",
+      todo$week[1], abundance_year),
+    abundance_caveat = paste("the abundances of community case 4 are the REAL",
+                             "weekly index at this pixel (species_abundance.csv",
+                             "beside this file); it is a relative index on a",
+                             "common scale across species, not a density per",
+                             "km2, and --abundance= may have overridden a value"),
     species_ebird_2024 = paste(todo$species_ebird_2024, collapse = " | "),
     species = paste(todo$species, collapse = " | "),
     fit_key = fit_key, kernel_pick = kernel_pick, tail_rule = tail_rule,
@@ -1664,7 +1727,7 @@ if (!no_comm && nrow(todo) > 1) {
         prob_max = pmax_i, prob_envelope_max = emax,
         bound_ratio_max = if (is.finite(pmax_i) && pmax_i > 0) emax / pmax_i else NA_real_,
         abundance_used = cse == "kernel_hsm_viremia_abund",
-        abundance_source = "invented: see species_abundance.csv",
+        abundance_source = "eBird weekly index at the start pixel: see species_abundance.csv",
         lon = start_lon, lat = start_lat,
         date = format(todo$date[1]), week = todo$week[1],
     week_source = if (!is.na(setup_week)) setup_file else "05",
@@ -1754,8 +1817,7 @@ if (make_fig && !no_comm && nrow(todo) > 1 && dir.exists(comm_dir)) {
                   format(todo$date[1]), hsm_set, todo$month[1], n_days_comm),
           sprintf("species: %s\n", paste(todo$species_ebird_2024, collapse = ", ")),
           if (cse == "kernel_hsm_viremia_abund")
-            paste0("INVENTED ABUNDANCES, a show case and not the real mixture at ",
-                   "this pixel: ",
+            paste0("the real weekly eBird index at this pixel: ",
                    paste(sprintf("%s %.2f", ab$species_ebird_2024,
                                  ab$abundance), collapse = ", "),
                    ". Each of a species' A birds contributes independently, so a ",
@@ -1828,8 +1890,25 @@ if (make_fig && !no_comm && nrow(todo) > 1 && dir.exists(comm_dir)) {
 # construction, these being wetland birds (question 5.6); and a bird in a city
 # is not an outbreak - that needs a competent mosquito and a susceptible host
 # (5.2). And one that is specific to this script: in case 4 the level depends
-# on abundances that were INVENTED, so its exposure figure is a demonstration
-# of the quantity, not an estimate of it.
+# on a relative abundance index and not on a density per km2, so its exposure
+# figure is the quantity computed, not a count of people at risk.
+#
+# PANELS C AND E ARE THE SAME PROBABILITIES 09 DRAWS (Anne Scharf, 2026-12-29:
+# "make 10 write the per-species sums"). They are built from per-species zone
+# and patch sums, which this script did not keep until today - so its panel C
+# was an expected number of cells and its panel E a sum over a town's cells,
+# and the show case and the community figures answered two different questions
+# under the same letters (the residue of question 7.23). The urban block now
+# measures each species' own surface in the SAME settlement context, writes it
+# as 07 writes it, and hands it to 09's own zone_probs() and patch_probs().
+# Nothing is re-implemented and nothing is recomputed from the community
+# surface, which cannot yield either probability.
+#
+# ONE READING DIFFERS FROM 09'S, and it is the honest one here: cases 1-3 give
+# every species abundance 1, so their panels are "one bird per species". Only
+# case 4 uses the eBird index as an exponent, for the four species of the set
+# only, which its subtitle says. 09's community always counts the whole
+# population because 07 knows it.
 #
 # NO "WHICH SPECIES CARRIES IT HOW FAR" PANEL (09's panel F). It is drawn from
 # 07's community_contribution.csv, which is a species x distance band x day
@@ -1848,7 +1927,7 @@ unit_prob <- "summed arrival probability over the cells (not a bird count)"
 case_unit <- c(kernel = "bird-equivalents", kernel_hsm = "bird-equivalents",
                kernel_hsm_viremia = "expected infectious bird-days",
                kernel_hsm_viremia_abund =
-                 "expected infectious birds (abundance-weighted, INVENTED abundances)")
+                 "expected infectious birds (weighted by the real eBird index)")
 
 do_urban <- !no_comm && !no_urban && nrow(todo) > 1 && dir.exists(comm_dir) &&
             length(Sys.glob(file.path(comm_dir, "*_prob_day*.tif")))
@@ -1891,6 +1970,17 @@ if (do_urban) {
     uarr[[length(uarr) + 1]] <- cbind(
       data.table(site = site_name, start_tag = start_tag(c(start_lon, start_lat)),
                  case = cse, day = d, n_species = nrow(todo),
+                 # HOW MANY OF THEM ARE INFECTIOUS THAT DAY (2026-12-30, as 09
+                 # has carried it since 2026-12-28): the species whose weight
+                 # f(s,d) is not 0. It is what explains the shape of the day
+                 # maps - the surface grows as species join and collapses as
+                 # their viraemic windows close - and the maps print it. NA in
+                 # the cases that carry no viraemia, where every bird flies
+                 # every day and "infectious" names nothing.
+                 n_infectious = if (!grepl("viremia", cse)) NA_integer_ else
+                   epi_tab[species %in% todo$species & day == d &
+                             is.finite(weight_prob) & weight_prob > 0,
+                           uniqueN(species)],
                  unit = unit_prob, unit_abs = unname(case_unit[cse]),
                  measured_on = "probability",
                  abundance_used = cse == "kernel_hsm_viremia_abund"),
@@ -1905,6 +1995,125 @@ if (do_urban) {
                    measured_on = "probability"), pr)
     rm(r_prb); gc(verbose = FALSE)
   }
+
+  #--- PER SPECIES, so panels C and E can be probabilities ---------------------
+  # (Anne Scharf, 2026-12-29, choosing this over keeping the fallback: "make 10
+  # write the per-species sums".) Until today 10's panel C was an expected
+  # number of cells and its panel E a sum over a town's cells, because both
+  # probabilities are built from per-species sums and this script kept none -
+  # the residue of question 7.23. It keeps them now, in 07's own columns, so
+  # zone_probs() and patch_probs() read a show-case folder exactly as they read
+  # a community one and NOTHING is re-implemented here.
+  #
+  # WHICH SURFACE IS MEASURED, and why not the one the community is built from:
+  # 07 measures each species' UNWEIGHTED surface (p_d) and carries the weight
+  # P(s) x f(s,d) beside it in `epi_weight_prob`, because that is what lets 09
+  # ask either question of the same row. The same split is used here, and it is
+  # exact rather than merely parallel: the viraemic per-species raster this
+  # script writes IS `kernel_hsm` reach x w_p[d] (see run_one()), so
+  # epi_weight_prob x mass is the very number community_day() summed.
+  #
+  # The cases that carry no viraemia (1 and 2) get epi_weight_prob = 1, and
+  # their "probability" is then the chance one of these BIRDS is in a cell of
+  # that class - not an infectious one. Every figure label switches on the
+  # case, as the maps already do.
+  sp_src <- function(cse) if (grepl("hsm", cse)) c("kernel_hsm", "reach") else
+    c("kernel", "reach")
+  spu <- list(); spp10 <- list()
+  for (cse in comm_cases) {
+    use_abund <- cse == "kernel_hsm_viremia_abund"
+    vir <- grepl("viremia", cse)
+    src <- sp_src(cse)
+    for (i in seq_len(nrow(todo))) {
+      sp <- todo$species[i]
+      w_p <- epi_tab[species == sp][order(day), weight_prob]
+      for (d in seq_len(n_days_comm)) {
+        f <- ras_file(i, src[1], src[2], d)
+        if (!file.exists(f)) next
+        r_sp <- rast(f)
+        v_sp <- try(on_window(r = r_sp, ctx = ctx), silent = TRUE)
+        if (inherits(v_sp, "try-error")) { rm(r_sp); next }
+        w <- if (!vir) 1 else if (d <= length(w_p)) w_p[d] else 0
+        key <- data.table(
+          site = site_name, start_tag = start_tag(c(start_lon, start_lat)),
+          species = sp, species_ebird_2024 = todo$species_ebird_2024[i],
+          case = cse, day = d,
+          abundance = if (use_abund) abund_of(sp) else 1,
+          epi_weight_prob = w)
+        spu[[length(spu) + 1]] <- cbind(key, urban_row(v = v_sp, ctx = ctx, r = r_sp))
+        # THE SAME VECTOR SPLIT BY TOWN, as 07 does it: `z` is this species'
+        # own surface summed over ONE connected built-up patch, and the cells
+        # of a patch are mutually exclusive for one bird, so (P f) x z is a
+        # probability and not a sum of them.
+        okp <- which(!is.na(ctx$patch_id) & v_sp > 0)
+        if (length(okp))
+          spp10[[length(spp10) + 1]] <- cbind(
+            key, data.table(pid = ctx$patch_id[okp], v = v_sp[okp])[
+              , .(z = sum(v)), by = pid])
+        rm(r_sp); gc(verbose = FALSE)
+      }
+    }
+  }
+  suz10 <- if (length(spu)) rbindlist(spu, fill = TRUE) else NULL
+  spp_dt <- if (length(spp10)) rbindlist(spp10, fill = TRUE) else NULL
+  if (!is.null(suz10))
+    write_keyed(dt = suz10, file = file.path(out_dir, "show_case_species_urban.csv"),
+                keys = c("site", "start_tag", "case"))
+  if (!is.null(spp_dt))
+    write_keyed(dt = spp_dt, file = file.path(out_dir, "show_case_species_patch.csv"),
+                keys = c("site", "start_tag", "case"))
+
+  # WHAT EACH PATCH ID IS (07's `community_patches.csv`, same shape): a `pid`
+  # belongs to the window it was made in, so a table of them is unjoinable
+  # without this key. Written once from the context the sums were taken on.
+  pkey10 <- NULL
+  okp0 <- which(!is.na(ctx$patch_id))
+  if (length(okp0)) {
+    dmap0 <- setNames(ctx$d_built, ctx$idx_built)
+    pk <- data.table(pid = ctx$patch_id[okp0], cell = okp0,
+                     km2 = ctx$area_km2[okp0],
+                     pop = if (is.null(ctx$pop)) NA_real_ else ctx$pop[okp0],
+                     d = unname(dmap0[as.character(okp0)]))
+    pk <- pk[, .(km2 = sum(km2),
+                 people = if (all(is.na(pop))) NA_real_ else sum(pop, na.rm = TRUE),
+                 dist_km = min(d, na.rm = TRUE),
+                 cell = cell[which.max(ifelse(is.na(pop), 0, pop))]), by = pid]
+    xy0 <- terra::xyFromCell(object = ctx$grid, cell = pk$cell)
+    pk[, `:=`(lon = xy0[, 1], lat = xy0[, 2], cell = NULL, site = site_name,
+              start_tag = start_tag(c(start_lon, start_lat)))]
+    pkey10 <- name_patches(pk)[, .(site, start_tag, pid, place, dist_km, km2,
+                                   people, lon, lat)]
+    write_keyed(dt = pkey10, file = file.path(out_dir, "show_case_patches.csv"),
+                keys = c("site", "start_tag"))
+  }
+
+  # and the two quantities themselves, as tables: every day and every town,
+  # not only the ones a figure draws (09 writes the same pair)
+  zprob10 <- rbindlist(lapply(comm_cases, function(cse) {
+    z <- if (is.null(suz10)) NULL else zone_probs(suz10[case == cse])
+    if (is.null(z) || !nrow(z)) NULL else cbind(
+      data.table(site = site_name, start_tag = start_tag(c(start_lon, start_lat)),
+                 case = cse), z)
+  }), fill = TRUE)
+  if (nrow(zprob10))
+    write_keyed(dt = zprob10,
+                file = file.path(out_dir, "show_case_zone_probability.csv"),
+                keys = c("site", "start_tag", "case"))
+  tprob10 <- rbindlist(lapply(comm_cases, function(cse) rbindlist(
+    lapply(seq_len(n_days_comm), function(d) {
+      p <- if (is.null(spp_dt) || is.null(pkey10)) NULL else
+        patch_probs(sp_patch = spp_dt[case == cse], patches = pkey10, day = d,
+                    n = n_patches)
+      if (is.null(p) || !nrow(p)) NULL else cbind(
+        data.table(site = site_name,
+                   start_tag = start_tag(c(start_lon, start_lat)),
+                   case = cse, day = d), p)
+    }), fill = TRUE)), fill = TRUE)
+  if (nrow(tprob10))
+    write_keyed(dt = tprob10,
+                file = file.path(out_dir, "show_case_town_probability.csv"),
+                keys = c("site", "start_tag", "case"))
+
   if (length(uarr)) {
     uarr <- rbindlist(uarr, fill = TRUE)
     setorder(uarr, site, start_tag, case, day)
@@ -1942,10 +2151,63 @@ if (do_urban) {
       # shows no town is useless. Each panel carries a scale bar.
       uwin <- hdr_window(rl = rl[have], q = 0.99)
       if (is.null(uwin) && !is.null(outline)) uwin <- ext(outline)
+
+      # THE DAY PANEL E SPEAKS FOR, and the towns it ranks - both needed before
+      # the maps, because that day's map carries the numbered towns (09's
+      # arrangement, brought here 2026-12-29 with the town-level probability).
+      # The day most of the community is in a built-up area, not the last day:
+      # by then most species have stopped being infectious.
+      dd <- if (any(a$mass_built > 0, na.rm = TRUE))
+        a[which.max(mass_built), day] else max(a$day)
+      pp_dd <- if (is.null(spp_dt) || is.null(pkey10)) NULL else
+        patch_probs(sp_patch = spp_dt[case == cse], patches = pkey10,
+                    day = dd, n = n_bars)
+      use_prob <- !is.null(pp_dd) && nrow(pp_dd) > 0
+      pt_dd <- if (!nrow(upatch_dt)) data.table() else
+        upatch_dt[site == site_name & case == cse &
+                  day == dd][seq_len(min(n_bars, .N))][!is.na(pid)]
+      mk <- if (use_prob) pp_dd[, .(lon, lat)] else
+        if (nrow(pt_dd)) pt_dd[, .(lon, lat)] else data.table()
+      bar_cols <- patch_cols(nrow(mk))
+      hi <- NULL
+      hi_labs <- if (nrow(mk))
+        data.frame(x = mk$lon, y = mk$lat,
+                   label = as.character(seq_len(nrow(mk))), col = bar_cols) else NULL
+      if (nrow(mk)) {
+        # the towns as polygons, cached per case beside the outline, so the
+        # deliverable script can outline them without opening a GHSL layer -
+        # exactly what 09 caches for the community figures
+        cl10 <- terra::cellFromXY(ctx$grid, cbind(mk$lon, mk$lat))
+        pidh <- unique(ctx$patch_id[cl10[!is.na(cl10)]])
+        pidh <- pidh[!is.na(pidh)]
+        if (length(pidh)) {
+          polys <- patch_polygons(ctx = ctx, pids = pidh)
+          if (!is.null(polys) && length(polys)) {
+            # named by the CASE as the tables name it (not by comm_file's
+            # "case4_..." label), because that is the string the deliverable
+            # script is given in --variant=
+            try(writeVector(polys, file.path(urb_cache_dir,
+                  sprintf("%s__%s_townprob_%s.gpkg", tag(site_name), cse,
+                          ghsl_epoch)), overwrite = TRUE),
+                silent = TRUE)
+            pv  <- terra::vect(as.matrix(mk[, .(lon, lat)]), type = "points",
+                               crs = terra::crs(polys))
+            rel <- terra::relate(pv, polys, "within")
+            idx <- apply(rel, 1, function(z) if (any(z)) which(z)[1] else NA_integer_)
+            ok  <- !is.na(idx)
+            if (any(ok)) { hi <- polys[idx[ok], ]; hi$col <- bar_cols[ok] }
+          }
+        }
+      }
+
       maps <- lapply(have, function(d) {
         ad <- a[day == d]
         urban_panel(r = rl[[d]],
-                    title = sprintf("Day %d\n%s", d,
+                    title = sprintf("Day %d%s\n%s", d,
+                      if (!nrow(ad) || !"n_infectious" %in% names(ad) ||
+                          is.na(ad$n_infectious[1])) "" else
+                        sprintf(" · %d of %d species infectious",
+                                ad$n_infectious[1], ad$n_species[1]),
                       if (!nrow(ad) || is.na(ad$share_urban))
                         "nobody is infectious yet" else
                         sprintf("urban %.2f %% · built-up %.2f %%",
@@ -1953,6 +2215,8 @@ if (do_urban) {
                     lims = prob_lims_community, win = uwin, outline = outline,
                     land = eu, centre = c(start_lon, start_lat),
                     mark_start = (d == have[1]),
+                    highlight = if (d == dd) hi else NULL,
+                    highlight_labs = if (d == dd) hi_labs else NULL,
                     fill_name = prob_fill_name(
                       what = if (grepl("viremia", cse)) "WNV arriving"
                              else "any of these birds being"))
@@ -1965,32 +2229,37 @@ if (do_urban) {
                             title = "Share of the community in each settlement zone",
                             subtitle = "of the day's whole surface, zone by zone",
                             y_label = "% of the day's surface")
-      p_mass <- ggplot(melt(a, id.vars = "day",
-                            measure.vars = c("mass_urban", "mass_suburban"),
-                            variable.name = "zone", value.name = "mass")[
-                              , zone := factor(zone,
-                                  levels = c("mass_urban", "mass_suburban"),
-                                  labels = c("urban", "suburban"))],
-                       aes(x = day, y = mass, linetype = zone)) +
-        geom_line(linewidth = 0.8, colour = "#1b64be") +
-        geom_point(size = 1.6, colour = "#1b64be") +
-        scale_x_continuous(breaks = seq_len(n_days_comm)) +
-        # NOT the class-level probability 09 draws here since 2026-12-29: that
-        # is built from per-species zone sums, and this script measures only
-        # the finished community surface, one species' contribution having
-        # been added and dropped. The sum of a probability over cells is the
-        # EXPECTED NUMBER OF CELLS holding an infectious bird - exact, by
-        # linearity, and needing no independence - so it is named that here
-        # rather than carrying a name that reads like a chance.
-        labs(title = "How much of the community is in town",
-             subtitle = "the same sums undivided",
-             x = "day post-infection",
-             y = "expected # of 1 km cells\nwith an infectious bird",
-             linetype = NULL) +
-        theme_minimal(base_size = 11) +
-        theme(panel.grid.minor = element_blank(), legend.position = "right",
-              plot.title = element_text(face = "bold", size = 12),
-              plot.subtitle = element_text(size = 9, colour = "grey30"))
+      # PANEL C IS A PROBABILITY HERE TOO since 2026-12-29 (Anne Scharf): the
+      # chance one of these birds is in a cell of each class, the same quantity
+      # as panel E, by class. It was an expected number of cells until this
+      # script kept the per-species sums it is built from - the residue of
+      # question 7.23, now closed. A folder measured before that keeps the old
+      # curve, from the shared zone_mass_curve().
+      # ONE KEY FOR B AND C, BETWEEN THEM (Anne Scharf, 2026-12-29: "Panel B and
+      # C can share the legend, but it needs to be clear"). The three classes
+      # carry a colour as well as a dash now (zone_colours), so one key serves
+      # both panels; it is panel B's, which ggplot puts at B's RIGHT edge - that
+      # is, between the two - and C's copy is dropped here. patchwork's
+      # guides = "collect" was tried first and is wrong: it floats the key to the
+      # end of the whole row, past panel E, where it belongs to nothing.
+      vir <- grepl("viremia", cse)
+      zp <- if (is.null(suz10)) NULL else zone_probs(suz10[case == cse])
+      p_mass <- if (!is.null(zp) && nrow(zp)) zone_prob_curve(
+        zp = zp,
+        title = if (vir) "The chance an infectious bird is in town" else
+          "The chance one of these birds is in town",
+        subtitle = paste(if (cse == "kernel_hsm_viremia_abund")
+          "every bird counted, as the maps count them (real eBird index)" else
+          "one bird per species, as this case's maps count them",
+          "- the same quantity as panel E, by class"),
+        y_label = if (vir) "probability an infectious bird is there" else
+          "probability a bird is there",
+        # the full 0-1 range only where a POPULATION is counted (case 4);
+        # the one-bird cases get the data's
+        # own range, or they are a flat line on the floor
+        fixed_scale = cse == "kernel_hsm_viremia_abund")
+      else zone_mass_curve(arr = a, title = "How much of the community is in town")
+      p_mass <- p_mass + theme(legend.position = "none")
       # WHO IS UNDER IT: sum of P(cell) x people(cell) - the expected number of
       # people in cells the virus reached. NOT a number of infections, and at
       # the same uncalibrated level as the surface it is summed from (5.2).
@@ -2007,27 +2276,48 @@ if (do_urban) {
         labs(title = "How many people are under it",
              subtitle = "sum of P(cell) x people(cell) - NOT infections",
              # the expected number of people in a cell an infectious bird
-             # reaches that day, as in 09 (2026-12-29)
-             x = "day post-infection", y = "expected # of people") +
+             # reaches that day, as in 09 - and named as 09 names it since the
+             # same day's rewording (2026-12-29)
+             x = "day post-infection", y = "# of people exposed") +
         theme_minimal(base_size = 11) +
         theme(panel.grid.minor = element_blank(),
               plot.title = element_text(face = "bold", size = 12),
               plot.subtitle = element_text(size = 9, colour = "grey30"))
-      # the day most of the community is in a built-up area, not the last day:
-      # by then most species have stopped being infectious (09's reasoning)
-      dd <- if (any(a$mass_built > 0, na.rm = TRUE))
-        a[which.max(mass_built), day] else max(a$day)
-      p_patch <- patch_bars(
-        pt = if (!nrow(upatch_dt)) NULL else
-          upatch_dt[site == site_name & case == cse &
-                    day == dd][seq_len(min(n_bars, .N))],
+      # PANEL E IS A PROBABILITY since 2026-12-29 (Anne Scharf), built from
+      # this script's own per-species patch sums with 09's patch_probs(): the
+      # chance one of these birds is somewhere in that town on day dd. The old
+      # bars - a SUM over the town's cells, which leaves the 0-1 scale and was
+      # read as a percentage (question 7.23) - are still drawn for a folder
+      # measured before the per-species table existed, and the axis label and
+      # the subtitle change with the panel, because a bar that runs to 3.56 and
+      # a bar that runs to 94 % must never be mistaken for each other.
+      p_patch <- if (use_prob) patch_prob_bars(
+        pp = pp_dd, cols = bar_cols,
+        title = sprintf("%s in a town, day %d",
+                        if (vir) "The chance an infectious bird is" else
+                          "The chance one of these birds is", dd),
+        subtitle = paste(if (cse == "kernel_hsm_viremia_abund")
+          "every bird counted (real eBird index)" else
+          "one bird per species",
+          sprintf("- each bar's colour and number mark that town on the day %d map", dd)),
+        x_label = if (vir) "probability an infectious bird is in the town" else
+          "probability a bird is in the town",
+        fixed_scale = cse == "kernel_hsm_viremia_abund")
+      else patch_bars(
+        pt = pt_dd, cols = bar_cols,
         title = sprintf("The built-up areas holding most, day %d", dd),
         subtitle = "one connected urban/suburban patch per bar",
         # a sum over the patch's cells, not a chance (question 7.23)
         unit_label = "Σ probability over the town's cells")
 
+      # THE BOTTOM ROW USES THE WHOLE WIDTH (Anne Scharf, 2026-12-29: "use the
+      # space"). Stacked plainly, patchwork aligns the rows in one grid and holds
+      # the maps' colour-bar column empty under them, squeezing the panels into
+      # what is left. wrap_elements() makes the row one element with its own
+      # layout, which fills the page width; the row stops aligning column-by-
+      # column with the maps above, which it never needed to.
       g <- wrap_plots(list(wrap_plots(maps, nrow = 1, guides = "collect"),
-                           (p_share | p_mass | p_expo | p_patch)),
+                           wrap_elements(full = (p_share | p_mass | p_expo | p_patch))),
                       ncol = 1, heights = c(1, 0.85)) +
         plot_annotation(
           title = sprintf("%s, %d species - how soon is the virus in a built-up area? %s",
@@ -2039,11 +2329,12 @@ if (do_urban) {
                     todo$month[1], ghsl_epoch),
             sprintf("species: %s\n", paste(todo$species_ebird_2024, collapse = ", ")),
             if (cse == "kernel_hsm_viremia_abund")
-              paste0("INVENTED ABUNDANCES (", paste(sprintf("%s %.2f",
-                     ab$species_ebird_2024, ab$abundance), collapse = ", "),
-                     "): this case's LEVEL, and so its exposure figure, rests on ",
-                     "numbers that were made up. The shape is the model's, the ",
-                     "level is not an estimate of anything.\n") else "",
+              paste0("abundance, the real weekly eBird index at this pixel (",
+                     paste(sprintf("%s %.3g", ab$species_ebird_2024,
+                                   ab$abundance), collapse = ", "),
+                     "): a relative index on a common scale across species, not ",
+                     "a density per km2, so the ORDERING it gives is firmer than ",
+                     "the level.\n") else "",
             "measured on the ARRIVAL PROBABILITY, the surface the maps colour ",
             "(question 7.21); the shares of the absolute surface are in the CSV ",
             "under an _abs suffix\n",

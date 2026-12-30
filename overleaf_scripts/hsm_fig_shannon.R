@@ -13,11 +13,13 @@
 ###
 ### Run from the top folder:  Rscript overleaf_scripts/hsm_fig_shannon.R
 ### Needs  overleaf/local/figures/out/{set}/months/shannon_5km_<mm>.tif (hsm_fig_stacks.R)
-### Writes overleaf/local/figures/out/{set}/shannon_calendar_<set>.pdf
+### Writes overleaf/local/figures/out/{set}/shannon_calendar_<set>.png
 ###    and overleaf/local/figures/out/{set}/months/shannon_5km_<mm>.pdf
 ### Seconds.
 
 source("overleaf_scripts/hsm_fig_config.R")
+library(ggplot2)
+library(tidyterra)
 
 files <- file.path(dir_mon, sprintf("shannon_5km_%02d.tif", 1:12))
 if (!all(file.exists(files))) stop("run hsm_fig_stacks.R first; missing: ",
@@ -41,19 +43,28 @@ bar_label <- "Shannon index of habitat suitability, H(x,t)"
 #-------------------------------------------------------------------------------
 # The twelve months together
 
-f_cal <- file.path(dir_out, sprintf("shannon_calendar_%s.pdf", map_year))
-pdf(file = f_cal, width = 9, height = 11.6)
-layout(mat = rbind(matrix(data = 1:12, nrow = 4, ncol = 3, byrow = TRUE), c(13, 13, 13)),
-       heights = c(1, 1, 1, 1, 0.30))
-par(mar = c(0.2, 0.2, 1.4, 0.2), oma = c(0, 0, 0, 0))
-for (i in 1:12) {
-  plot(h[[i]], col = pal, range = zl, legend = FALSE, axes = FALSE, mar = NA,
-       main = mon[i], cex.main = 1.2)
-  plot(eu, add = TRUE, border = "grey55", lwd = 0.3)
-}
-par(mar = c(3.2, 12, 0.6, 12))
-legend_bar(label = bar_label)
-invisible(dev.off())
+# Drawn exactly like hsm_richness_12months.png (hsm_fig_richness.R): LAEA Europe, four
+# columns, the same theme, borders, legend and page size, so the two read as a pair.
+# Only the quantity and its colour limits differ.
+
+h_p <- project(x = h, y = crs_plot, method = "bilinear", res = 5000)
+names(h_p) <- month_lab
+eu_p <- project(x = eu[eu$ADM0_A3 != "RUS"], y = crs_plot)  # Russia is cut by the extent
+
+p12 <- ggplot() +
+  geom_spatraster(data = h_p) +
+  geom_spatvector(data = eu_p, fill = NA, colour = "grey30", linewidth = 0.08) +
+  facet_wrap(facets = ~lyr, ncol = 4) +
+  scale_fill_viridis_c(limits = zl, oob = scales::squish, na.value = "white",
+                       name = bar_label) +
+  coord_sf(crs = crs_plot, expand = FALSE) +
+  theme_void(base_size = 13) +
+  theme(legend.position = "bottom", legend.key.width = unit(1.6, "cm"),
+        plot.background = element_rect(fill = "white", colour = NA),
+        strip.text = element_text(face = "bold", size = 12))
+
+f_cal <- file.path(dir_out, sprintf("shannon_calendar_%s.png", map_year))
+ggsave(filename = f_cal, plot = p12, width = 12, height = 10, dpi = 150)
 message("written: ", f_cal)
 
 #-------------------------------------------------------------------------------

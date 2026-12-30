@@ -1,0 +1,120 @@
+#!/bin/bash -l
+#SBATCH -o ./spillover/messages/comm.out_%A_%a
+#SBATCH -e ./spillover/messages/comm.err_%A_%a
+#SBATCH -D ./
+#SBATCH -J e4w_comm
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=72
+#SBATCH --mem=240000
+#SBATCH --array=1-3%1
+#SBATCH --time=12:00:00
+#SBATCH --mail-type=all
+#SBATCH --mail-user=ascharf@ab.mpg.de
+
+# Step 07 on Raven: ONE ARRAY TASK PER SITE, uncapped, one variant.
+#
+# %1 IN THE ARRAY SPEC IS NOT DECORATION (2026-12-29, after an audit). The three
+# tasks share five tables in out_dir - community_stats, _contribution,
+# _species_urban, _species_patch and _patches - and write_keyed() is a
+# read-modify-write with no lock: fread, drop this site's rows, fwrite. Two
+# tasks that interleave lose one site's rows or leave a half-written file.
+# community_patches.csv is the dangerous one: it is written a minute or two
+# into a task, so three tasks started together collide there by default. %1
+# runs them one after another (45-90 min in all, far inside the 12 h limit).
+# The alternative, one --out-dir= per task plus a merge at home, is the only
+# way to get them truly side by side.
+# Array task i takes row i of spillover/results/start_pixels/start_pixels_chosen.csv,
+# so --array=1-3 is the three sites and --array=2 is the second of them. Each task
+# takes a WHOLE NODE and runs the species of its own site N_PROC at a time
+# (--par-species=, forked workers; the fold stays serial in the parent).
+#
+# WHY A WHOLE NODE FOR ONE SITE. The species loop is the whole cost and it is
+# embarrassingly parallel: at Valle Averto, 43 species uncapped, the loop was 137
+# minutes of which the slowest single species was 564 s. Running the species beside
+# one another leaves a site bounded by its slowest species plus the fold, so a site
+# should take 15-30 min instead of 2 1/4 h. Whole-node jobs also do not count against
+# the CPU limit of the shared-node QOS, which is what kept hsm's 8-core tasks pending.
+#
+# MEMORY, which is what decides N_PROC. Each worker holds ONE species' day surfaces;
+# uncapped the big migrants are 2000x3000 cells (~50 MB a layer, 5 days, two chains),
+# so a worker peaks a few hundred MB and the parent holds the accumulators, which are
+# near-European and ~160 MB a layer. N_PROC=24 is the conservative start on 240 GB.
+# If tasks die with "ended without result (out of memory?)", lower it - the sites
+# already written are kept and --skip-done passes over them.
+#   - since Slurm 22.05, srun does not take over --cpus-per-task from sbatch: without
+#     SRUN_CPUS_PER_TASK all the R processes would share one core
+#   - OMP/BLAS threads = 1, so the 24 workers do not each start more threads.
+#     They are passed with --env because --cleanenv throws the exported ones away
+#
+# RESULTS ARE IDENTICAL to a serial run: the fold is serial and a sum, a product and
+# a maximum are associative. Checked on 2026-12-29 at Haringvliet with 6 species,
+# --par-species=1 against 4: all 24 rasters bit-identical and all five CSVs equal.
+#
+# Submit from the folder that CONTAINS spillover/, which is where logging in
+# to Raven already puts you (/raven/u/anneks). See setup_raven.sh:
+#   bash spillover/scripts/raven/setup_raven.sh        # once
+#   sbatch --array=1 spillover/scripts/raven/07_community.slrm      # one site first
+#   sbatch --array=2-3%1 spillover/scripts/raven/07_community.slrm  # the rest, one
+#                                                                   # at a time (%1!)
+#   sacct -j <jobid> -o JobID,Elapsed,TotalCPU,MaxRSS                # what it used
+# Or simply: sbatch spillover/scripts/raven/07_community.slrm - the %1 in the
+# array spec above already runs the three sites one after another.
+# The measuring step, 09, is NOT on Raven: it runs at home on the day rasters.
+#
+# A task that ran out of time or memory can simply be resubmitted: --skip-done
+# passes over a site that already has its rows and its day rasters.
+
+N_PROC=24
+
+# WHERE THE DATA IS, AND WHY APPTAINER HAS TO BE TOLD. spillover/data is a
+# symlink to the Globus folder (setup_raven.sh). Apptainer mounts $HOME and the
+# working directory and NOTHING ELSE, so inside the container that symlink
+# points at a path that does not exist: every file.exists() is FALSE and 07
+# stops with "no species had a kernel fit" after one warning per species
+# (2026-12-29, the second failed attempt). --bind makes the folder visible.
+E4W_DATA="${E4W_DATA:-/nexus/posix0/MVPR-anenvi/E4Warning}"
+
+# The house pattern (aiwork/mpcdf_hpc-main, 05_apptainer_for_R.md and
+# 06_slurm_for_R.md): --cleanenv always, and the project folder bound
+# host=container. --cleanenv keeps Raven's R_LIBS and LD_LIBRARY_PATH from
+# shadowing the container's own R and GDAL - and it also drops the exported
+# OMP/BLAS variables, which is why they are given again with --env below.
+APP=(apptainer exec --cleanenv --bind "$PWD:$PWD" --bind "$E4W_DATA"
+     --env OMP_NUM_THREADS=1 --env OPENBLAS_NUM_THREADS=1)
+
+module purge
+module load apptainer/1.5.2
+
+export SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+
+# --env for the array index too: --cleanenv hides Slurm's own variables, and
+# without it the lookup below would read an empty string and take row NA.
+SITE=$("${APP[@]}" --env SLURM_ARRAY_TASK_ID="$SLURM_ARRAY_TASK_ID" \
+  geospatial_latest_updated.sif Rscript -e \
+  'x <- data.table::fread("spillover/results/start_pixels/start_pixels_chosen.csv");
+   i <- as.integer(Sys.getenv("SLURM_ARRAY_TASK_ID"));
+   if (is.na(i) || i > nrow(x)) { cat(""); quit(status = 3) }; cat(x$site[i])')
+
+if [ -z "$SITE" ]; then
+  echo "array task $SLURM_ARRAY_TASK_ID has no site in start_pixels_chosen.csv" >&2
+  exit 3
+fi
+echo "=== 07  site $SLURM_ARRAY_TASK_ID: $SITE   $N_PROC species at a time   $(date)"
+
+srun "${APP[@]}" geospatial_latest_updated.sif \
+    Rscript spillover/scripts/07_community_spread.R \
+            "--sites=$SITE" \
+            --max-tail-km=Inf \
+            --variants=kernel_hsm_viremia_abund \
+            --par-species=$N_PROC \
+            --skip-done
+rc=$?
+
+# THE EXIT STATUS HAS TO BE THE JOB'S (2026-12-29, audit). With a plain echo
+# last, sacct reports COMPLETED and --mail-type sends a success mail even when
+# R died - which is how two failed runs today still looked like successes.
+echo "=== done $(date)  (exit $rc)"
+exit $rc

@@ -74,7 +74,14 @@
 ###   THE PANELS, by the letters they are referred to by:
 ###     A  the day maps: the surface of the headline variant, one panel per day
 ###     B  the share of the day's whole surface by degree of urbanisation
-###     C  the same sums undivided: how much infectiousness is in town
+###     C  the chance THIS bird is in an urban, suburban or rural cell that day
+###        (2026-12-29; it drew "the same sums undivided" until then). The
+###        surface measured is one bird's own probability surface, so its sum
+###        over a class IS that chance - a bird is in one cell, so the cells of
+###        a class are mutually exclusive for it. It is the ONE-BIRD reading,
+###        which is what 08 follows; 09's panel C is the same quantity for a
+###        whole community, with the eBird index as the exponent. A variant
+###        measured on the absolute surface keeps the old summed curve
 ###     D  the named urban and suburban patches holding most, on the worst day
 ###   The VARIANT is named in no panel since 2026-12-29: 08 measures one, and
 ###   every row of every CSV carries it. 09 has the same four panels (its D is
@@ -434,25 +441,53 @@ if (make_fig) for (fg in figs) {
       show_variant = FALSE,
       y_label = "% of the day's surface")
 
-    # MASS: what the viraemic weight decides - how much infectiousness is in town
-    am <- melt(a, id.vars = "day",
-               measure.vars = c("mass_urban", "mass_suburban"),
-               variable.name = "zone", value.name = "mass")
-    am[, zone := factor(zone, levels = c("mass_urban", "mass_suburban"),
-                        labels = c("urban", "suburban"))]
-    p_mass <- ggplot(am, aes(x = day, y = mass, linetype = zone)) +
-      geom_line(linewidth = 0.8, colour = "#1b64be") +
-      geom_point(size = 1.6, colour = "#1b64be") +
-      scale_x_continuous(breaks = days) +
-      labs(title = "How much infectiousness is in town",
-           subtitle = "the same sums undivided, for ONE infected bird",
-           x = "day post-infection",
-           y = sprintf("summed %s", vunit_of(head_variant)),
-           linetype = NULL) +
-      theme_minimal(base_size = 11) +
-      theme(panel.grid.minor = element_blank(), legend.position = "right",
-            plot.title = element_text(face = "bold", size = 12),
-            plot.subtitle = element_text(size = 9, colour = "grey30"))
+    # PANEL C IS A PROBABILITY (Anne Scharf, 2026-12-29, "also update panel C
+    # in 8" - the same change 09's panel C had the same day, question 7.23).
+    #
+    # The surface this script measures is ONE bird's own probability surface,
+    # so summing it over the urban cells is already the chance that bird is in
+    # SOME urban cell that day: a bird is in exactly one cell, so the cells of
+    # a class are mutually exclusive for it. No per-species table and no
+    # abundance are needed - see zone_probs_one() in 00_urban_functions.R.
+    #
+    # IT IS THE ONE-BIRD READING, and that is the difference from 09, whose
+    # panel C counts every bird of the community through the eBird index. 08
+    # follows a single infected individual and must not invent a population
+    # for it, so the title says whose chance it is. The three classes are
+    # separate lines, as in 09: the gradient from rural to urban is the point.
+    #
+    # A variant measured on a surface that is not a probability (the absolute
+    # one, expected infectious bird-days) gets the old summed curve back, from
+    # the shared zone_mass_curve().
+    # ONE KEY FOR B AND C, BETWEEN THEM (Anne Scharf, 2026-12-29: "Panel B and
+    # C can share the legend, but it needs to be clear"). The three classes
+    # carry a colour as well as a dash now (zone_colours), so one key serves
+    # both panels; it is panel B's, which ggplot puts at B's RIGHT edge - that
+    # is, between the two - and C's copy is dropped here. patchwork's
+    # guides = "collect" was tried first and is wrong: it floats the key to the
+    # end of the whole row, past panel E, where it belongs to nothing.
+    zp1 <- zone_probs_one(arr = a)
+    infectious <- grepl("viremia", head_variant)
+    p_mass <- if (!is.null(zp1)) zone_prob_curve(
+      zp = zp1,
+      title = if (infectious) "The chance this infectious bird is in town" else
+        "The chance this bird is in town",
+      subtitle = paste("ONE infected bird - the bird this script follows -",
+                       "class by class; 09's panel C is the same quantity",
+                       "for the whole community"),
+      y_label = if (infectious) "probability the infectious bird is there" else
+        "probability the bird is there",
+      # ONE bird: its chance of being over a town is a few per cent by
+      # construction, so the axis is the data's own range. 09's community,
+      # counted through its abundances, keeps the full 0-1 range because it
+      # saturates - the two panels are the same quantity on two scales, and
+      # only the axis says so.
+      fixed_scale = FALSE)
+    else zone_mass_curve(
+      arr = a, title = "How much infectiousness is in town",
+      subtitle = "the same sums undivided, for ONE infected bird",
+      y_label = sprintf("summed %s", vunit_of(head_variant)))
+    p_mass <- p_mass + theme(legend.position = "none")
 
     # THE DAY OF THE BAR CHART is the day the most of the surface is in a
     # built-up area, not simply the last one: the last day of a viraemic window
@@ -479,7 +514,14 @@ if (make_fig) for (fg in figs) {
 
     p_maps <- wrap_plots(maps, nrow = 1, guides = "collect")
 
-    g <- wrap_plots(list(p_maps, (p_share | p_mass | p_patch)),
+    # THE BOTTOM ROW USES THE WHOLE WIDTH (Anne Scharf, 2026-12-29: "use the
+    # space"). Stacked plainly, patchwork aligns the rows in one grid and holds
+    # the maps' colour-bar column empty under them, squeezing the panels into
+    # what is left. wrap_elements() makes the row one element with its own
+    # layout, which fills the page width; the row stops aligning column-by-
+    # column with the maps above, which it never needed to.
+    g <- wrap_plots(list(p_maps,
+                         wrap_elements(full = (p_share | p_mass | p_patch))),
                     ncol = 1, heights = c(1, 0.8)) +
       plot_annotation(
         title = sprintf("%s at %s - how soon is the virus in an urban or suburban area?",

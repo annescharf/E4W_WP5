@@ -9,7 +9,7 @@
 ###   Each month is drawn again on its own, and the twelve months as small multiples,
 ###   so that the panels can be recombined. The counts themselves are computed by
 ###   hsm_fig_stacks.R, which writes richness_5km_<mm>.tif; here they are only
-###   projected to LAEA Europe and plotted. White is no data: no species is mapped
+###   projected to LAEA Europe and plotted. White (na.value) is no data: no species is mapped
 ###   there in that month.
 ###
 ### Run from the top folder:  Rscript overleaf_scripts/hsm_fig_richness.R
@@ -33,7 +33,14 @@ eu <- vect(eu_file)
 eu <- project(x = eu[eu$ADM0_A3 != "RUS"], y = crs_plot)  # Russia is cut by the extent
 
 rich_p   <- project(x = rich, y = crs_plot, method = "bilinear", res = 5000)
-rich_lim <- c(0, unname(quantile(x = values(rich_p, mat = FALSE), probs = 0.995, na.rm = TRUE)))
+# The colour scale runs to the highest value any cell reaches in any month, and that
+# value is the last tick of the legend, so the figure cannot be read as if the
+# richest cells held only as many species as the last round number (Anne Scharf,
+# 2026-12-30). An earlier version cut the scale at the 99.5 % quantile for contrast,
+# which hid the top 0.4 % of cells behind a saturated colour.
+rich_max <- ceiling(max(values(x = rich_p, mat = FALSE), na.rm = TRUE))
+rich_lim <- c(0, rich_max)
+rich_brk <- c(seq(from = 0, to = rich_max - 25, by = 50), rich_max)
 fill_name <- "Species with suitable habitat"
 
 theme_map <- theme_void(base_size = 13) +
@@ -45,7 +52,7 @@ map_layer <- function (r, title) {
   ggplot() +
     geom_spatraster(data = r) +
     geom_spatvector(data = eu, fill = NA, colour = "grey30", linewidth = 0.15) +
-    scale_fill_viridis_c(limits = rich_lim, oob = scales::squish, na.value = "grey95",
+    scale_fill_viridis_c(limits = rich_lim, breaks = rich_brk, na.value = "white",
                          name = fill_name) +
     coord_sf(crs = crs_plot, expand = FALSE) +
     labs(title = title) +
@@ -70,7 +77,7 @@ p12 <- ggplot() +
   geom_spatraster(data = rich_p) +
   geom_spatvector(data = eu, fill = NA, colour = "grey30", linewidth = 0.08) +
   facet_wrap(facets = ~lyr, ncol = 4) +
-  scale_fill_viridis_c(limits = rich_lim, oob = scales::squish, na.value = "grey95",
+  scale_fill_viridis_c(limits = rich_lim, breaks = rich_brk, na.value = "white",
                        name = fill_name) +
   coord_sf(crs = crs_plot, expand = FALSE) +
   theme_map + theme(strip.text = element_text(face = "bold", size = 12))
@@ -91,4 +98,4 @@ st <- data.table(month = 1:12,
                  mean_5km = round(global(x = rich, fun = "mean", na.rm = TRUE)$mean, 1),
                  max_5km  = round(global(x = rich, fun = "max",  na.rm = TRUE)$max, 1))
 print(st)
-message("colour scale: 0 to ", round(rich_lim[2], 1), " species (99.5 % quantile)")
+message("colour scale: 0 to ", rich_max, " species (the maximum of the twelve months)")

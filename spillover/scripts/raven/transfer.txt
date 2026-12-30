@@ -1,0 +1,75 @@
+RSYNC VARIANTS - the extras that RUNBOOK.txt deliberately leaves out
+====================================================================
+RUNBOOK.txt is the procedure: step 1 sends the scripts and the tables 07
+reads, step 5 brings the whole run back in one command. Nothing here repeats
+those; this file is only for the day you want something OTHER than all of it.
+Same jump host and account throughout:
+
+  -e "ssh -J anneks@gate.mpcdf.mpg.de"   anneks@raven.mpcdf.mpg.de:...
+
+
+Trailing slash, which is where rsync bites
+------------------------------------------
+"dir" copies the FOLDER into the destination, "dir/" copies its CONTENTS.
+Every source in RUNBOOK.txt that should land as a folder of the same name has
+no trailing slash. Add -n to any command to see what would move, and move
+nothing.
+
+
+The tables alone (< 1 MB) - every number in the text, no rasters
+----------------------------------------------------------------
+  rsync -ahP --info=progress2 -e "ssh -J anneks@gate.mpcdf.mpg.de" \
+    --include='*/' --include='*.csv' --exclude='*' \
+    anneks@raven.mpcdf.mpg.de:/raven/u/anneks/spillover/results/community/ \
+    /srv/aiwork/E4W/spillover/results/community/
+
+NOT .../community/'*.csv': a remote glob is expanded by the REMOTE shell, and
+when nothing matches it is passed through literally, so rsync fails with
+link_stat ... No such file or directory - which reads like a broken command
+and means "nothing there yet" (2026-12-29).
+
+
+One site only - the folder name carries the start pixel
+-------------------------------------------------------
+  rsync -ahP --info=progress2 -e "ssh -J anneks@gate.mpcdf.mpg.de" \
+    anneks@raven.mpcdf.mpg.de:/raven/u/anneks/spillover/results/community/Donana__p-62208_+369042 \
+    /srv/aiwork/E4W/spillover/results/community/
+
+
+Only what the figures read, if space is short
+---------------------------------------------
+  rsync -ahP --info=progress2 -e "ssh -J anneks@gate.mpcdf.mpg.de" \
+    --include '*/' --include '*_prob_day*.tif' --include 'run_settings.csv' \
+    --include '*.csv' --exclude '*' \
+    anneks@raven.mpcdf.mpg.de:/raven/u/anneks/spillover/results/community \
+    /srv/aiwork/E4W/spillover/results/
+
+
+NEVER rsync into spillover/data
+-------------------------------
+After setup_raven.sh, spillover/data on Raven is a SYMLINK to the shared
+Globus folder, and rsync follows a destination symlink-to-directory. Any
+command with spillover/data on the RIGHT-hand side therefore writes into
+/nexus/posix0/MVPR-anenvi/E4Warning, which is everyone's copy. There is no
+such command in this folder any more, and none should be added (2026-12-29,
+audit: the one that existed here bundled data/gazetteer with results/urban).
+
+The gazetteer is the only thing this costs us. 07 names its built-up patches
+from spillover/data/gazetteer/geonames_cities1000.csv; if the Globus copy does
+not have it, read_gazetteer() returns NULL without a word and
+community_patches.csv comes back with place = NA, so panel E's bars are
+labelled by coordinates. setup_raven.sh now reports it as "absent" rather than
+letting it pass unnoticed. The repair, if it happens, is at home: place is a
+pure lookup from the lon/lat columns, which are in the table.
+
+
+Watch out
+---------
+* results/community is keyed by site: a download REPLACES that site's rows in
+  the CSVs. The 2025-map run was renamed results/community_old on 2026-12-29,
+  so there is nothing to lose now - but check before overwriting.
+* --delete is never used above, and should not be: it would remove local files
+  that are not on Raven.
+* -P (= --partial --progress) is what makes a broken transfer resumable: the
+  file in flight when the gate drops is kept and continues from where it
+  stopped. Without it that file restarts from byte 0 (03_data_transfer.md).

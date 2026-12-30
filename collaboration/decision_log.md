@@ -19,6 +19,461 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-30 — Anne Scharf · The show case uses the REAL eBird index, and *Pernis apivorus* leaves the species set
+
+*"for the show case abundances, instead of inventing them, use the real ones"*,
+and, when told that no Doñana pixel holds all four species at once,
+*"the pixel can be chosen outside may-october. it is just a show case"*,
+then the choice of *Calidris canutus* as the replacement bird.
+
+**What was decided.** Three things, which stand or fall together:
+
+1. `10_species_show_case_spread.R` no longer draws abundances log-uniformly
+   from a seed. It reads the **weekly eBird relative index of the run's week at
+   the start pixel** — the same delivery 05 tabulates and 07 weights variant 5
+   with. `species_abundance.csv` is still the record and `--abundance=` still
+   overrides; `--new-abundance` now re-reads the rasters instead of drawing,
+   and `--seed=` is gone.
+2. **Every species of the set must now be present at the pixel**, because a
+   real index can be zero and a species with `A(s) = 0` contributes nothing to
+   `1 - prod_s (1 - q_s)^{A(s)}` while still appearing in every table.
+   `side_donana_show_case_pixel.R` therefore requires all four
+   (`require_present = TRUE` throughout) and searches June–September rather
+   than June–August.
+3. ***Pernis apivorus* is out of the set, *Calidris canutus* is in**, taking
+   the "heavy tail, low fidelity" slot: fidelity 0.35 against 0.29, spread 251
+   against 258, median step 3.8 km against 2.2 km, 12 tracked individuals, and
+   present in 224 of the polygon's cells.
+
+**Why the buzzard had to go.** Measured on 2026-12-30 over all 52 weeks of
+2023 and all 1,658 cells of the Doñana Ramsar polygon: *Pernis apivorus* has an
+eBird index above zero in **one** cell, in six weeks (28 June to 2 August), and
+never in a cell where the other three also are. The maximum anywhere in the
+year is three of the four together. It is not a data gap — the honey buzzard
+does not use the marsh in the breeding season — so no choice of week or pixel
+could have saved the set. The alternatives offered were: keep it with a real
+`A(s) = 0` (case 4 becomes three species and day 5 empties), or
+*Arenaria interpres* (fidelity 0.54, which is on the wrong side of the 0.5
+threshold the figures label "low fidelity"). Anne Scharf chose the knot.
+
+**What it changed.** The show case moves to cell 20403500,
+**6.3375°W, 36.8542°N, week 2023-07-26**, 100 % PROBA water, inside the
+hand-drawn polygon, where all four pass the four-source test in 9 weeks of the
+summer. The chain is now **four days, not five**: with the buzzard gone the
+longest viraemic window of the set is 3.90 days (*Turdus merula*), so
+`ceiling(L+D)` is 4 for every species. Case 4 is for the first time a real
+mixture, so the caveat it carried — "the level is a demonstration, not an
+estimate" — is replaced by the caveat the three sites carry: a relative index
+on a common scale across species, not a density per km².
+
+**What it did not change.** The site, the species of the other three slots, the
+2×2 design, the case structure, and every script from 00 to 09.
+
+
+## 2026-12-30 — Anne Scharf · The figure legends live in the Overleaf `\caption{}`, and the separate file is deleted
+
+*"I will update the legend if the figures in the .tex directly."*
+`overleaf_scripts/figure_legends.md`, created 2026-12-29, is deleted.
+**Reverses the entry of 2026-12-29 "Every deliverable figure has a written
+legend"**, which stays below as the record.
+
+**Why.** Two copies drift, and within one day they had: the md still described
+the show case as six species, the figures as drawn in the 99 % window and
+panels C and E of the urban figures as sums, while
+`overleaf/E4WarningWP5_Finalreport/sections/30_spillover.tex` already carried
+the four-species run, the full-surface (`_winmax`) window and the two
+probabilities. The `.tex` is the copy that is published; the other was a
+second source of truth with no reader.
+
+**What stands from the reversed entry.** A figure and its legend still change
+in the same edit, and an assistant still **asks before rewriting a caption it
+did not write**, saying what moved in the figure and proposing the sentence.
+Figures that differ only by site keep one full legend — Doñana — with the
+others referring back to it by `\ref{}`.
+
+Changed: `overleaf_scripts/figure_legends.md` (deleted by Anne Scharf),
+`overleaf_scripts/README.md` (the rule above section 1).
+
+---
+
+## 2026-12-29 — Anne Scharf · The show case is four species: *Ardeola ralloides* dropped from the set of five
+
+**Decided.** *Ardeola ralloides* leaves the show case. It is **Ardea alba**,
+**Turdus merula**, **Gallinago gallinago** and **Pernis apivorus**: two
+movement classes (medium step, heavy tail) x two roost fidelities, each role
+filled once.
+
+**Why.** In the set of five, *A. ralloides* and *G. gallinago* shared the role
+"heavy tail, high fidelity"; four species make a clean 2 x 2 and no row is a
+near-duplicate of the one above it. What is lost with it is the
+better-tracked heavy tail: 21 birds and a spread of 306, against
+*G. gallinago*'s 10 birds and 1 926, whose q99.9 is effectively its single
+largest recorded step. Worth remembering if the extreme bird ever has to
+carry an argument on its own.
+
+**What it changed.** `species_set_tbl` in `side_donana_show_case_pixel.R`,
+and `show_case_setup.csv`, are four rows. **The pixel did not move**:
+20328783 still wins with the three required species in 7 weeks, and dropping
+a species only widened the field (37 candidate cells instead of 27). 10 was
+re-run so that the community cases and the urban arrival are the four
+species, and the deliverable figures were redrawn.
+
+---
+
+## 2026-12-29 — Anne Scharf · The show case is ONE set of FIVE species, replacing the two sets of six
+
+**Decided.** The Donana show case is *Ardea alba*, *Turdus merula*,
+*Ardeola ralloides*, *Gallinago gallinago* and *Pernis apivorus* - "a mix of
+both" earlier sets. Sets A and B are dropped: the setup file has no
+`species_set` column any more and 10 needs no `--species-set=`.
+
+**Why.** The two sets were an attempt to fill six synthetic movement roles
+(long / medium / heavy-tailed step x loose / faithful roost) with real species
+at Donana; what the show case is for is the contrast between movement types,
+and these five carry it with no stand-ins. There is deliberately **no
+long-step species** left, so the figures contrast tail weight rather than
+daily distance, and two species share the role "heavy tail, high fidelity"
+(*A. ralloides* spread 306, *G. gallinago* spread 1 926) because that pair is
+the comparison.
+
+**What it changed.** `side_donana_show_case_pixel.R` holds one
+`species_set_tbl` of five and checks each role against the measured pool;
+`spillover/data/show_case_setup.csv` is five rows at a new pixel;
+`10_species_show_case_spread.R` writes into `results/show_case/` again (the
+`--species-set=` machinery stays for a file that marks sets);
+`docs/show_case_donana.md` rewritten, with the two sets of six kept as a
+"what came before" section. The old result folders `results/show_case_setA/`
+and `_setB/` are stale and read by nothing.
+
+---
+
+## 2026-12-29 — assistant default · The show-case pixel must lie inside `sample_areas.gpkg`, not only inside the Ramsar polygon
+
+**Decided.** In `side_donana_show_case_pixel.R` a candidate cell must now be
+**inside the hand-drawn Donana polygon** as well as hold PROBA water.
+`--allow-outside` restores the old behaviour, which was to warn and carry on.
+
+**Why.** The rule was always the documented intent - the show case is read
+against 06-09, which run on `sample_areas.gpkg` - but it was only a warning,
+and no set had ever tripped it. The set of five wins on weeks and water at
+cell 20224223, which is in the Ramsar polygon and **outside** the hand-drawn
+one; taking it would have put the show case in a different place from the
+rest of the chain with nothing but a warning to say so.
+
+**What it changed.** The chosen pixel is **20328783**, -6.479167 / 36.979167,
+100 % water, the four required species in 7 weeks from 2023-07-19, inside
+`sample_areas.gpkg`. 139 of the 216 water-bearing candidate pixel-weeks
+survive the new filter. Marked as a default: overrule it if the Ramsar
+polygon is the area that matters.
+
+---
+
+## 2026-12-30 — Anne Scharf · Each day map says how many species are infectious that day
+
+**Decided**: *"panel A should include X of XX species infectious for each
+day"*. The maps are where a reader meets the community, and the count is what
+explains the shape of the series — the surface grows as species pass their
+latent period and collapses as their viraemic windows close. Doñana runs
+**0, 28, 42, 42, 5 of 42**, which is why day 5 is paler than day 4 and not a
+mistake.
+
+**Nothing is computed for it.** 09 has written `n_infectious` beside
+`n_species` in `urban_arrival_community.csv` since 2026-12-28 and prints it on
+its own sheet; the deliverable figure was dropping it along with the rest of
+the panel title. It now prints the same two numbers.
+
+**10 did not have the column and does now**: the species whose weight
+`f(s,d)` is not 0, counted from the epidemiological table it already holds, and
+its day maps print it in 09's wording.
+
+**Left out where it would name nothing**: a variant or case that carries no
+viraemia weights every bird alike on every day, so there is no such thing as an
+infectious count for it, and the line is simply absent rather than reading
+"6 of 6". 08 is untouched - it follows one bird, and its maps already say
+"no infectious bird yet" on the days before the latent period runs out.
+
+Changed in `fig_spillover_urban_arrival.R` and 10, with
+`overleaf_scripts/figure_legends.md` and the two READMEs.
+
+## 2026-12-29 — Anne Scharf · Panel E prints its values, and the three classes get a colour so panels B and C can share one key
+
+**Panel E keeps the 0–1 axis and prints the number at the end of each bar.**
+Asked for after the three sites were measured and the axis turned out to cut
+both ways: the fixed scale is what makes the sites comparable — the top town is
+**The Hague 98 %, Valle Averto 22 %, Doñana 5.8 %** — and it is exactly what
+makes the small site's bars unreadable. *"keep it 0-1, but at the end of each
+bar add the % number so the values can be read"*. The label sits just past the
+bar in grey, and — **on the fixed axis only** — inside it in white once the bar
+passes 0.82, where the 0–1 range leaves no room beside it. On the free axis
+(the show case's one-bird cases) every label stays outside and the panel
+carries 35 % headroom instead: there the top bar defines the range, and white
+text on a light bar would be worse than the clipping it fixed. The number is
+formatted by size: 98 %, 5.8 %, 0.13 %. In `patch_prob_bars()`, so 09, 10 and
+the deliverable all get it.
+
+**The three classes now have a colour as well as a dash**, and panels B and C
+share one key. The two panels drew three blue lines apiece and carried a legend
+apiece — the same key printed twice, and still ambiguous at a glance. Anne
+Scharf: *"maybe give panel b lines also a colour... or each urban type gets
+also a colour and then it is clear. whatever is more intuitive."*
+
+`zone_colours` is a **sequential ramp of one hue**, dark to light — urban
+`#08306b`, suburban `#2b7bba`, rural `#7fb9dd` — because the three classes are
+**ordered**: rural → suburban → urban is a gradient of built-up-ness, which is
+what DEGURBA measures, and a ramp says "more urban is darker" without a key at
+all. Blue because the map ramp owns yellow-orange-black and panel D owns red.
+**The linetypes stay**: colour and dash carry the same information twice, which
+is what keeps the panel readable in greyscale and to a colour-blind reader —
+the reason the dashes were picked by hand this morning.
+
+**Where the shared key sits, and one thing that did not work.** It is panel
+B's, which ggplot puts at B's right edge — that is, physically between B and C
+— and panel C's copy is dropped. patchwork's `guides = "collect"` was tried
+first and is wrong here: it floats the key to the end of the whole row, past
+panel E, where it belongs to nothing. Both scales carry the same name
+(`zone_legend`) so ggplot merges colour and dash into a single key.
+
+**And the bottom row now uses the whole width** (*"use the space"*). Stacked
+plainly, patchwork aligns the rows of a figure in ONE grid, so the column the
+maps' colour bar occupies was held empty under them and panels B–E were
+squeezed into what was left — an inch and a half of white down the right edge
+of a figure that is already tight. The row is now wrapped in
+`wrap_elements(full = …)`, which gives it its own layout and the full page
+width. What that gives up is column-by-column alignment with the maps above,
+which the row never had any use for: four panels do not sit under five maps.
+It was checked against a sheet with a `plot_annotation()` title, because that
+is how 08, 09 and 10 build theirs.
+
+Changed in `00_urban_functions.R` (`zone_curve()`, `zone_prob_curve()`,
+`zone_mass_curve()`, `patch_prob_bars()`) and in the four scripts that draw the
+pair — 08, 09, 10 and `fig_spillover_urban_arrival.R`. The figures on disk are
+one `redraw` away, as before.
+
+## 2026-12-29 — Anne Scharf · Two labels on the urban figure: the map numbers shrink to 2.9, and panel D's axis is "# of people exposed"
+
+Asked of the deliverable figure, and both are set **once** where every script
+reads them, so 09, 10 and `fig_spillover_urban_arrival.R` cannot drift apart.
+
+**The town numbers on the map are size 2.9**, in `urban_panel()`
+(`00_urban_functions.R`). This is the second decision on that number the same
+day — it went 2.5 → 3.4 in the morning, *"at 2.5 the rank is hard to read on a
+400 km window printed a page wide"*, and 3.4 turned out to crowd the map and
+hide the surface under the boxes. 2.9 is the middle. The earlier entry stands
+as written; this one supersedes its number.
+
+**Panel D's y axis reads `# of people exposed`**, was `expected # of people`
+(itself a rewording of "people, probability-weighted" earlier the same day).
+**The quantity is unchanged**: the sum over cells of P(cell) × people(cell),
+the expected number of people living in a cell an infectious bird reaches that
+day. "Expected" was reading as a hedge on the head count rather than as the
+statistical word it is. **Exposed means living under the surface — not bitten,
+not infected**, and that sentence now has to live in the subtitle (09, 10) and
+in the LaTeX legend (the deliverable carries no subtitle), which is where it
+is. Changed in 09, 10, the deliverable script and
+`overleaf_scripts/figure_legends.md`.
+
+## 2026-12-29 — Anne Scharf · 08's panel C becomes a probability too, 10 keeps the per-species sums, and ONE script draws the deliverable urban figure for both pipelines
+
+**Decided**, after Anne asked whether the panel work of the morning had reached
+every script: *"also update panel C in 8. and ideally the results of script 10
+can also be run with fig_spillover_urban_arrival to only have to maintain one
+code"*. The audit that question prompted found the code had propagated to 09
+and to the deliverable script and the DOCUMENTATION had not — the figure
+legends and `overleaf_scripts/README.md` still described panels C and E as the
+sums they had stopped being. Both are corrected here.
+
+**08's panel C is now a probability, and it needs no table and no new run.**
+The surface 08 measures is ONE bird's own probability surface, so its sum over
+the urban cells already is the chance that bird is in some urban cell: a bird
+is in exactly one cell, so the cells of a class are mutually exclusive for it.
+`mass_urban` therefore already IS 09's per-species `a_s`, and
+`zone_probs_one()` only has to check that the masses are on a surface that
+sums to at most 1 — an absolute-surface variant returns NULL and keeps the old
+curve. It is the **one-bird** reading, and that is the real difference from 09:
+08 follows a single infected individual and must not invent a population for
+it, where 09 counts a community through the eBird index. The two titles say
+which.
+
+**A scale decision came out of it.** A one-bird chance is a few per cent by
+construction — *Ciconia nigra* at Doñana: rural 3.7 %, suburban 0.7 %, urban
+0.09 % on day 4 — and on 09's fixed 0–1 axis it is a flat line on the floor,
+which reads as "nothing happens" of a day when the bird is more likely over a
+town than not to be alive. So `zone_prob_curve()` and `patch_prob_bars()` took
+a `fixed_scale` argument: **the full 0–1 range where a population is counted**
+(it saturates, and that is the point), **the data's own range for a one-bird
+reading**. The caller says which, never the data — an axis that switches itself
+would make two figures of the same kind incomparable without saying so.
+
+**10 now writes the per-species sums, and its C and E are 09's probabilities.**
+Chosen over keeping the fallback: the alternative left the show case and the
+community figures answering two different questions under the same panel
+letters, which is the residue question 7.23 left behind this morning. 10's
+urban block measures each species' own surface in the SAME settlement context
+it already builds, in 07's own columns — `show_case_species_urban.csv`,
+`show_case_species_patch.csv`, `show_case_patches.csv` — and hands them to
+09's `zone_probs()` and `patch_probs()`. Nothing is re-implemented, and the
+split is exact rather than merely parallel: 10's viraemic per-species raster
+IS `kernel_hsm` reach × `w_p[d]`, so `epi_weight_prob × mass` is the very
+number `community_day()` summed. It also writes
+`show_case_zone_probability.csv` and `show_case_town_probability.csv`, numbers
+the towns on the peak day's map as 09 does, and caches their polygons per case.
+
+**One reading differs from 09's, and it is the honest one here**: cases 1–3
+give every species abundance 1, so their panels are "one bird per species";
+only case 4 raises each species to a bird count, and those abundances are
+INVENTED, which its subtitle says. 09's community always counts the whole
+population, because 07 knows it.
+
+**`fig_spillover_urban_arrival.R` draws both pipelines** (`--source=showcase
+--sc-dir=`). Only the loader knows the difference — 10 calls them cases where
+09 calls them variants, keys its tables by the start pixel as well as the site,
+and keeps its rasters and cache under the set folder — and the column is
+renamed once, so every panel, colour, label and probability below the loader is
+shared. A presentation decision taken for the community figure is now taken for
+the show case by construction. The figure is named
+`fig_urban_{folder}_{site}_{case}.png`, because two sets or two cases in one
+`results/overleaf/` would otherwise overwrite each other, as the show-case
+figures did once before. **Panel F is refused for the show case**: it needs a
+species × distance band table, which only 07 writes.
+
+**A fourth copy of one panel was deleted.** The expected-cells curve that panel
+C falls back to stood as its own block of ggplot in 08, 09, 10 and the
+deliverable script, under *three* different axis labels for one quantity
+("summed arrival probability", "summed expected infectious bird-days",
+"expected # of 1 km cells with an infectious bird"). It is now
+`zone_mass_curve()` in `00_urban_functions.R`, with the last of those names,
+which is the one that is true: the sum of a probability surface over a class's
+cells is an expected number of occupied cells, exact by linearity.
+
+**What was checked.** `zone_probs_one()` against 08's real table (the guard
+refuses a doctored non-probability table); the per-species measurement against
+the show-case rasters on disk, where the class probability sits between the
+largest single species' `a_s` and the sum of them, as it must, and the towns
+come out named — Jerez de la Frontera 24 km away at 0.33 %, Sevilla at 59 km;
+and the deliverable script in **both** modes, show case and community, which
+draws panels A–E as before. **Nothing in the pipeline was re-run**: 08's and
+10's figures on disk still predate all of this, and panels C and E of the
+community figure still fall back, because `results/community/` has no
+per-species patch table until 07 is re-run (the Raven run).
+
+**Documentation corrected in the same pass**, which is what the question was
+really about: `overleaf_scripts/figure_legends.md` (panels C and E described
+the sums they had replaced; panel A still said the towns were "ringed", which
+decision 9 of this morning dropped in favour of the outline and the number),
+`overleaf_scripts/README.md` §2, and the 08, 10 and `00_urban_functions.R`
+rows of `spillover/scripts/README.md`.
+
+## 2026-12-29 — Anne Scharf · The three Raven sites run one at a time, and 07 needs the GHSL layers on the cluster
+
+**Decided**, after Anne asked for an external audit of the HPC scripts before
+paying for another run. Two independent reviewers read
+`spillover/scripts/raven/`, the institute's own Raven guide
+(`/srv/aiwork/mpcdf_hpc-main`) and the R code, and both arrived at the same
+finding, which neither I nor the earlier runs had seen.
+
+**The array is now `--array=1-3%1`: one site at a time, not three at once.**
+The three tasks write the same five tables in `results/community`, and
+`write_keyed()` (`00_settings.R`) is a read-modify-write with no lock —
+`fread`, drop this site's rows, `fwrite` the whole file. Two tasks that
+interleave lose one site's rows or leave a truncated file. The run of
+2026-12-29 escaped it only because its three checkpoints happened to fall
+15 minutes apart, and the next run is worse: `community_patches.csv` is
+written a minute or two into each task, so simultaneous tasks collide there
+by construction. The institute guide says the same
+(`06_slurm_for_R.md`: each array task should write to a path carrying the task
+id). `%1` costs wall clock — 45–90 minutes for the three — and nothing else.
+The alternative, a `--out-dir=` per task merged at home, was **decided
+against** for now: it needs a merge step and the tables are keyed anyway.
+
+**`spillover/results/urban` goes to Raven after all.** My reasoning of earlier
+the same day — that the GHSL layers could stay at home because 09 runs here —
+was **wrong**: 07 itself reads them, to measure each species per settlement
+class and per town. Without them `urban_context()` fails, 07 warns and carries
+on, and three tables are never written:
+`community_species_urban.csv`, `community_species_patch.csv`,
+`community_patches.csv` — exactly what the new panels C and E are built from.
+That is what happened to the run of 19:00–20:00, which otherwise succeeded
+(31 min for the largest site). The layers are 42 MB and are now in step 1 of
+the runbook and in `setup_raven.sh`'s check.
+
+**Also changed, same audit.** The job scripts now exit with `srun`'s status —
+with a trailing `echo` the batch script always exited 0, so two failed runs
+today were reported as COMPLETED and mailed as successes. `setup_raven.sh`
+checks files rather than folders (`hsm_maps/2023`, `start_pixel_species.csv`,
+the epidemiology CSV, both GHSL layers) and reports the gazetteer separately
+as optional. The rsync commands use `-P`, so a transfer broken at the gate
+resumes instead of restarting the file. `check_packages.txt`'s advice to
+`export R_LIBS_USER` was corrected to `--bind` + `--env`, which is the only
+form that survives `--cleanenv`.
+
+**Two of the audit's open points were then closed by Anne.** The gazetteer
+*is* on Raven: everything in `spillover/data` is on Globus, so
+`community_patches.csv` comes back with real town names and panel E's bars are
+labelled, not numbered. And `N_PROC` **stays at 24** — *"keep 24"* — rather
+than dropping to 12 for the first site: the last run peaked at 57.7 GB of
+240 GB without the urban path, and a reviewer's worst case for the added FFT
+work is 70–90 GB, so the margin holds. If a worker is killed for memory the
+site is written with fewer species and the run still exits 0, so the post-run
+check of `n_species` against `community_species.csv` is what would catch it.
+
+**Not settled.** Whether
+to pin `TMPDIR` to `/ptmp` and set `terraOptions(memmax=)` from the Slurm
+limit, as `hsm/` does — terra inside the container sizes itself from the whole
+node, not from the job's 240 GB.
+
+## 2026-12-29 — Anne Scharf · 07 runs on Raven, one node per site and the species in parallel; the HPC scripts live in `spillover/scripts/raven/`
+
+**Decided.** The community run goes to Raven, which has direct access to the
+Globus copy of `spillover/data` at `/nexus/posix0/MVPR-anenvi/E4Warning`. The
+HPC scripts are kept apart in **`spillover/scripts/raven/`** and the folder on
+Raven is called `spillover/`, leaving `E4W/` as it is.
+
+**Why.** Uncapped, a site is ~2¼ hours here and the machine cannot hold more
+than about two at once: 31 GB of RAM, of which the running Doñana job already
+held 6 GB and growing. Three sites in parallel locally risks an OOM kill, which
+costs a whole site. On Raven the memory ceiling disappears and the species can
+run beside one another.
+
+**How 07 was changed: `--par-species=N`.** The species loop is the entire cost
+and each species is independent — `chain_one()` plus that species' own rows.
+Everything the loop then does is **associative**: `mult_into()` a product,
+`add_into()` a sum, `max_into()` a maximum. So the species are computed N at a
+time in forked workers (`mclapply`, chunked, surfaces packed with
+`terra::wrap()` after `set.values()` so nothing crosses the process boundary as
+a dangling temp path) and the **fold stays serial in the parent**, in the order
+of `com`. **Default 1**, so every local run is exactly what it was.
+
+**It was checked, not argued.** Haringvliet, 6 species, `--par-species=1`
+against `--par-species=4`: all 24 rasters bit-identical (max |difference| 0)
+and all five CSVs equal. Wall time 163 s against 134 s — only 1.2×, because one
+species is 86 s of the 135 s and the machine was busy with the Doñana run. The
+gain is in the uncapped case: at Valle Averto the loop was 137 minutes with the
+slowest species at 564 s, so a site should fall to **15–30 minutes**.
+
+**Decided against: a second settings file.** `hsm/` carries
+`00_config_hpc.R`, a copy of the settings with every path prefixed `e4w/`, and
+the two must be kept in step by hand. Here `setup_raven.sh` makes
+`spillover/data` a **symlink** to the Globus folder, so one `00_settings.R`
+serves both machines and there is nothing to forget. Also decided against the
+array-task-per-species design: it would write every species' day rasters to
+disk and re-read them, and a single node is enough.
+
+**Also changed.** 07 no longer requires `ggplot2`, `patchwork` and `tidyterra`
+— it has drawn nothing since the figure moved to `plot_07_community.R`, and it
+only loaded them because it sources `00_urban_functions.R`. They are now loaded
+if present, so a container without `tidyterra` can still compute.
+
+**Only 07 goes to Raven** (same day, after the scripts were written): 09 takes
+minutes, so it runs at home on the rasters that come back. That settles the
+open question about the container's drawing packages — 07 needs only
+`data.table`, `terra` and `parallel` — and it keeps the GHSL layers and the
+gazetteer off Raven, so nothing is ever written into the symlinked data folder.
+`09_urban.slrm` is kept but is not part of the procedure.
+
+**Still unknown, and in the README as such**: whether the results should sit
+under `/u/` or `/ptmp/`.
+`N_PROC=24` is a first guess from the memory arithmetic, not a measurement.
+
 ## 2026-12-29 — Anne Scharf · The urban panels answer a question in probabilities: the chance an infectious bird is in a town (panel E) and in each class of cell (panel C)
 
 **Decided.** Panel E of 09 is the **chance an infectious bird is in that town**
@@ -182,6 +637,8 @@ entry below), `overleaf_scripts/README.md`.
 ---
 
 ## 2026-12-29 — Anne Scharf · Every deliverable figure has a written legend, and the legend is updated with the figure
+
+***Superseded 2026-12-30** (first entry of this log): the file is deleted and the legends live in the Overleaf `\caption{}`. The rule below — one edit for figure and legend, ask before rewriting a legend you did not write, one legend for the site variants — still holds.*
 
 Asked for as *"create a md with the planned figure legends for all figures
 contained in the results/overleaf folder. If the figure changes, always

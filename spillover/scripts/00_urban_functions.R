@@ -523,9 +523,12 @@ urban_panel <- function(r, title, lims, win, outline = NULL, land = NULL,
       label = highlight_labs$label, colour = "black",
       # no `label.size`: this ggplot2 warns "Ignoring unknown parameters" for
       # it on an annotate() layer, and the box needs no border anyway
-      # 3.4, not 2.5 (Anne Scharf, 2026-12-29): at 2.5 the rank is hard to read
-      # on a 400 km window printed a page wide
-      fill = "white", alpha = 0.85, size = 3.4, fontface = "bold",
+      # THE SIZE, twice decided (Anne Scharf, 2026-12-29): 2.5 was too small to
+      # read on a 400 km window printed a page wide, 3.4 crowded the map and
+      # hid the surface under the boxes, so 2.9 - and it is set HERE, in the
+      # one panel function, so 09, 10 and the deliverable figure cannot drift
+      # apart on it
+      fill = "white", alpha = 0.85, size = 2.9, fontface = "bold",
       label.padding = ggplot2::unit(0.08, "lines"),
       label.r = ggplot2::unit(0.08, "lines"))
   if (!is.null(highlight_pts) && nrow(highlight_pts))
@@ -581,6 +584,26 @@ urban_panel <- function(r, title, lims, win, outline = NULL, land = NULL,
 # be printed twice in two typefaces (Anne Scharf, 2026-12-29). The pipeline's
 # own figures are read on their own and keep it.
 zone_linetypes <- c(urban = "solid", suburban = "22", rural = "dotted")
+# AND A COLOUR EACH, so panels B and C can share ONE legend (Anne Scharf,
+# 2026-12-29: "Panel B and C can share the legend, but it needs to be clear...
+# each urban type gets also a colour and then it is clear"). The two panels
+# drew three blue lines apiece and carried a legend apiece, which is the same
+# key printed twice and still ambiguous at a glance.
+#
+# WHY A SEQUENTIAL RAMP AND NOT THREE SEPARATE HUES: the three classes are
+# ORDERED - rural, suburban, urban is a gradient of built-up-ness, which is
+# what DEGURBA measures - so a dark-to-light ramp of one hue says "more
+# urban is darker" without a key. Blue, because the magma map ramp owns
+# yellow-orange-black and panel D owns red; this is the project's own blue
+# darkened and lightened.
+#
+# THE LINETYPES STAY. Colour and dash carry the same information twice, which
+# is what keeps the panel readable in greyscale and to a colour-blind reader -
+# the reason the dashes were chosen by hand in the first place.
+zone_colours <- c(urban = "#08306b", suburban = "#2b7bba", rural = "#7fb9dd")
+# both scales carry this name, so ggplot merges them into ONE key and
+# patchwork can then collect that key across the two panels
+zone_legend <- "degree of urbanisation"
 zone_caption <- paste0(
   "grey lines: the share of the day's surface at which a town counts as reached ",
   "(0.1, 1, 5 and 10 %).\n",
@@ -612,7 +635,7 @@ zone_curve <- function(arr, levels = urban_levels, title, subtitle,
   else
     ggplot2::ggplot(data = pl[!is.na(share)],
                     mapping = ggplot2::aes(x = day, y = 100 * share,
-                                           linetype = zone))
+                                           linetype = zone, colour = zone))
   p0 +
     ggplot2::geom_hline(yintercept = 100 * levels, colour = "grey88", linewidth = 0.4) +
     ggplot2::annotate(geom = "text", x = xmax, y = 100 * levels,
@@ -624,12 +647,15 @@ zone_curve <- function(arr, levels = urban_levels, title, subtitle,
     ggplot2::scale_y_continuous(labels = function(v) paste0(v, " %")) +
     # see zone_linetypes above
     ggplot2::scale_linetype_manual(values = linetypes[zone_labels]) +
+    # the colour is the zone's only when the variant is not using it
+    (if (show_variant) NULL else
+       ggplot2::scale_colour_manual(values = zone_colours[zone_labels])) +
     # `colour` is named only when there IS a colour aesthetic: passing the label
     # without it makes ggplot warn "Ignoring unknown labels" on every panel
     ggplot2::labs(title = title, subtitle = subtitle, x = "day post-infection",
                   y = y_label,
-                  colour = if (show_variant) "variant" else NULL,
-                  linetype = "degree of urbanisation",
+                  colour = if (show_variant) "variant" else zone_legend,
+                  linetype = zone_legend,
                   # SAYS WHAT THE GREY LINES ARE (Anne Scharf, 2026-12-29: "I
                   # do not understand that line, what is 'reached' levels?").
                   # It used to say 'the "reached" levels', which names a
@@ -836,8 +862,16 @@ zone_probs <- function(su) {
          n_species = .N), by = day][order(day)]
 }
 
+# `fixed_scale` IS NOT COSMETIC (2026-12-29). A community counted through its
+# abundances saturates - five species put a class at 100 % - so its axis must
+# be the whole 0-1 range or the panel flatters itself. A ONE-BIRD reading (08,
+# and the show case's cases 1-3) is a few per cent by construction, and on a
+# 0-1 axis it is a flat line on the floor that says "nothing happens" of a day
+# when the bird has a 1-in-30 chance of being over a town. So the scale
+# follows the quantity: fixed for a population, free for one bird. Whoever
+# calls this says which, and never the data.
 zone_prob_curve <- function(zp, title, subtitle, y_label = "probability",
-                            linetypes = zone_linetypes) {
+                            fixed_scale = TRUE, linetypes = zone_linetypes) {
   if (is.null(zp) || !nrow(zp))
     return(ggplot2::ggplot() + ggplot2::theme_void() +
              ggplot2::labs(title = title,
@@ -846,15 +880,92 @@ zone_prob_curve <- function(zp, title, subtitle, y_label = "probability",
                          measure.vars = zone_labels,
                          variable.name = "zone", value.name = "p")
   pl[, zone := factor(zone, levels = zone_labels)]
-  ggplot2::ggplot(pl, ggplot2::aes(x = day, y = p, linetype = zone)) +
-    ggplot2::geom_line(linewidth = 0.8, colour = "#1b64be") +
-    ggplot2::geom_point(size = 1.6, colour = "#1b64be") +
+  ggplot2::ggplot(pl, ggplot2::aes(x = day, y = p, linetype = zone, colour = zone)) +
+    ggplot2::geom_line(linewidth = 0.8) +
+    ggplot2::geom_point(size = 1.6) +
     ggplot2::scale_linetype_manual(values = linetypes[zone_labels]) +
+    ggplot2::scale_colour_manual(values = zone_colours[zone_labels]) +
     ggplot2::scale_x_continuous(breaks = sort(unique(pl$day))) +
-    ggplot2::scale_y_continuous(limits = c(0, 1),
-                                labels = function(v) paste0(100 * v, " %")) +
+    ggplot2::scale_y_continuous(limits = if (fixed_scale) c(0, 1) else c(0, NA),
+                                labels = function(v) paste0(signif(100 * v, 3), " %")) +
+    # THE SAME TWO SCALE NAMES AS PANEL B, so the keys merge and patchwork can
+    # collect them into one legend for the pair (2026-12-29)
     ggplot2::labs(title = title, subtitle = subtitle, x = "day post-infection",
-                  y = y_label, linetype = "degree of urbanisation") +
+                  y = y_label, linetype = zone_legend, colour = zone_legend) +
+    ggplot2::theme_minimal(base_size = 11) +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
+                   legend.position = "right",
+                   plot.title = ggplot2::element_text(face = "bold", size = 11),
+                   plot.subtitle = ggplot2::element_text(size = 8.5, colour = "grey30"))
+}
+
+# THE SAME QUESTION OF ONE SPECIES, AND WHY IT NEEDS NO TABLE AT ALL
+# (Anne Scharf, 2026-12-29: "also update panel C in 8")
+#
+# 08 measures ONE species, and the surface it measures is already that
+# species' own probability surface: for the viraemic variants p_d x P(s) x
+# f(s,d), for the others p_d alone. A bird is in exactly one cell, so summing
+# that surface over the urban cells is NOT a sum of probabilities the way the
+# community surface is - it is the chance that this bird is in SOME urban cell
+# that day. `mass_urban` therefore already IS what 09 builds per species and
+# calls `a_s`; 08 needs neither 07's per-species table nor an abundance.
+#
+# WHAT THIS IS AND IS NOT. It is `p_one` of patch_probs(): ONE infected bird,
+# the bird the whole of 06 and 08 follows. 09's panel C counts every bird of
+# the community through the eBird index A(s); this one cannot and must not -
+# 08's chain starts from a single infected individual, and raising it to a
+# population would be inventing the population that 08 deliberately leaves out.
+# So the two panels C are the same quantity asked of a different flock, and
+# their titles say which.
+#
+# THE GUARD. The masses are a probability only on a surface that sums to at
+# most 1. A variant measured on the absolute surface (expected infectious
+# bird-days) would give numbers above 1 under a probability axis, so anything
+# over 1 returns NULL and the caller keeps the summed curve.
+zone_probs_one <- function(arr) {
+  if (is.null(arr) || !nrow(arr)) return(NULL)
+  need <- c("day", "mass_urban", "mass_suburban", "mass_rural")
+  if (!all(need %in% names(arr))) return(NULL)
+  z <- arr[, .(urban = sum(mass_urban), suburban = sum(mass_suburban),
+               rural = sum(mass_rural)), by = day][order(day)]
+  m <- suppressWarnings(max(unlist(z[, zone_labels, with = FALSE]), na.rm = TRUE))
+  if (!is.finite(m) || m > 1 + 1e-9) return(NULL)
+  z
+}
+
+# THE CURVE THAT IS NOT A PROBABILITY, in one place (2026-12-29)
+#
+# The sum of a probability surface over a class's cells is the EXPECTED NUMBER
+# OF CELLS of that class holding an infectious bird - exact, by linearity, and
+# needing no independence assumption. It is what panel C drew everywhere until
+# the per-species tables made the real probability available (question 7.23),
+# and it is still what is drawn when a result folder predates them.
+#
+# It lived as four near-identical blocks of ggplot in 08, 09, 10 and the
+# deliverable script, which is how the four of them came to carry three
+# different axis labels for one quantity. One function, one label.
+zone_mass_curve <- function(arr, title, subtitle = "the same sums undivided",
+                            y_label = NULL, zones = c("urban", "suburban"),
+                            linetypes = zone_linetypes) {
+  mv <- paste0("mass_", zones)
+  mv <- mv[mv %in% names(arr)]
+  if (!length(mv)) return(ggplot2::ggplot() + ggplot2::theme_void())
+  pl <- data.table::melt(data = arr, id.vars = "day", measure.vars = mv,
+                         variable.name = "zone", value.name = "mass")
+  pl[, zone := factor(x = zone, levels = mv, labels = sub("^mass_", "", mv))]
+  ggplot2::ggplot(pl, ggplot2::aes(x = day, y = mass, linetype = zone,
+                                   colour = zone)) +
+    ggplot2::geom_line(linewidth = 0.8) +
+    ggplot2::geom_point(size = 1.6) +
+    # THE SAME KEY AS PANEL B: suburban is "22" and the same blue in both, so a
+    # reader learns the key once and the two panels can share one legend
+    ggplot2::scale_linetype_manual(values = linetypes[levels(pl$zone)]) +
+    ggplot2::scale_colour_manual(values = zone_colours[levels(pl$zone)]) +
+    ggplot2::scale_x_continuous(breaks = sort(unique(pl$day))) +
+    ggplot2::labs(title = title, subtitle = subtitle, x = "day post-infection",
+                  y = if (is.null(y_label))
+                    "expected # of 1 km cells\nwith an infectious bird" else y_label,
+                  linetype = zone_legend, colour = zone_legend) +
     ggplot2::theme_minimal(base_size = 11) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
                    legend.position = "right",
@@ -911,7 +1022,7 @@ patch_probs <- function(sp_patch, patches, day, n = 8L) {
 }
 
 # the same bars as patch_bars(), on the probability of patch_probs()
-patch_prob_bars <- function(pp, cols = NULL, title, subtitle,
+patch_prob_bars <- function(pp, cols = NULL, title, subtitle, fixed_scale = TRUE,
                             x_label = "probability an infectious bird is in the town") {
   if (is.null(pp) || !nrow(pp))
     return(ggplot2::ggplot() + ggplot2::theme_void() +
@@ -944,11 +1055,44 @@ patch_prob_bars <- function(pp, cols = NULL, title, subtitle,
   } else
     ggplot2::ggplot(pp, ggplot2::aes(x = stats::reorder(lab, p_pop), y = p_pop)) +
       ggplot2::geom_col(fill = "#1b64be", width = 0.7)
+  # THE VALUE AT THE END OF EACH BAR (Anne Scharf, 2026-12-29: "keep it 0-1,
+  # but at the end of each bar add the % number so the values can be read").
+  # The 0-1 axis is what makes two sites comparable - Haringvliet's top town is
+  # 98 %, Doñana's 5.8 % - and it is exactly what makes the small site's bars
+  # unreadable. The number restores the reading without giving up the scale.
+  #
+  # INSIDE A LONG BAR, OUTSIDE A SHORT ONE - and only on the FIXED axis. There
+  # the range is 0-1 whatever the data, so a bar past 0.82 leaves no room for a
+  # label beside it and the label goes inside, in white. On the free axis there
+  # is no such ceiling: the top bar defines the range, so every label sits
+  # outside and the panel simply carries 25 % of headroom for them. Putting the
+  # top one inside there would be worse, not better - the bar colours are light
+  # by construction, because they must read over the dark end of the map ramp,
+  # and white on a light bar is unreadable (which is how the first version of
+  # this clipped "0.33 %" to "0.3" at the panel edge).
+  pp[, lab_p := data.table::fifelse(
+    100 * p_pop >= 10, sprintf("%.0f %%", 100 * p_pop),
+    data.table::fifelse(100 * p_pop >= 1, sprintf("%.1f %%", 100 * p_pop),
+                        sprintf("%.2g %%", 100 * p_pop)))]
+  inside <- fixed_scale & (pp$p_pop > 0.82)
+  g0 <- g0 + ggplot2::geom_text(
+    data = pp, ggplot2::aes(x = stats::reorder(lab, p_pop), y = p_pop,
+                            label = lab_p),
+    hjust = ifelse(inside, 1.12, -0.18),
+    colour = ifelse(inside, "white", "grey20"), size = 2.9)
+
   g0 +
     ggplot2::coord_flip() +
-    ggplot2::scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25),
-                                labels = function(v) paste0(100 * v, " %"),
-                                expand = ggplot2::expansion(mult = c(0, 0))) +
+    # the same rule as zone_prob_curve(): the whole 0-1 range for a population,
+    # the data's own range for a one-bird reading
+    ggplot2::scale_y_continuous(
+      limits = if (fixed_scale) c(0, 1) else c(0, NA),
+      breaks = if (fixed_scale) seq(0, 1, 0.25) else ggplot2::waiver(),
+      labels = function(v) paste0(signif(100 * v, 3), " %"),
+      # 0.35, not 0.25: the longest label is about a third of the top bar's own
+      # length ("0.092 %"), and at 0.25 the "%" of the top one was clipped by
+      # the panel edge
+      expand = ggplot2::expansion(mult = c(0, if (fixed_scale) 0 else 0.35))) +
     ggplot2::labs(title = title, subtitle = subtitle, x = NULL, y = x_label) +
     ggplot2::theme_minimal(base_size = 11) +
     ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),

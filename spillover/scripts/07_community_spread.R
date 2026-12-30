@@ -147,6 +147,12 @@
 ###                             rows in community_stats.csv and its day rasters
 ###                             on disk). Give the SAME command again after a
 ###                             crash and it carries on where it stopped
+###     --par-species=N         compute N species at a time (forked workers,
+###                             unix only). Default 1, the serial loop. The
+###                             result does not depend on it: the fold is
+###                             serial and a sum, a product and a maximum are
+###                             associative. For the HPC run, see
+###                             scripts/raven/
 ###     --keep-species          also write every per-species day surface
 ###     --out-dir=spillover/results/community_test
 ###                             write everything there instead of into
@@ -200,11 +206,19 @@
 
 suppressPackageStartupMessages({
   library(data.table)
-  library(ggplot2)
-  library(patchwork)
   library(terra)
-  library(tidyterra)
 })
+# THE PLOTTING PACKAGES ARE OPTIONAL HERE (2026-12-29, for the Raven run).
+# This script has drawn nothing since the figure moved to plot_07_community.R;
+# it needs ggplot2, patchwork and tidyterra only because it sources
+# 00_urban_functions.R, whose FUNCTIONS use them - and none of those functions
+# is called on this path. A container that has terra but not tidyterra can
+# therefore still run the computation, instead of failing at line 1.
+for (pk in c("ggplot2", "patchwork", "tidyterra"))
+  if (requireNamespace(pk, quietly = TRUE))
+    suppressPackageStartupMessages(library(pk, character.only = TRUE)) else
+      message("note: ", pk, " is not installed - fine here, ",
+              "but plot_07_community.R and 09 need it")
 
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
@@ -308,6 +322,21 @@ hsm_set     <- .arg("hsm-set", hsm_set)
 date_arg    <- .arg("date", NA_character_)
 month_arg   <- suppressWarnings(as.integer(.arg("hsm-month", NA)))
 keep_sp     <- "--keep-species" %in% .args
+# HOW MANY SPECIES AT A TIME (2026-12-29, for the Raven run). 1 is the serial
+# loop this script has always had, and the default everywhere: forking costs
+# memory, and a laptop has none to spare. On a whole node it is the whole point
+# - the species work is 137 minutes at Valle Averto and the longest single
+# species 564 s, so the loop is bounded by its slowest member once the rest run
+# beside it. Each worker holds one species' day surfaces, so peak memory is
+# roughly --par-species x the largest species, not the sum of all of them.
+par_species <- as.integer(.arg("par-species", "1"))
+if (is.na(par_species) || par_species < 1L) par_species <- 1L
+if (par_species > 1L) {
+  if (!requireNamespace("parallel", quietly = TRUE))
+    stop("--par-species= needs the parallel package")
+  if (.Platform$OS.type != "unix")
+    stop("--par-species= uses mclapply, which forks: unix only")
+}
 # REDRAW: the figures again from the rasters and tables on disk, computing
 # NOTHING (Anne Scharf, 2026-12-28; 06, 08 and 09 have the same switch). This
 # is the one that matters - a full three-site run is hours of convolution and
@@ -798,6 +827,7 @@ for (s in todo_sites) {
           writeRaster(ch$days[[cn]][[d]],
                       file.path(sd_, sprintf("%s_day%d.tif", cn, d)), overwrite = TRUE)
       }
+    }
     line <- sprintf("  %-28s %s kernel, tail %4.0f km, grid %-12s %4.0f s  (%d/%d)\n",
                     com$species_ebird_2024[k], ch$kernel, ch$radius_km, ch$grid,
                     as.numeric(difftime(Sys.time(), t0, units = "secs")), k, nrow(com))
@@ -824,9 +854,9 @@ for (s in todo_sites) {
   n_par  <- max(1L, par_species)
   chunks <- split(seq_len(nrow(com)), ceiling(seq_len(nrow(com)) / n_par))
   for (kk in chunks) {
-    res <- if (n_par == 1L) lapply(kk, one_species, wrap = FALSE) else
-      parallel::mclapply(kk, one_species, wrap = TRUE, mc.cores = n_par,
-                         mc.preschedule = FALSE)
+    res <- if (n_par == 1L) lapply(X = kk, FUN = one_species, wrap = FALSE) else
+      parallel::mclapply(X = kk, FUN = one_species, wrap = TRUE,
+                         mc.cores = n_par, mc.preschedule = FALSE)
     for (r in res) {
       # a forked worker that died returns the condition, not the list
       if (inherits(r, "try-error") || !is.list(r) || is.null(r$ok)) {

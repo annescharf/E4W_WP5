@@ -664,34 +664,26 @@ if (make_fig) for (fg in figs) {
     # Those sums are untouched in urban_arrival_community.csv (mass_urban,
     # mass_suburban, mass_rural, mass_built). A folder with no per-species
     # table keeps the old panel.
+    # ONE KEY FOR B AND C, BETWEEN THEM (Anne Scharf, 2026-12-29: "Panel B and
+    # C can share the legend, but it needs to be clear"). The three classes
+    # carry a colour as well as a dash now (zone_colours), so one key serves
+    # both panels; it is panel B's, which ggplot puts at B's RIGHT edge - that
+    # is, between the two - and C's copy is dropped here. patchwork's
+    # guides = "collect" was tried first and is wrong: it floats the key to the
+    # end of the whole row, past panel E, where it belongs to nothing.
     zp <- if (!is.null(suz)) zone_probs(suz[site == cs$site]) else NULL
     p_mass <- if (!is.null(zp) && nrow(zp)) zone_prob_curve(
       zp = zp,
       title = "The chance an infectious bird is in town",
       subtitle = paste("every bird of the community counted, as the maps count",
                        "them - the same quantity as panel E, by class"))
-    else ggplot(melt(am, id.vars = "day",
-                          measure.vars = c("mass_urban", "mass_suburban"),
-                          variable.name = "zone", value.name = "mass")[
-                            , zone := factor(zone, levels = c("mass_urban", "mass_suburban"),
-                                             labels = c("urban", "suburban"))],
-                     aes(x = day, y = mass, linetype = zone)) +
-      geom_line(linewidth = 0.8, colour = "#1b64be") +
-      geom_point(size = 1.6, colour = "#1b64be") +
-      # THE SAME KEY AS PANEL B (Anne Scharf, 2026-12-29): the suburban
-      # line is "22" there too, so a reader learns the dashes once.
-      scale_linetype_manual(values = zone_linetypes[c("urban", "suburban")]) +
-      scale_x_continuous(breaks = days) +
-      labs(title = "How much of the community is in town",
-           subtitle = "the same sums undivided",
-           x = "day post-infection",
-           y = if (on_prob) "summed arrival probability" else
-                 sprintf("summed %s", vunit[[head_variant]]),
-           linetype = NULL) +
-      theme_minimal(base_size = 11) +
-      theme(panel.grid.minor = element_blank(), legend.position = "right",
-            plot.title = element_text(face = "bold", size = 12),
-            plot.subtitle = element_text(size = 9, colour = "grey30"))
+    # the fallback is zone_mass_curve() since 2026-12-29 - the same block of
+    # ggplot used to stand here, in 08, in 10 and in the deliverable script,
+    # under three different axis labels for one quantity
+    else zone_mass_curve(
+      arr = am, title = "How much of the community is in town",
+      y_label = if (on_prob) NULL else sprintf("summed %s", vunit[[head_variant]]))
+    p_mass <- p_mass + theme(legend.position = "none")
 
     # WHO IS UNDER IT (2026-12-28, question 5.2, asked for by Anne
     # Scharf: "go with the figure").
@@ -727,7 +719,12 @@ if (make_fig) for (fg in figs) {
            # the arithmetic and not the quantity. Still NOT infections - the
            # subtitle says so - and the level is as uncalibrated as the
            # viraemia curves under it.
-           y = "expected # of people") +
+           # RENAMED AGAIN THE SAME DAY to "# of people exposed" (Anne
+           # Scharf): the quantity is unchanged, and "expected" was reading as
+           # a hedge on the head count rather than as the statistical word it
+           # is. EXPOSED means living in a cell an infectious bird reaches -
+           # not bitten, not infected; the subtitle and the legend carry that.
+           y = "# of people exposed") +
       theme_minimal(base_size = 11) +
       theme(panel.grid.minor = element_blank(),
             plot.title = element_text(face = "bold", size = 12),
@@ -778,8 +775,14 @@ if (make_fig) for (fg in figs) {
 
     p_maps <- wrap_plots(maps, nrow = 1, guides = "collect")
 
+    # THE BOTTOM ROW USES THE WHOLE WIDTH (Anne Scharf, 2026-12-29: "use the
+    # space"). Stacked plainly, patchwork aligns the rows in one grid and holds
+    # the maps' colour-bar column empty under them, squeezing the panels into
+    # what is left. wrap_elements() makes the row one element with its own
+    # layout, which fills the page width; the row stops aligning column-by-
+    # column with the maps above, which it never needed to.
     g <- wrap_plots(list(p_maps,
-                         (p_share | p_mass | p_expo | p_patch),
+                         wrap_elements(full = (p_share | p_mass | p_expo | p_patch)),
                          p_contrib),
                     ncol = 1, heights = c(1, 0.8, 0.95)) +
       plot_annotation(

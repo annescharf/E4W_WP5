@@ -150,6 +150,24 @@ first build's versions are in the archive.
   1 km cells with an infectious bird` and its panel E keeps the summed bars. So
   the show case and the community figures answer two different questions under
   the same panel letters.
+  **Closed the same day** (Anne Scharf, 2026-12-29, decision log): 10 now keeps
+  the per-species zone and patch sums, in 07's own columns, and its C and E are
+  09's probabilities drawn by 09's own functions. The row above is left as it
+  was written. Two residues of the closure, smaller again: 10's cases 1–3 count
+  **one bird per species** where 09 counts a population, so their panels carry
+  the data's own axis range and 09's carry 0–1 — the same quantity on two
+  scales, and only the axis says so; and the figure legend for the show case
+  says the abundance case's level rests on **invented** abundances, which no
+  axis can say. **That residue is gone since 2026-12-30** (Anne Scharf,
+  decision log): 10 reads the real weekly eBird index at the start pixel, so
+  the level rests on the same input as 07's. What replaced it is a caveat the
+  axis equally cannot say — the index is relative and, at this pixel, below 1
+  for all four species, which is why case 4 sits two orders of magnitude below
+  case 3.
+- **From 7.23 (2026-12-29).** 08's panel C became the same probability for ONE
+  bird (no table needed: the surface it measures is that bird's own). 08's
+  question is therefore now the one-bird reading of 09's, and nothing has
+  decided whether the deliverable should ever show the two side by side.
 Each of these left behind a smaller question that outlived it, and this is the
 only place those are collected, so that closing a row never quietly closes its
 residue too. **Most of the rows they came from are answered and live in

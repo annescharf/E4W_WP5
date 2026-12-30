@@ -85,3 +85,38 @@ GBM, the `mod_ens_min` Boyce threshold).
   synonym list. The cross-check that produced this note is
   `../../spillover/scripts/00_species_names.R`; it runs in seconds and places every one
   of the 2032 names used by the four spillover data sets.
+
+## 03b_prepare_occurrences.R
+
+- **Is the cap of 2,500 records still needed?** (2026-12-30) `occ_max_prethin = 4000`
+  and `occ_max_postthin = 2500` are inherited verbatim from the earlier pipeline
+  (`local/OLD/scripts_old/02_OccDataPreparation.R`, which already sampled to 4,000
+  before `spThin` and to 2,500 after it). `00_config.R` records them as "computational
+  cap, no literature basis", and nothing in the repository says who chose them or on
+  what machine they were a limit. They are not harmless: 1,661 of the 4,705 models sit
+  at or near the cap, every common and widespread species is truncated to the same
+  record count, and those are exactly the species the quality classification demotes
+  (median AUC 0.76 above 1,000 presences against 0.92 between 100 and 300, so only a
+  third of them are classed good though their median Boyce is 0.99). Before the next
+  run, time one species x month at 2,500, 10,000 and uncapped on the HPC, and either
+  raise the cap to what the node can carry or keep it with a measured justification in
+  the config comment. If it stays, say in the deliverable that the common species are
+  modelled on a subsample.
+
+## The whole pipeline
+
+- **Find the assumptions before the rerun, do not wait for them to be found.**
+  (2026-12-30) Two were found by accident while the report was being written: the
+  months-of-presence table constrains nothing, because it contains no month marked
+  absent (491 of 524 species present in all twelve, 33 unmatched, zero FALSE), and
+  the suitability-weighted Shannon index divides each species' suitability by the sum
+  over species, which is the cross-species comparison the maps are documented as not
+  supporting. Both had been in the code for months and neither was written down.
+  Before the next run, go through the chain step by step — 02 to 12 and the figure
+  scripts — and list for each step what it assumes about the data, what it silently
+  falls back on when the data are missing, and whether the fallback was chosen or
+  inherited. Keep the list in this folder and check it off against the code, rather
+  than against what the scripts' headers say they do. Candidates already known:
+  the record caps above, the one static range mask for all twelve months, the
+  continental background extent for every species whatever its range, the AUC
+  thresholds in the quality classes, and `annot_max_year_gap = 2`.

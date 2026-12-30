@@ -1,0 +1,91 @@
+CHECKING THE CONTAINER BEFORE SUBMITTING ANYTHING
+=================================================
+Written 2026-12-29. Run this on the Raven LOGIN node, from the folder that
+contains spillover/ (the submit folder). It takes a few seconds, costs no
+allocation, and tells you which of the three steps the container can run.
+
+    module purge
+    module load apptainer/1.5.2
+    apptainer exec --cleanenv geospatial_latest_updated.sif Rscript -e '
+      need <- list(
+        "07 (the community run)"      = c("data.table", "terra", "parallel",
+                                          "stats", "utils", "codetools"),
+        "09 (urban arrival + figure)" = c("ggplot2", "patchwork", "tidyterra",
+                                          "ggspatial", "ggrepel", "scales",
+                                          "viridisLite", "grDevices"),
+        "02-05 (only if run here)"    = c("readxl"))
+      ok <- TRUE
+      for (step in names(need)) {
+        cat("\n", step, "\n", sep = "")
+        for (p in need[[step]]) {
+          have <- requireNamespace(p, quietly = TRUE)
+          v <- if (have) as.character(utils::packageVersion(p)) else ""
+          cat(sprintf("  %-12s %-9s %s\n", p, if (have) "ok" else "MISSING", v))
+          if (!have && step != "02-05 (only if run here)") ok <- FALSE
+        }
+      }
+      cat("\nR ", R.version.string, "\n", sep = "")
+      cat(if (ok) "-> 07 and 09 can both run in this container\n" else
+                  "-> something is missing: see below\n")'
+
+HOW TO READ IT
+--------------
+* The 07 block is the one that matters. Those six are all 07 needs, and three
+  of them (stats, utils, codetools) are part of R itself. If data.table and
+  terra are there, the community run can go.
+
+* The 09 block does not apply to the normal path: 09 runs at home, where all
+  of those packages are installed. It is here only for the day 09 is ever
+  moved to Raven - there is no Slurm script for it any more.
+
+* The 02-05 block is readxl alone, and only matters if those steps are run on
+  Raven rather than at home. They are quick at home; that is the normal case.
+
+* 07 does NOT need ggplot2, patchwork or tidyterra. It loads them if they are
+  there and says so if they are not (changed 2026-12-29): it has drawn nothing
+  since the figure moved to plot_07_community.R, and it only ever loaded them
+  because it sources 00_urban_functions.R, whose plotting functions are not
+  called on this path.
+
+IF SOMETHING IS MISSING
+-----------------------
+Do not install into the container: it is shared with hsm/ and is read-only in
+the job. Install into a personal library instead, on the login node, and point
+R at it in the job script:
+
+    mkdir -p /u/$USER/R_libs
+    apptainer exec --cleanenv --bind /u/$USER/R_libs:/r-libs \
+      --env R_LIBS_USER=/r-libs geospatial_latest_updated.sif Rscript -e \
+      'install.packages("tidyterra", lib = "/r-libs",
+                        repos = "https://cloud.r-project.org")'
+
+then give the job the same two flags - in the .slrm that means adding them to
+the APP=(...) array, not an export:
+
+    APP=(apptainer exec --cleanenv --bind "$PWD:$PWD" --bind "$E4W_DATA"
+         --bind /u/$USER/R_libs:/r-libs --env R_LIBS_USER=/r-libs
+         --env OMP_NUM_THREADS=1 --env OPENBLAS_NUM_THREADS=1)
+
+AN `export` WOULD NOT WORK (2026-12-29, audit): --cleanenv throws the whole
+environment away at the container boundary, so R_LIBS_USER exported in the
+.slrm never reaches R. --env is the only way in. This is the institute's own
+recipe - /srv/aiwork/mpcdf_hpc-main/05_apptainer_for_R.md, "Standard runtime
+pattern".
+
+Check it was picked up by running the block at the top again with the same
+--bind and --env added.
+
+THE FULL LIST, FOR REFERENCE
+----------------------------
+Taken from the scripts themselves on 2026-12-29 (every library() call and
+every pkg:: in the files each step sources):
+
+  00_settings.R          codetools data.table stats terra
+  00_kernel_functions.R  data.table ggplot2 scales stats terra
+  00_urban_functions.R   data.table ggplot2 ggrepel ggspatial grDevices stats
+                         terra tidyterra viridisLite
+  07_community_spread.R  data.table parallel terra utils
+  09_urban_arrival_...R  data.table ggplot2 patchwork terra tidyterra
+
+07 sources the first three files, which is why ggspatial and friends appear at
+all on its path - as function bodies that are never called.

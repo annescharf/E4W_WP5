@@ -1,0 +1,5 @@
+site,lon,lat,cell,week,species,role,note
+Donana,-6.3375,36.854167,20403500,2023-07-26,Ardea alba,"medium step, high fidelity",""
+Donana,-6.3375,36.854167,20403500,2023-07-26,Turdus merula,"medium step, low fidelity",""
+Donana,-6.3375,36.854167,20403500,2023-07-26,Gallinago gallinago,"heavy tail, high fidelity",""
+Donana,-6.3375,36.854167,20403500,2023-07-26,Calidris canutus,"heavy tail, low fidelity",""

@@ -1,0 +1,272 @@
+THE SPILLOVER RUN ON RAVEN, FROM NOTHING TO THE RESULTS ON YOUR PC
+==================================================================
+Written 2026-12-29. Six steps, in order, every command copy-paste.
+
+WHERE EACH COMMAND RUNS. Only the rsyncs are run on your PC, because the files
+are there; everything else is run ON RAVEN, logged in, with no ssh wrapper
+around it. Logging in puts you straight in /raven/u/anneks, which IS the
+submit folder - the one that holds spillover/ - so there is no `cd` either.
+Log in once at step 1 and stay there; the two rsyncs want a second terminal on
+your PC. Nothing here writes into the Globus data folder.
+
+  local    /srv/aiwork/E4W/spillover/...
+  Raven    /raven/u/anneks/spillover/...        (new; e4w/ is left alone)
+  data     /nexus/posix0/MVPR-anenvi/E4Warning  (not copied - linked in step 2)
+  jump     ssh -J anneks@gate.mpcdf.mpg.de anneks@raven.mpcdf.mpg.de
+
+ONLY 07 RUNS ON RAVEN (Anne Scharf, 2026-12-29: "given that script 9 is very
+fast I will run it locally"). 09 reads 07's day rasters and takes minutes, so
+it stays at home, and there is no Slurm script for it here any more - the one
+that existed was deleted the same day, unused, so that nothing in this folder
+suggests a step that does not happen.
+
+That does NOT spare you the GHSL layers. 07 itself reads
+results/urban/ghsl_smod_2020.tif and ghsl_pop_2020.tif, to measure each
+species per settlement class and per town, so they are in step 1's upload. I
+had this wrong earlier on 2026-12-29 and the run of that evening lost three
+tables because of it - without failing.
+
+The MPCDF instructions this follows are in /srv/aiwork/mpcdf_hpc-main:
+05_apptainer_for_R.md (the --cleanenv + --bind pattern the job script uses),
+06_slurm_for_R.md (sizing, shared vs exclusive nodes), 03_data_transfer.md and
+troubleshooting.md. Read those before changing a job script.
+
+The other files in this folder are the detail behind the steps:
+  setup_raven.sh      what step 2 runs
+  check_packages.txt  what step 3 runs, and what to do if something is missing
+  07_community.slrm   the job of step 4 - the only job on Raven
+  transfer.txt        the rsync variants this file leaves out
+                      (tables only, one site, figures only)
+  README.md           why it is built this way
+
+
+STEP 1 - MAKE THE FOLDER AND SEND THE SCRIPTS       (Raven + your PC, ~1 min)
+------------------------------------------------------------------------------
+Log in - this is the session you keep for steps 2, 3 and 4:
+
+  ssh -J anneks@gate.mpcdf.mpg.de anneks@raven.mpcdf.mpg.de
+
+and there, in /raven/u/anneks:
+
+  mkdir -p spillover
+  ls -la                      # is geospatial_latest_updated.sif here?
+
+That `ls` is the point of this step. The job script calls the container from
+the submit folder; if the .sif sits elsewhere, copy it here or edit the one
+line in 07_community.slrm that names it. The subfolders need no mkdir: rsync
+makes what it writes into, and setup_raven.sh makes results/ and messages/.
+
+Then, in a terminal on your PC:
+
+  rsync -ahP --info=progress2 -e "ssh -J anneks@gate.mpcdf.mpg.de" \
+    /srv/aiwork/E4W/spillover/scripts \
+    anneks@raven.mpcdf.mpg.de:/raven/u/anneks/spillover/
+
+  rsync -ahP --info=progress2 -R -e "ssh -J anneks@gate.mpcdf.mpg.de" \
+    /srv/aiwork/E4W/./spillover/results/start_pixels \
+    /srv/aiwork/E4W/./spillover/results/epidemiology \
+    /srv/aiwork/E4W/./spillover/results/species_names \
+    /srv/aiwork/E4W/./spillover/results/kernels \
+    /srv/aiwork/E4W/./spillover/results/urban \
+    anneks@raven.mpcdf.mpg.de:/raven/u/anneks/
+
+44 MB in all, nearly all of it results/urban - the two GHSL layers. 07 reads
+those itself, to measure each species per settlement class and per town; it is
+NOT only 09 that needs them, which is what I got wrong on 2026-12-29 and what
+cost that evening's run its community_species_urban.csv,
+community_species_patch.csv and community_patches.csv. Their absence is a
+warning, not an error, so the run looked like a success.
+
+The second command's "/./" is what makes the folders land as
+spillover/results/start_pixels and not as bare start_pixels.
+
+  # the same two commands again is how you send a changed script later;
+  # add -n to either to see what would move without moving it.
+
+
+STEP 2 - LINK THE DATA AND CHECK THE INPUTS                  (on Raven, ~1 min)
+------------------------------------------------------------------------------
+  module load apptainer/1.5.2
+  bash spillover/scripts/raven/setup_raven.sh
+
+The module load first is not optional: without it the script cannot run its
+last and most important check and prints "skipped" instead of ok/BROKEN.
+
+It makes spillover/data a symlink to the Globus folder, so every path in the
+pipeline works unchanged, and then prints one line per input as "ok" or
+"MISSING". All the data lines must be ok before you go on. A MISSING line
+under results/ means step 1's second rsync did not arrive.
+
+The LAST line it prints is the one that actually decides the run: the same
+question asked from inside the container. Apptainer mounts your home and the
+working directory and nothing else, so /nexus is invisible in there and the
+symlink dangles unless --bind names it. On 2026-12-29 every line above said
+"ok" and 07 still died at the first species for exactly this reason. The
+job script now passes --bind "$E4W_DATA"; if that line says BROKEN, do not
+submit. By hand:
+
+  module load apptainer/1.5.2
+  apptainer exec --cleanenv --bind /nexus/posix0/MVPR-anenvi/E4Warning \
+    geospatial_latest_updated.sif ls spillover/data/kernels/Studies | wc -l
+
+191 is the right answer.
+
+
+STEP 3 - CHECK THE CONTAINER                              (on Raven, ~1 min)
+------------------------------------------------------------------------------
+  module purge
+  module load apptainer/1.5.2
+  apptainer exec --cleanenv geospatial_latest_updated.sif Rscript -e '
+    for (p in c("data.table", "terra", "parallel"))
+      cat(sprintf("  %-12s %s\n", p,
+        if (requireNamespace(p, quietly = TRUE))
+          as.character(utils::packageVersion(p)) else "MISSING"))'
+
+Those three are all 07 needs - it has drawn nothing since the figure moved to
+plot_07_community.R, and since 2026-12-29 it loads the plotting packages only
+if they happen to be there. If the three are ok, the run can go.
+
+check_packages.txt has the longer version, including the drawing packages (for
+the day 09 is run here too) and what to do about a missing one: a personal
+library reached with --bind and --env (an export does not survive
+--cleanenv), never an install into the shared container.
+
+
+STEP 4 - RUN IT                            (on Raven; 45-90 min for the three)
+------------------------------------------------------------------------------
+  # IF results/community ALREADY HOLDS A RUN, move it aside first. The job
+  # passes --skip-done, and a site counts as done when it has its row in
+  # community_stats.csv, its run_settings.csv and its day rasters - none of
+  # which says anything about the urban tables. A resubmit over a finished
+  # run therefore passes over all three sites and computes nothing, in
+  # seconds, with exit 0 (2026-12-29, audit).
+  mv spillover/results/community spillover/results/community_old   # if it exists
+
+  sbatch spillover/scripts/raven/07_community.slrm
+
+That one line is the whole run: the script carries --array=1-3%1, so Slurm
+takes the three sites from start_pixels_chosen.csv and runs them ONE AFTER
+ANOTHER, 15-30 min each, mailing you per site.
+
+Why not side by side - the one change the audit of 2026-12-29 insisted on.
+The three tasks share five tables in results/community, and write_keyed() is
+read-modify-write with no lock: fread the file, drop this site's rows, fwrite
+the whole thing. Two tasks that overlap lose one site's rows or leave a
+truncated file. community_patches.csv is written a minute or two into a task,
+so simultaneous tasks would collide there almost by construction. %1 costs
+wall clock and nothing else.
+
+  squeue -u anneks                              # one R, the others PD
+  tail -f spillover/messages/comm.out_*         # the species as they finish
+  sacct -j <jobid> -o JobID,State,Elapsed,TotalCPU,MaxRSS    # what it used
+
+MaxRSS near 240 GB means N_PROC=24 in the .slrm is too high - lower it and
+resubmit. "ended without result (out of memory?)" in the log means the same.
+A site killed for time or memory is resubmitted with the same command:
+--skip-done passes over the sites already on disk and redoes only the rest.
+
+To do a single site instead - the first run of something new, say:
+
+  sbatch --array=1 spillover/scripts/raven/07_community.slrm       # Haringvliet
+  sbatch --array=2-3%1 spillover/scripts/raven/07_community.slrm   # then the rest
+
+Keep the %1 in any array you submit.
+
+That is the whole of the Raven side: 09 is step 6, at home.
+
+
+BEFORE YOU FETCH: THREE CHECKS THAT CATCH A SILENT LOSS      (on Raven, 1 min)
+------------------------------------------------------------------------------
+Every way this run can go wrong quietly ends in a complete-looking output with
+fewer species or fewer tables, so check rather than assume:
+
+  grep -h "Warning\|Error" spillover/messages/comm.err_*      # should be empty
+  ls spillover/results/community/*.csv                        # FIVE tables
+  head -1 spillover/results/community/community_patches.csv   # and a place column
+
+The five are community_stats, community_contribution, community_species_urban,
+community_species_patch and community_patches. Three of them were missing
+from the run of 2026-12-29 evening, which otherwise succeeded. Then, per
+site, n_species in run_settings.csv must equal the number of rows in that
+site's community_species.csv (42 Donana / 38 Haringvliet / 43
+Valle Averto), and community_species_urban.csv must have five rows per species
+per site. A worker killed for memory is dropped with a warning and the run
+still ends 0, and this is what shows it.
+
+
+STEP 5 - BRING THE RESULTS HOME                          (on your PC, ~5 min)
+------------------------------------------------------------------------------
+  # the whole run in one go: the tables, the day rasters of every site and the
+  # Slurm logs (~1.4 GB a site, a few minutes on the gate)
+  rsync -ahP --info=progress2 -e "ssh -J anneks@gate.mpcdf.mpg.de" \
+    anneks@raven.mpcdf.mpg.de:/raven/u/anneks/spillover/results/community \
+    anneks@raven.mpcdf.mpg.de:/raven/u/anneks/spillover/messages \
+    /srv/aiwork/E4W/spillover/results/
+
+Two sources, one destination: community/ lands as results/community and the
+logs as results/messages. Nothing is split and nothing is filtered - the run
+only holds the day rasters unless 07 was given --keep-species, and it was not.
+
+It is restartable: run it again after a site finishes and only the new files
+cross. No --delete anywhere, so a re-run never removes what is already here.
+
+But it DOES overwrite the shared CSVs wholesale. write_keyed()'s "this site's
+rows replace this site's rows" is true within one machine; rsync just replaces
+the file. So a site that exists here and not on Raven loses its rows the
+moment you pull. Rename the local folder first if it still holds something you
+want (2026-12-29, audit):
+  mv /srv/aiwork/E4W/spillover/results/community \
+     /srv/aiwork/E4W/spillover/results/community_<what-it-was>
+
+If it comes back empty, look before guessing:
+
+  ls -la spillover/results/community/ | head -20        # in your Raven session
+
+No `community/` at all means 07 has not finished a site: the tables are
+written per site, as each one ends (checkpoint_site), so a site still running
+has none. But a site that DIED also has none, so read the logs before waiting -
+the command above brings them home too, and the answer is in comm.err_*:
+
+  cat /srv/aiwork/E4W/spillover/results/messages/comm.err_*
+
+On 2026-12-29 all three tasks ended after 11 s with "kernel step ranges not
+found", because the upload in step 1 listed start_pixels, epidemiology and
+species_names but not results/kernels, which 04 writes and 07 reads. It is in
+the list now, and setup_raven.sh checks for it.
+
+No command here uses --delete, and none should. If you ever want less than
+all of it - the tables alone, one site, only what the figures read - those
+variants are in transfer.txt.
+
+
+STEP 6 - MEASURE AND DRAW, AT HOME                        (on your PC, minutes)
+------------------------------------------------------------------------------
+  cd /srv/aiwork/E4W
+  Rscript spillover/scripts/09_urban_arrival_community.R
+  Rscript spillover/scripts/plot_07_community.R
+  Rscript overleaf_scripts/fig_spillover_urban_arrival.R
+
+09 is the one that MEASURES - the three settlement classes, the people, the
+towns - and it is also what writes urban_town_probability.csv and
+urban_zone_probability.csv, which panels C and E of the deliverable figure are
+built from. It needs what step 5 brought back (the day rasters of each site)
+plus what is already here (the GHSL layers under results/urban and the
+gazetteer). 07 has measured its own per-species versions of the same thing on
+Raven - that is what community_species_urban.csv and
+community_species_patch.csv are - and 09 is what turns them into the
+probabilities the figure draws.
+
+Afterwards, a colour or a label can be changed as often as you like with
+  Rscript spillover/scripts/09_urban_arrival_community.R redraw
+which computes nothing and re-reads its own tables and caches.
+
+
+WHAT CHANGES IN THE RESULTS, AND WHY THE TEXT WILL MOVE
+-------------------------------------------------------
+This is not the same run as the one in results/community_old:
+  - uncapped, so the 15-18 long-distance migrants a site that --max-tail-km=500
+    dropped are in (question 7.10);
+  - the 2023 suitability set, where everything before 2026-12-28 was 2025;
+  - and 07 now also writes community_species_patch.csv and
+    community_patches.csv, which is what gives panel E a probability.
+Every number quoted in main_part2_spillover.tex comes from the old run.
