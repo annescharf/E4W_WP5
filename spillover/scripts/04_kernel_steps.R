@@ -3,12 +3,10 @@
 ### 04 - What the REAL kernel data looks like: step and roost-displacement ranges
 ### Authors: Anne K Scharf
 ###
-### A PIPELINE STEP, and it was not always treated as one: it reads nothing but
-### the delivered kernel data and writes one row per species, so that any claim
-### about "what is realistic" can be checked instead of remembered - but 06
-### STOPS without the table it writes (the tail cut and the roost-fidelity share
-### come from here). It was called summarise_real_kernels.R and sat outside the
-### numbering until 2026-12-26, which hid that dependency.
+### A PIPELINE STEP: it reads nothing but the delivered kernel data and writes
+### one row per species, so that any claim about "what is realistic" can be
+### checked instead of remembered - but 06, 07 and 11 STOP without its table
+### (the tail cut and the roost-fidelity share come from here).
 ###
 ### WHY IT EXISTS. `side_synthetic_kernels.R` sets its six invented species to
 ### the measured extremes of the real data. Those six numbers have to come from
@@ -20,24 +18,19 @@
 ###     day cycles ONE DAY apart within the same deployment - q50, q90, q99,
 ###     the maximum, and `stay_share`, the share of those pairs below stay_km.
 ###
-### CONVENTIONS, the same ones the archived `04_kernel_step_stats.R` used, so
-### the two tables are comparable:
+### CONVENTIONS:
 ###   - non-migratory steps only (`migration_nsd == FALSE`);
 ###   - a deployment is `file` + `individual_local_identifier`, so no pair is
 ###     formed across two deployments of the same bird;
 ###   - distances recomputed with `terra::distance()` on the sphere, not taken
 ###     from the delivered `sl_` columns, for the roost pairs;
 ###   - `stay_km` = 0.5.
-### VERIFIED 2026-12-23 against
-### `archive/results/kernels/step_stats/r999941/kernel_step_stats_nsd_TRUE_sl_max.csv`:
-### on the 99 species that table also covers, step_q50, step_q90, q999, max and
-### stay_share agree to the last digit.
 ###
 ### NEARLY SELF-CONTAINED: on a test folder it sources nothing and runs before
 ### the pipeline exists. On the real spillover/data/kernels it sources
 ### 00_settings.R for the name crosswalk, so 02_species_names.R must have run.
-### `stay_km` lives HERE and nowhere else - see the block below; it is NOT in
-### 00_settings.R, so there is nothing to keep it equal to.
+### `stay_km` is set HERE for the pipeline, not in 00_settings.R - see the block
+### below. side_synthetic_kernels.R has its own copy, to be kept equal.
 ###
 ### Input : spillover/data/kernels/Studies/{Genus_species}/7_migration/
 ###           3_active_moves_cleaned.csv                   (the delivered steps)
@@ -71,10 +64,9 @@ arg_val <- function(flag, default) {
 }
 
 # The roost-fidelity threshold. It is NOT in 00_settings.R - that file holds
-# only what more than one script needs, and the kernel constants were
-# deliberately left out of it when it was stripped on 2026-12-25. This is the
-# only place it is set, and 06 inherits the value through the `stay_share`
-# column of the table written here. Changing it here changes the chain.
+# only what more than one script needs. This is the only place the pipeline
+# sets it, and 06, 07 and 11 inherit the value through the `stay_share` column
+# of the table written here. Changing it here changes the chain.
 stay_km  <- 0.5
 # --kernels= points it at any folder with the delivered shape, so the synthetic
 # set is summarised by the same code and with the same conventions as the real

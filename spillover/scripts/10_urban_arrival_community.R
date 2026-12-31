@@ -1,20 +1,18 @@
 ### E4Warning
 ### Spillover
-### 09 - When does the WHOLE COMMUNITY carry the virus into an urban area?
+### 10 - When does the WHOLE COMMUNITY carry the virus into an urban area?
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   The same question as 08, asked of the community surfaces of
+###   The same question as 09, asked of the community surfaces of
 ###   07_community_spread.R instead of one species' surfaces: how much of the
 ###   dispersing community sits in urban, suburban and rural cells on each day,
-###   which towns it is, and how many people live there. Rebuilt from
-###   archive/scripts/10_urban_arrival.R, which did both jobs in one script
-###   against the first build's files.
+###   which towns it is, and how many people live there.
 ###
 ###   MEASURED ON THE SURFACE THE MAPS DRAW: {variant}_prob_day{d}.tif, the
-###   arrival probability (question 7.21, 2026-12-28). A figure that colours
-###   one quantity and prints percentages of another is a trap, and this
-###   script used to be one. The headline columns - share_*, mass_*,
+###   arrival probability (question 7.21, 2026-12-28), because a figure that
+###   colours one quantity and prints percentages of another is a trap. The
+###   headline columns - share_*, mass_*,
 ###   exposure_people - and the patch bars all come from the prob surface, and
 ###   `measured_on` says so in every row.
 ###
@@ -26,28 +24,26 @@
 ###   family. An older results folder with no prob surface falls back to the
 ###   absolute measurement and says so in `measured_on`.
 ###
-###   (This header described the opposite until 2026-12-28; the code had
-###   already moved and an external review caught the two disagreeing.)
-###
 ###   ONE VARIANT ONLY: kernel + habitat + viraemia + abundance, 07's fullest
 ###   chain (decision 2026-12-27, Anne Scharf). The other four of 07 are not
-###   measured and not drawn. Here that DOES cost something, unlike in 08: the
+###   measured and not drawn. Here that DOES cost something, unlike in 09: the
 ###   weight is per species, so each variant is a different mixture of the same
 ###   birds and their shares genuinely differ - the species that reach a town are
 ###   not the species that are most infectious. Comparing variant 1 with variant
-###   5 would show that, and no longer happens unless `--variant=` is used to
-###   measure another one and the two output tables are read side by side.
+###   5 would show that, and needs `--variant=` to measure the other one; its
+###   rows are then kept beside this one's in the same output tables.
 ###
-###   UNIT, from 07: expected infectious birds, weighted by the eBird abundance
-###   index at the pixel. mass_urban is "how much of THAT is in an urban cell",
-###   share_urban the fraction of the day's surface that is.
+###   UNIT of the `_abs` columns, from 07: expected infectious birds, weighted
+###   by the eBird abundance index at the pixel. mass_urban_abs is "how much of
+###   THAT is in an urban cell". mass_urban is the arrival probability summed
+###   over the urban cells, share_urban the fraction of the day's surface there.
 ###
 ###   THERE IS NO ARRIVAL DATE, and the share is NOT monotone: a species leaves
 ###   the sum when its viraemic window closes, so the community share can fall
 ###   back under a level it had crossed. The first-day table therefore carries
 ###   the last day above the level and a `sustained` flag beside the first.
 ###
-###   TWO THINGS THE NUMBERS DO NOT SAY (as in 08): the habitat weighting
+###   TWO THINGS THE NUMBERS DO NOT SAY (as in 09): the habitat weighting
 ###   suppresses urban arrival by construction, because these are wetland birds;
 ###   and a bird in a city is not an outbreak - that needs a competent mosquito
 ###   and a susceptible host (question 5.2; 5.1 was answered and is in
@@ -57,65 +53,73 @@
 ###             one per site: which sites exist, and what they were run with)
 ###           spillover/results/community/community_stats.csv   (07, optional:
 ###             only for "how many species are infectious", a panel label)
+###           spillover/results/community/community_contribution.csv   (07,
+###             optional: species x distance band x day, the bars of panel F)
+###           spillover/results/community/community_species_urban.csv  (07,
+###             optional: species x zone x day, for panel C)
+###           spillover/results/community/community_species_patch.csv and
+###             community_patches.csv   (07, optional: for panel E)
 ###           spillover/results/community/{site}__{pixel}/
-###             community_contribution.csv   species x distance band x day,
-###             drawn as the stacked bars, one panel per day              (07)
 ###             {variant}_abs_day{d}.tif, {variant}_day{d}.tif  and
 ###             {variant}_prob_day{d}.tif - the last is what the maps draw (07)
-###           spillover/results/community/{site}__{pixel}/community_species.csv (07)
 ###           spillover/results/urban/ghsl_smod_{epoch}.tif                 (01)
 ###           spillover/results/urban/ghsl_pop_{epoch}.tif                  (01, optional)
 ###           spillover/data/gazetteer/geonames_cities1000.csv   (01, optional: the
-###             NAMES of the urban/suburban patches; without it panel E falls back to
-###             coordinates, which is what it printed until 2026-12-29)
+###             NAMES of the urban patches; without it panel E falls back to
+###             coordinates)
 ###           spillover/data/europe/Europe.gpkg                   (the map outline)
-###   Output: into spillover/results/urban_arrival_community/  (its own folder
-###           since 2026-12-28; 08 writes into results/urban_arrival_species/)
+###   Output: into spillover/results/urban_arrival_community/  (its own folder;
+###           09 writes into results/urban_arrival_species/)
 ###             urban_arrival_community.csv    one row per site, variant, day
 ###             urban_first_day_community.csv  the levels, and whether they stay passed
 ###             urban_patches_community.csv    the towns holding the most, per day
-###               (with a `place` column since 2026-12-29)
+###               (with a `place` column)
+###             urban_town_probability.csv     what panel E draws, every town and day
+###             urban_zone_probability.csv     what panel C draws
+###             cache/{site}_*.gpkg            outlines and town polygons, for redraw
 ###             {site}_community_urban.png     the whole sheet
 ###             panels/{site}_{letter}_{name}.png   every panel on its own, so a
 ###               talk or a paper can take one without cropping the sheet
-###               (2026-12-29)
 ###
 ###   THE PANELS, by the letters they are referred to by:
 ###     A  the day maps: the arrival probability, one panel per day
 ###     B  the share of the day's whole surface by degree of urbanisation
-###     C  the same sums undivided: how much is in town
+###     C  the chance an infectious bird is in a cell of each class
 ###     D  the people under it: sum of P(cell) x people(cell)
-###     E  the named urban and suburban patches holding most, on the worst day,
-###        each bar in its own colour - the same colour outlines that town on A's
-###        panel for that day (2026-12-29). The polygons come from the patch ids
-###        of the settlement context and are cached in
-###        cache/{site}_patches_{epoch}.gpkg, so a redraw opens no GHSL layer
+###     E  the chance an infectious bird is in each named urban patch, the
+###        highest ones, on the worst day, each bar in its own colour - the same
+###        colour outlines that town on A's panel for that day. The polygons
+###        come from the patch ids of the settlement context and are cached in
+###        cache/{site}_townprob_{epoch}.gpkg, so a redraw opens no GHSL layer
+###   Without 07's per-species tables C and E draw the summed probability.
 ###     F  which species carries the virus how far, per day and distance band
 ###   A seventh panel - "which species puts the virus over a town", the
 ###   per-species curves of community_species_urban.csv - was DROPPED on
 ###   2026-12-29 (Anne Scharf: not informative). species_curve() is still in
 ###   00_urban_functions.R and 07 still writes the table, so it can come back.
-###   The VARIANT is named in no panel any more (same day): 09 measures one, and
-###   every row of every CSV carries it.
+###   The VARIANT is named in no panel: 10 measures one, and every row of every
+###   CSV carries it.
 ###
 ###   Options:
 ###     redraw                               the figures again from the tables
 ###                                          and the rasters on disk: nothing
-###                                          measured, no table written
-###                                          (2026-12-28). The town outlines
-###                                          come from cache/*.gpkg, so a
-###                                          redraw opens no GHSL layer
+###                                          measured, no table written. The
+###                                          town outlines come from
+###                                          cache/*.gpkg, so a redraw opens
+###                                          no GHSL layer
 ###     --sites=Donana                       only these sites
 ###     --variant=kernel_hsm_viremia_abund   the ONE variant measured and drawn
 ###                                          (default: that one, the fullest)
 ###     --no-figure                          the tables only
+###     --com-dir=, --out-dir=               read another folder of 07's, write
+###                                          to another folder than the default
 ###
 ### HPC: No. It reads rasters that exist and sums them.
 ###
 ### Run from the project folder (E4W/), after 07 and after 01 has written the
 ### GHSL layers:
-###   Rscript spillover/scripts/09_urban_arrival_community.R
-###   Rscript spillover/scripts/09_urban_arrival_community.R --sites=Donana
+###   Rscript spillover/scripts/10_urban_arrival_community.R
+###   Rscript spillover/scripts/10_urban_arrival_community.R --sites=Donana
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -139,31 +143,25 @@ source(file.path("spillover", "scripts", "00_urban_functions.R"))
   if (length(hit)) sub(sprintf("^--%s=", name), "", hit[length(hit)]) else default
 }
 
-# WHERE IT READS AND WRITES (2026-12-29). 07 gained --out-dir= so that a
-# cut-down trial run cannot overwrite a real site; 09 needs the same pair, or
-# the trial's figures and rows land on top of the real ones here instead.
+# WHERE IT READS AND WRITES. 07 has --out-dir= so that a cut-down trial run
+# cannot overwrite a real site; 10 needs the same pair, or the trial's figures
+# and rows land on top of the real ones here instead.
 com_dir <- .arg("com-dir", file.path("spillover", "results", "community"))
-# A FOLDER OF ITS OWN (Anne Scharf, 2026-12-28). 08 and 09 wrote into the same
-# results/urban_arrival/, so a species figure and a community figure sat side
-# by side under names that differ only by a suffix, and the two scripts' tables
-# interleaved in one listing. They now have one folder each.
+# A FOLDER OF ITS OWN (Anne Scharf, 2026-12-28), not one shared with 09: there
+# a species figure and a community figure sat side by side under names that
+# differ only by a suffix, and the two scripts' tables interleaved in one
+# listing.
 out_dir <- .arg("out-dir", file.path("spillover", "results", "urban_arrival_community"))
 cache_dir <- file.path(out_dir, "cache")   # the cached town outlines, for redraw
-# 07's per-species settlement table is NOT read any more: it fed the "which
-# species puts the virus over a town" panel, dropped on 2026-12-29 (Anne
-# Scharf: not informative). 07 still writes it, and species_curve() is still in
-# 00_urban_functions.R, so the panel can come back without rebuilding anything.
 # 07's per-species, per-band, per-day contribution: the stacked bars
 contrib_file <- file.path(com_dir, "community_contribution.csv")
-# THE TWO TABLES PANEL E's PROBABILITY NEEDS (question 7.23, 2026-12-29). 07
-# writes them; a folder computed before it did simply has neither, and panel E
-# falls back to the summed-probability bars it drew until today.
+# THE TWO TABLES PANEL E's PROBABILITY NEEDS (question 7.23). 07 writes them;
+# an older folder of 07's may have neither, and panel E then falls back to the
+# summed-probability bars.
 sp_patch_file <- file.path(com_dir, "community_species_patch.csv")
 patches_file  <- file.path(com_dir, "community_patches.csv")
-# 07's per-species, per-zone table. It stopped being read on 2026-12-29 with
-# the per-species curves; it is read again the same day because PANEL C is now
-# the class-level probability built from it (Anne Scharf). It has been written
-# since 2026-12-28, so this needs no new run of 07 - unlike panel E.
+# 07's per-species, per-zone table: PANEL C is the class-level probability
+# built from it (Anne Scharf, 2026-12-29)
 sp_urban_file <- file.path(com_dir, "community_species_urban.csv")
 eu_file <- file.path("spillover", "data", "europe", "Europe.gpkg")
 
@@ -174,13 +172,10 @@ head_variant <- "kernel_hsm_viremia_abund"
 vlab <- c(kernel = "1 kernel", kernel_hsm = "2 + habitat",
           kernel_viremia = "3 + viraemia", kernel_hsm_viremia = "4 + both",
           kernel_hsm_viremia_abund = "5 + abundance")
-# what a unit of each variant IS, for the tables and the bar chart
-# WHAT THE HEADLINE COLUMNS ARE IN. Since 7.21 the un-suffixed columns are
-# measured on the PROBABILITY surface, the one the maps draw, so they are not
-# in `vunit` - that is the unit of the `_abs_` family beside them, and saying
-# "expected infectious birds" over a probability measurement was the exact
-# mix-up 7.21 closed in the other direction (corrected 2026-12-28, external
-# review).
+# WHAT THE HEADLINE COLUMNS ARE IN. The un-suffixed columns are measured on the
+# PROBABILITY surface, the one the maps draw (question 7.21), so they are not
+# in `vunit` - that is the unit of the `_abs` family beside them, and saying
+# "expected infectious birds" over a probability measurement would mix the two.
 unit_prob <- "summed arrival probability over the cells (not a bird count)"
 vunit <- c(kernel = "bird-equivalents", kernel_hsm = "bird-equivalents",
            kernel_viremia = "expected infectious bird-days",
@@ -189,8 +184,8 @@ vunit <- c(kernel = "bird-equivalents", kernel_hsm = "bird-equivalents",
 n_patches <- 10L   # patches kept in the table
 n_bars    <- 8L    # bars drawn in the figure
 
-# REDRAW: see 08 - the figures again from the tables and rasters on disk, with
-# nothing measured and no table written (2026-12-28)
+# REDRAW: see 09 - the figures again from the tables and rasters on disk, with
+# nothing measured and no table written
 redraw       <- "redraw" %in% .args
 only_sites   <- .arg("sites", NA_character_)
 head_variant <- .arg("variant", head_variant)
@@ -255,8 +250,8 @@ site_dir <- function(cs) file.path(com_dir, sprintf("%s__%s", tag(cs$site),
                                                     stag(cs$lon, cs$lat)))
 abs_file  <- function(cs, vr, d) file.path(site_dir(cs), sprintf("%s_abs_day%d.tif", vr, d))
 norm_file <- function(cs, vr, d) file.path(site_dir(cs), sprintf("%s_day%d.tif", vr, d))
-# the arrival-probability surface, 1 - prod_s (1 - q_s), written by 07 since
-# 2026-12-28: what the MAP is drawn from
+# the arrival-probability surface, 1 - prod_s (1 - q_s), written by 07: what
+# the MAP is drawn from
 prob_file <- function(cs, vr, d) file.path(site_dir(cs), sprintf("%s_prob_day%d.tif", vr, d))
 
 #-------------------------------------------------------------------------------
@@ -283,13 +278,13 @@ for (k in seq_len(nrow(sites))) {
     next
   }
   files <- unlist(lapply(vrs, function(v) vapply(days, function(d) abs_file(cs, v, d), "")))
-  # 07 already puts every surface of a site on ONE grid, so the window is simply
-  # that grid; window_of() is still used, so a folder written before that change
-  # (or a partial one) is handled rather than silently mis-measured
+  # 07 puts every surface of a site on ONE grid, so the window is simply that
+  # grid; window_of() is used all the same, so an older folder whose surfaces do
+  # not share one (or a partial one) is handled rather than silently mis-measured
   win <- window_of(files)
 
   # the town outlines, cached per site and GHSL epoch so that `redraw` needs no
-  # settlement context at all - see 08, which does the same
+  # settlement context at all - see 09, which does the same
   outl_f <- file.path(cache_dir, sprintf("%s_outline_%s.gpkg", tag(cs$site), ghsl_epoch))
   ctx <- NULL; outline <- NULL
   if (redraw && file.exists(outl_f)) outline <- try(vect(outl_f), silent = TRUE)
@@ -330,15 +325,14 @@ for (k in seq_len(nrow(sites))) {
       }
       next
     }
-    # WHICH SURFACE THE PERCENTAGES COME FROM (changed 2026-12-28, open
-    # question 7.21, decided by Anne Scharf: the first of three options).
-    # Until today the panel drew the arrival PROBABILITY and the percentage in
-    # its own title was a share of the ABSOLUTE surface (expected infectious
-    # birds). Both were labelled, but two quantities in one panel is a trap,
-    # and nobody had chosen the combination. The shares are now measured on the
-    # same surface the map colours; the absolute ones are kept beside them,
-    # with an _abs suffix, because a share of an expected bird count is not an
-    # unreasonable statistic - it is just not the one on the map.
+    # WHICH SURFACE THE PERCENTAGES COME FROM (question 7.21, decided by Anne
+    # Scharf, 2026-12-28): the one the map colours. The alternative, the arrival
+    # PROBABILITY on the map and a share of the ABSOLUTE surface (expected
+    # infectious birds) in the panel's title, puts two quantities in one panel,
+    # which is a trap even when both are labelled. The absolute shares are kept
+    # beside them, with an _abs suffix, because a share of an expected bird
+    # count is not an unreasonable statistic - it is just not the one on the
+    # map.
     v     <- on_window(r = r_abs, ctx = ctx)
     fp0   <- prob_file(cs, vr, d)
     r_prb <- if (file.exists(fp0)) rast(fp0) else NULL
@@ -346,8 +340,8 @@ for (k in seq_len(nrow(sites))) {
     row_abs <- urban_row(v = v, ctx = ctx, r = r_abs)
     row_prb <- if (is.null(v_prb)) NULL else
       urban_row(v = v_prb, ctx = ctx, r = r_prb)
-    # an older folder with no prob surface keeps the old behaviour rather than
-    # losing the row: the absolute measurement is then also the headline one
+    # an older folder with no prob surface does not lose the row: the absolute
+    # measurement is then also the headline one
     row_head <- if (is.null(row_prb)) copy(row_abs) else row_prb
     setnames(row_abs, paste0(names(row_abs), "_abs"))
     site_rows[[length(site_rows) + 1]] <- length(arr) + 1L
@@ -364,19 +358,18 @@ for (k in seq_len(nrow(sites))) {
       row_head, row_abs)
     if (vr == head_variant) {
       # THE MAP IS THE ARRIVAL-PROBABILITY SURFACE (Anne Scharf, 2026-12-28).
-      # It was the NORMALISED one, which is a share of that day's community and
-      # not a chance of anything; 07 now writes 1 - prod_s (1 - q_s) beside it
-      # and that is what gets coloured, on the same 0-1 scale as 06's maps.
-      # An older folder without the file falls back to what it has, so a run
-      # made before the change is still drawn rather than skipped.
+      # Not the NORMALISED one, which is a share of that day's community and
+      # not a chance of anything: 1 - prod_s (1 - q_s) is what gets coloured, a
+      # probability like 06's maps. An older folder without the file falls back
+      # to what it has, so it is still drawn rather than skipped.
       fp <- prob_file(cs, vr, d); fn <- norm_file(cs, vr, d)
       head_r[[which(days == d)]] <-
         rast(if (file.exists(fp)) fp else if (file.exists(fn)) fn else f)
-      # THE SAME SURFACE AS THE THREE PANELS BESIDE IT (2026-12-28, external
-      # review). This read the absolute window vector while share/mass/exposure
-      # had moved to the probability one, so one bar chart in the row was a
-      # different quantity from its neighbours, with only its unit label right.
-      # NAMED, not just located (2026-12-29): name_patches() looks the peak
+      # THE SAME SURFACE AS THE THREE PANELS BESIDE IT: the patch table is
+      # built from the probability vector, like share/mass/exposure, so the bar
+      # chart is not a different quantity from its neighbours with only its
+      # unit label right.
+      # NAMED, not just located: name_patches() looks the peak
       # cell of each patch up in the GeoNames gazetteer 01 writes, so the bars
       # say "Sevilla (ES)" instead of "37.21 N, 6.03 W". The name is written
       # into the table, so a `redraw` keeps it without opening the gazetteer.
@@ -390,14 +383,14 @@ for (k in seq_len(nrow(sites))) {
           pr)
     }
   }
-  # PANEL E's TOWNS, RESOLVED INTO THIS WINDOW (question 7.23, 2026-12-29).
-  # Panel E no longer ranks the patches of `urban_patches_community.csv`: it
-  # ranks the town-level probabilities built from 07's per-species sums, whose
+  # PANEL E's TOWNS, RESOLVED INTO THIS WINDOW (question 7.23). Panel E ranks
+  # the town-level probabilities built from 07's per-species sums, not the
+  # patches of `urban_patches_community.csv`, and their
   # `pid` belongs to 07's window and NOT to the one measured here. A pid is
   # window-specific, so the two cannot be joined by id - they are joined by the
   # patch's representative POINT, which is in 07's table. Without this the
-  # numbers drawn on the map were one ranking and the bars another, and the
-  # reader had no way to know.
+  # numbers drawn on the map would be one ranking and the bars another, and the
+  # reader would have no way to know.
   townprob_v <- NULL; tp_rows <- NULL
   tp_f <- file.path(cache_dir, sprintf("%s_townprob_%s.gpkg", tag(cs$site), ghsl_epoch))
   if (!is.null(ctx) && !is.null(spp) && !is.null(pkey)) {
@@ -452,7 +445,7 @@ arr_file   <- file.path(out_dir, "urban_arrival_community.csv")
 first_file <- file.path(out_dir, "urban_first_day_community.csv")
 patch_file <- file.path(out_dir, "urban_patches_community.csv")
 # what panel E draws, as a table: one row per site, day and town
-# (question 7.23, 2026-12-29). Written only when 07 has left the two tables it
+# (question 7.23). Written only when 07 has left the two tables it
 # is built from; a folder without them has no such file and panel E falls back
 # to the summed-probability bars.
 tprob_file <- file.path(out_dir, "urban_town_probability.csv")
@@ -508,7 +501,7 @@ if (!is.null(spp) && !is.null(pkey)) {
                 file = tprob_file, keys = "site")
 }
 
-# WHAT PANEL C DRAWS, as a table (2026-12-29): the chance an infectious bird is
+# WHAT PANEL C DRAWS, as a table: the chance an infectious bird is
 # in a cell of each class, per site and day. Written whenever 07's per-species
 # zone table is on disk, which is independent of the patch tables above.
 if (!is.null(suz)) {
@@ -546,15 +539,14 @@ if (make_fig) for (fg in figs) {
   tryCatch({
     a <- arr[site == cs$site]
     # SAY WHICH SITE HAS NOT BEEN MEASURED, instead of failing inside the panel
-    # with "argument is of length zero" (2026-12-28). `redraw` draws from
-    # urban_arrival_community.csv, and that table holds only the sites 09 has
-    # actually measured - after the write_keyed defect of 2026-12-28 it held
-    # one. Without this the figure dies several frames deep and the message
-    # names neither the site nor the cure.
+    # with "argument is of length zero". `redraw` draws from the table
+    # urban_arrival_community.csv, and that table holds only the sites 10 has
+    # actually measured. Without this the figure dies several frames deep and
+    # the message names neither the site nor the cure.
     if (!nrow(a))
       stop(if (redraw)
              paste0("redraw: no measured rows for ", cs$site, " in ", arr_file,
-                    " - run 09 once for this site WITHOUT `redraw`")
+                    " - run 10 once for this site WITHOUT `redraw`")
            else paste0("nothing was measured at ", cs$site))
     win <- hdr_window(rl = Filter(Negate(is.null), fg$head_r), q = 0.99)
     if (is.null(win) && !is.null(outline)) win <- ext(outline)
@@ -568,7 +560,7 @@ if (make_fig) for (fg in figs) {
     # urban or suburban cell, not the last day of the window - by then most
     # species have stopped being infectious and the chart would say the towns
     # hold almost nothing (see the share curve). mass_built is 0, never NA,
-    # when nothing is in town (2026-12-27).
+    # when nothing is in town.
     dd <- if (any(am$mass_built > 0, na.rm = TRUE))
       am[which.max(mass_built), day] else max(days)
     # the bars of that day, one colour each, and the same colours on the map of
@@ -576,11 +568,13 @@ if (make_fig) for (fg in figs) {
     # town name in a bar label against a shape in a 400 km window by eye.
     # WHICH TOWNS THE MAP MARKS: panel E's, in panel E's order. When the
     # town-level probability is available that is the ranking the bars use, so
-    # it must be the ranking the numbers on the map use too (2026-12-29 - until
-    # this, the map numbered the patches of the summed-probability table and
-    # the bars ranked something else, which made `1` on the map and `1` in the
-    # bars two different towns). Without those tables nothing changes: the old
-    # patch rows rank the bars and mark the map, exactly as before.
+    # it must be the ranking the numbers on the map use too: numbered from the
+    # summed-probability table instead, `1` on the map and `1` in the bars would
+    # be two different towns. Without 07's tables the rows of the
+    # summed-probability table rank the bars and mark the map.
+    # THE HEAD VARIANT'S ROWS ONLY: urban_patches_community.csv keeps every
+    # variant ever measured, and without that filter another variant's patches
+    # would be drawn under this variant's title.
     pp_dd <- if (!is.null(spp) && !is.null(pkey))
       patch_probs(sp_patch = spp[site == cs$site], patches = pkey[site == cs$site],
                   day = dd, n = n_bars) else NULL
@@ -635,20 +629,20 @@ if (make_fig) for (fg in figs) {
                   # one thing panel E does not claim
                   highlight = if (days[j] == dd) hi else NULL,
                   highlight_labs = if (days[j] == dd) hi_labs else NULL,
-                  # the drawn surface is the arrival probability (2026-12-28),
+                  # the drawn surface is the arrival probability,
                   # so the bar is a chance and its "1 in N" ticks mean what
                   # they say. The urban/built-up percentages in the panel
-                  # TITLES are taken on THIS surface too (corrected
-                  # 2026-12-28): they are shares of what is coloured, which is
-                  # what a reader assumes. The expected-infectious-bird shares
-                  # live in the _abs columns of the table and in no figure.
+                  # TITLES are taken on THIS surface too: they are shares of
+                  # what is coloured, which is what a reader assumes. The
+                  # expected-infectious-bird shares live in the _abs columns of
+                  # the table and in no figure.
                   fill_name = prob_fill_name())
     })
     maps <- Filter(Negate(is.null), maps)
 
     # B. the one variant, one line per zone (decision 2026-12-27: this script
-    # measures the fullest chain only). THE VARIANT IS NO LONGER NAMED in the
-    # panel (2026-12-29, Anne Scharf): there is only one, and `variant` is a
+    # measures the fullest chain only). THE VARIANT IS NOT NAMED in the panel
+    # (Anne Scharf, 2026-12-29): there is only one, and `variant` is a
     # word from the code, not from the question. It is in every row of the CSV.
     p_share <- zone_curve(
       arr = a, title = "Share of the community by degree of urbanisation",
@@ -658,15 +652,15 @@ if (make_fig) for (fg in figs) {
 
     # PANEL C IS A PROBABILITY (Anne Scharf, 2026-12-29): the chance an
     # infectious bird is in a cell of each class, one line per class, the same
-    # quantity panel E gives per town. It replaces the summed arrival
-    # probability - "how much of the community is in town" - which was an
+    # quantity panel E gives per town. Chosen over the summed arrival
+    # probability - "how much of the community is in town" - which is an
     # expected number of occupied cells under a name that read like a chance.
-    # Those sums are untouched in urban_arrival_community.csv (mass_urban,
-    # mass_suburban, mass_rural, mass_built). A folder with no per-species
-    # table keeps the old panel.
+    # Those sums are in urban_arrival_community.csv (mass_urban, mass_suburban,
+    # mass_rural, mass_built), and are what is drawn for a folder with no
+    # per-species table.
     # ONE KEY FOR B AND C, BETWEEN THEM (Anne Scharf, 2026-12-29: "Panel B and
     # C can share the legend, but it needs to be clear"). The three classes
-    # carry a colour as well as a dash now (zone_colours), so one key serves
+    # carry a colour as well as a dash (zone_colours), so one key serves
     # both panels; it is panel B's, which ggplot puts at B's RIGHT edge - that
     # is, between the two - and C's copy is dropped here. patchwork's
     # guides = "collect" was tried first and is wrong: it floats the key to the
@@ -677,22 +671,20 @@ if (make_fig) for (fg in figs) {
       title = "The chance an infectious bird is in town",
       subtitle = paste("every bird of the community counted, as the maps count",
                        "them - the same quantity as panel E, by class"))
-    # the fallback is zone_mass_curve() since 2026-12-29 - the same block of
-    # ggplot used to stand here, in 08, in 10 and in the deliverable script,
-    # under three different axis labels for one quantity
+    # the fallback, shared with 09, 11 and the deliverable script so that one
+    # quantity has one axis label
     else zone_mass_curve(
       arr = am, title = "How much of the community is in town",
       y_label = if (on_prob) NULL else sprintf("summed %s", vunit[[head_variant]]))
     p_mass <- p_mass + theme(legend.position = "none")
 
-    # WHO IS UNDER IT (2026-12-28, question 5.2, asked for by Anne
-    # Scharf: "go with the figure").
+    # WHO IS UNDER IT (question 5.2, decided by Anne Scharf, 2026-12-28)
     #
     # exposure = sum over cells of P(cell) x people(cell): the expected number
-    # of people in cells the virus reached. It had been in the tables since the
-    # rebuild and in no figure, which meant every statement about risk was an
-    # area statement. It is the number that reorders the three sites - a small
-    # probability over the Randstad outweighs a large one over empty marsh.
+    # of people in cells the virus reached. Without it every statement about risk
+    # is an area statement. It is the number that reorders the three sites - a
+    # small probability over the Randstad outweighs a large one over empty
+    # marsh.
     #
     # NOT a number of infections, and not a number of people infected: it is a
     # probability-weighted head count, with the same uncalibrated level as the
@@ -710,20 +702,19 @@ if (make_fig) for (fg in figs) {
       labs(title = "How many people are under it",
            subtitle = "sum of P(cell) x people(cell) - NOT infections",
            x = "day post-infection",
-           # WHAT THE NUMBER IS (Anne Scharf, 2026-12-29: "what do the
-           # numbers mean, is it number of people?"). It is a head count,
+           # WHAT THE NUMBER IS. It is a head count,
            # but an EXPECTED one: the surface summed is the chance at least
            # one infectious bird of the community is in that cell that day,
            # so sum(P x people) is the expected number of people who live in
-           # a cell an infectious bird reaches. "probability-weighted" named
-           # the arithmetic and not the quantity. Still NOT infections - the
+           # a cell an infectious bird reaches. Still NOT infections - the
            # subtitle says so - and the level is as uncalibrated as the
            # viraemia curves under it.
-           # RENAMED AGAIN THE SAME DAY to "# of people exposed" (Anne
-           # Scharf): the quantity is unchanged, and "expected" was reading as
-           # a hedge on the head count rather than as the statistical word it
-           # is. EXPOSED means living in a cell an infectious bird reaches -
-           # not bitten, not infected; the subtitle and the legend carry that.
+           # THE LABEL is "# of people exposed" (Anne Scharf, 2026-12-29):
+           # "probability-weighted" named the arithmetic and not the quantity,
+           # and "expected" read as a hedge on the head count rather than as
+           # the statistical word it is. EXPOSED means living in a cell an
+           # infectious bird reaches - not bitten, not infected; the subtitle
+           # and the legend carry that.
            y = "# of people exposed") +
       theme_minimal(base_size = 11) +
       theme(panel.grid.minor = element_blank(),
@@ -731,9 +722,6 @@ if (make_fig) for (fg in figs) {
             plot.subtitle = element_text(size = 9, colour = "grey30"))
 
     # WHICH SPECIES CARRIES THE VIRUS HOW FAR, one panel per day
-    # (2026-12-28). This is the figure archive/scripts/09_community_surface.R
-    # drew and that was lost when that script became today's 07 and 09; 07 has
-    # been writing the table it needs all along.
     p_contrib <- contribution_bars(
       contrib = if (is.null(ctrb)) NULL else ctrb[site == cs$site],
       top_n = 8,
@@ -742,13 +730,8 @@ if (make_fig) for (fg in figs) {
       x_label = "distance from the start pixel",
       y_label = "% of that day's community surface")
 
-    # THE HEAD VARIANT'S ROWS ONLY (fixed 2026-12-29). The variant was left out
-    # of this filter, so a patch table that still holds an older variant's rows
-    # - urban_patches_community.csv keeps every variant ever measured - drew
-    # THAT variant's patches under this variant's title, and without the place
-    # names, which only the rows measured since today carry.
     # PANEL E IS A PROBABILITY WHEN 07 HAS WRITTEN THE TWO TABLES FOR IT
-    # (question 7.23, 2026-12-29), and the summed-probability bars otherwise.
+    # (question 7.23), and the summed-probability bars otherwise.
     # The two are different quantities with the same towns in them, so the
     # axis label and the subtitle both change with the panel - a bar that runs
     # to 3.56 and a bar that runs to 94 % must never be mistaken for each
@@ -761,15 +744,15 @@ if (make_fig) for (fg in figs) {
       x_label = "probability an infectious bird is in the town")
     else patch_bars(
       pt = pt_dd, cols = bar_cols,
-      title = sprintf("The urban and suburban areas holding most, day %d", dd),
+      title = sprintf("The urban centres holding most, day %d", dd),
       subtitle = sprintf("each bar's colour outlines that town on the day %d map", dd),
-      # NOT A CHANCE, AND IT CAN EXCEED 1 (Anne Scharf, 2026-12-29, asking
-      # whether Rotterdam really had "over 3 % change that it arrives"). The
+      # NOT A CHANCE, AND IT CAN EXCEED 1, so the label says "Σ probability" and
+      # not "summed arrival probability", which was read as a percentage. The
       # bar is sum over the patch's cells of P(cell): Rotterdam is 1413 cells
       # and its day-3 bar is 3.56, while the single most likely km2 in it
-      # carries 0.0155. "summed arrival probability" was true and read as a
-      # percentage. The patch-level chance that the virus is SOMEWHERE in the
-      # town is a different quantity that nothing computes - question 7.23.
+      # carries 0.0155. The patch-level chance that the virus is SOMEWHERE in
+      # the town is a different quantity, the one patch_probs() computes
+      # (question 7.23).
       unit_label = if (on_prob) "Σ probability over the town's cells" else
         unname(vunit[head_variant]))
 
@@ -793,8 +776,8 @@ if (make_fig) for (fg in figs) {
           "cross on day 1; the start pixel is the same on every day) - %d species in, ",
           "%d left out | %s | suitability set %s, month %02d\n",
           "THE MAPS ARE THE ARRIVAL PROBABILITY, 1 - prod over species of (1 - that ",
-          "species' chance here), and since 2026-12-28 the middle row is measured on ",
-          "THAT SAME SURFACE (question 7.21): one quantity per panel.\n",
+          "species' chance here), and the middle row is measured on THAT SAME ",
+          "SURFACE (question 7.21): one quantity per panel.\n",
           "The shares of the absolute surface - expected infectious birds - are kept ",
           "in the CSV with an _abs suffix. Grey is sea, outside every range, or no ",
           "surface at all\n",
@@ -821,19 +804,17 @@ if (make_fig) for (fg in figs) {
            dpi = 150, bg = "white", limitsize = FALSE)
     message("  saved: ", f)
 
-    # EVERY PANEL ALSO ON ITS OWN (Anne Scharf, 2026-12-29). The combined sheet
-    # is for reading the whole story at once; a talk or a paper takes one panel
-    # at a time, and cropping it out of a 19-inch PNG loses its resolution. The
-    # letters are the ones the panels are referred to by: A the maps, B the
-    # zone shares, C the amount in town, D the people under it, E the named
-    # built-up patches, F who carries it how far.
+    # EVERY PANEL ALSO ON ITS OWN (Anne Scharf). The combined sheet is for
+    # reading the whole story at once; a talk or a paper takes one panel at a
+    # time, and cropping it out of a 19-inch PNG loses its resolution. The
+    # letters are the ones of the header.
     panel_dir <- file.path(out_dir, "panels")
     dir.create(panel_dir, recursive = TRUE, showWarnings = FALSE)
     one <- list(
       list(key = "A_maps",         p = p_maps,
            w = max(8, 3.4 * length(maps) + 1.6), h = 4.6),
       list(key = "B_zone_shares",  p = p_share,   w = 7.5, h = 5.0),
-      list(key = "C_amount_in_town", p = p_mass,  w = 7.5, h = 5.0),
+      list(key = "C_chance_in_town", p = p_mass,  w = 7.5, h = 5.0),
       list(key = "D_people_under_it", p = p_expo, w = 7.5, h = 5.0),
       list(key = "E_built_up_areas",  p = p_patch, w = 8.0, h = 5.0),
       list(key = "F_who_carries_it",  p = p_contrib,

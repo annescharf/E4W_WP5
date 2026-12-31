@@ -1,7 +1,7 @@
 ### E4Warning
 ### Spillover
 ### SIDE SCRIPT (not part of the pipeline, nothing downstream reads it)
-### Synthetic kernel data: four invented species whose truth is known
+### Synthetic kernel data: eight invented species whose truth is known
 ### Authors: Anne K Scharf
 ###
 ### NOT a pipeline step and not a result. It writes INPUT: a fake copy of the
@@ -10,12 +10,12 @@
 ###
 ### WHY. A real species comes with its own sample size, its own tail and its own
 ### unknown truth, so a surprise in a figure can always be the data rather than
-### the code. These four cannot surprise: what went in is written down in
+### the code. These cannot surprise: what went in is written down in
 ### `synthetic_kernel_truth.csv` next to what came out.
 ###
-### THE SIX CASES, as asked for on 2026-12-23 - the corners of
-### (long / short max step) x (always / never returns to the same roost),
-### plus a third pair that isolates the TAIL:
+### THE CASES - the corners of (long / short max step) x (always / never
+### returns to the same roost), as asked for on 2026-12-23, plus a pair that
+### isolates the TAIL and a pair at the median step of the real species:
 ###
 ###   1. Synthavis longifidelis   long max step,  ALWAYS the same roost
 ###   2. Synthavis longivagans    long max step,  NEVER  the same roost
@@ -23,6 +23,8 @@
 ###   4. Synthavis brevivagans    short max step, NEVER  the same roost
 ###   5. Synthavis caudafidelis   short max step but HEAVY TAIL, ALWAYS
 ###   6. Synthavis caudavagans    short max step but HEAVY TAIL, NEVER
+###   7. Synthavis mediofidelis   median step of the real species, ALWAYS
+###   8. Synthavis mediovagans    median step of the real species, NEVER
 ###
 ### 5 and 6 have exactly the same median step as 3 and 4 and differ only in
 ### `sdlog`, so the pair-to-pair comparison isolates the tail and nothing else.
@@ -46,7 +48,7 @@
 ### than the global q99.9 maximum of 1630 km, which would need a 4407 x 4407
 ### kernel - twice the most expensive real species ever run (decided 2026-12-23).
 ###
-### TWO OF THE SIX PAIRS ARE NOT BIRDS, ON PURPOSE. Step length and roost
+### TWO OF THE PAIRS ARE NOT BIRDS, ON PURPOSE. Step length and roost
 ### fidelity are strongly anti-correlated in the real data (Spearman -0.69):
 ### far-ranging birds relocate, sedentary ones do not. "Long step + always the
 ### same roost" and "short step + never the same roost" are therefore nearly
@@ -95,14 +97,12 @@
 ###   day's reach map is the same one excursion around the start. That is a
 ###   perfectly well defined chain and the cleanest possible test of the
 ###   convolution - the answer is known in closed form.
-###   The ARCHIVED code could not run it. `kernel_matrix()` refuses stay >= 1,
-###   and the chain recovers the excursion kernel algebraically as
-###   K_move = (K_roost - stay*delta_0) / (1 - stay), which divides by zero at
+###   Code that recovers the excursion kernel algebraically as
+###   K_move = (K_roost - stay*delta_0) / (1 - stay) divides by zero at
 ###   stay = 1. That is a gap in the code, not in the data: K_move can simply be
-###   built directly with stay = 0 instead of subtracted back out. The earlier
-###   version of this script worked around it with a --maxstay=0.999 option and
-###   a second output folder; that option is GONE and so is the second folder.
-###   This script writes the honest value and the chain is expected to cope.
+###   built directly with stay = 0 instead of subtracted back out, which is what
+###   00_kernel_functions.R does. This script therefore writes the honest value
+###   rather than an almost-1 stand-in: there is no --maxstay option.
 ###
 ### THE FITS ARE NOT STAN FITS. The delivered CSVs are posterior summaries of
 ### five families fitted in Stan and ranked by LOO. Here each family is fitted
@@ -113,16 +113,16 @@
 ### construction, and `elpd_loo` is the maximised log-likelihood minus the
 ### number of parameters - an AIC/2 stand-in, NOT a LOO estimate. It ranks the
 ### families, which is all the pipeline uses it for. The true family is
-### lognormal, so a correct pipeline picks lognormal for all four.
+### lognormal, so a correct pipeline picks lognormal for every one of them.
 ###
 ### WHAT IT IS NOT. Not a habitat model and not a species: there are no
-### suitability maps, no abundance and no WNV parameters for these four. It
+### suitability maps, no abundance and no WNV parameters for them. It
 ### tests the kernel half of the model and nothing else.
 ###
 ### SELF-CONTAINED ON PURPOSE. It sources nothing from the pipeline, so it runs
 ### before the pipeline exists and cannot be bent by a later settings change.
-### The three constants below must stay equal to the ones in 00_settings.R when
-### that file is written again; they are repeated here, not imported.
+### The three constants below must stay equal to the ones in 00_settings.R;
+### they are repeated here, not imported.
 ###
 ### Output (one folder, spillover/local/kernels_synthetic/):
 ###   Studies/{Genus_species}/7_migration/3_active_moves_cleaned.csv
@@ -155,18 +155,19 @@ seed     <- as.integer(arg_val("seed", 1L))
 
 # --- the three constants shared with the pipeline -----------------------------
 # Repeated here rather than sourced, so this script stands alone. Keep equal to
-# 00_settings.R / 00_kernel_functions.R when those are rebuilt.
+# 00_settings.R / 00_kernel_functions.R.
 L_km       <- 50 / 1000   # lower truncation of the fits: steps below 50 m were not fitted
 stay_km    <- 0.5         # a roost move below this counts as "kept its roost"
 R_earth_km <- 6371.0088
 
 #-------------------------------------------------------------------------------
-# the six cases
+# the cases
 #
 # `step_median_km` is the MEDIAN of the drawn excursion distances (the
 # lognormal's exp(meanlog)); `step_sdlog` sets the tail; `fidelity` is the share
-# of nights the roost does not move at all. Every value is a measured extreme of
-# the 191 delivered species - see the header for the table it comes from.
+# of nights the roost does not move at all. Every value comes from the 191
+# delivered species - the extremes, and the median for the medium pair; see the
+# header for the table it comes from.
 #
 #   147.2 km  largest per-species median step in the delivered data (Fulmarus glacialis)
 #   0.145 km  smallest                                              (Centropus grillii)

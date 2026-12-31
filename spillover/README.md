@@ -2,7 +2,8 @@
 
 > Rewritten 2026-12-27 for the rebuilt chain. The page it replaces described the
 > **first build**, which is in [`archive/`](archive/README.md) unchanged and is
-> still the place to look for anything numbered 10 and up, for `run_site.sh`,
+> still the place to look for any script of that build (`10_urban_arrival.R` to
+> `14_data_coverage.R` carry numbers this build reuses), for `run_site.sh`,
 > for the run-hash folders and for the documents the handbook used to point at.
 
 ## Aim
@@ -49,8 +50,8 @@ Every script runs **from the project folder** (`E4W/`), never from inside
 Rscript spillover/scripts/06_species_spread.R --sites=Donana
 ```
 
-Order: **01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09**, with 01 run once (it
-downloads about a gigabyte), 04 needed by 06 and 07, and 08/09 reading the
+Order: **01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11**, with 01 run once (it
+downloads about a gigabyte), 04 needed by 06 and 07, and 09/10 reading the
 rasters 06 and 07 leave on disk. `00_*.R` files are sourced and never run;
 `side_*.R` are checks that nothing downstream reads.
 
@@ -60,7 +61,9 @@ rasters 06 and 07 leave on disk. `00_*.R` files are sourced and never run;
 | 05 | one 1 km **start pixel** per site, and the week the three sites share |
 | 06 | the chain for **two species per site**, day by day, in four variants |
 | 07 | the same chain for **the community of the pixel**, in five variants |
-| 08, 09 | **urban arrival**: how much of a day's surface is in town, which towns, how many people |
+| 08 | **the figure of 07**, and nothing else: it computes nothing |
+| 09, 10 | **urban arrival**: how much of a day's surface is in town, which towns, how many people |
+| 11 | **the show case**: a handful of species at one pixel; nothing downstream reads it |
 
 Options are per script and are listed in each header;
 [`scripts/README.md`](scripts/README.md) is the reference — every script, what
@@ -68,7 +71,7 @@ it needs, what it writes, and what is deliberately not the pipeline. Common
 ones: `--sites=`, `--species=`, `--date=`, `--hsm-set=`, `--no-figure`.
 
 Output goes to `results/{species_names,epidemiology,kernels,start_pixels,spread,community,urban_arrival_species,urban_arrival_community,urban,checks}/`.
-08 and 09 had one shared `urban_arrival/` until 2026-12-28 and now have a folder each.
+09 and 10 had one shared `urban_arrival/` until 2026-12-28 and now have a folder each.
 There are **no run folders and no run hashes** in this build; each script writes
 `run_settings.csv` beside its results saying what that folder was made with.
 
@@ -89,7 +92,7 @@ There are **no run folders and no run hashes** in this build; each script writes
 | `spillover/data/sample_areas.gpkg` | the three wetlands 05 chooses a pixel inside |
 | `spillover/data/grid_template_1km.tif` | the ~1 km grid as geometry only (`grid_template()`), 97 kB |
 | `spillover/data/europe/Europe.gpkg` | land polygons, copied from `hsm/data/` |
-| `spillover/results/` | everything the scripts write (see the pipeline table above). **What is there now was computed on the superseded 2025 suitability maps** and is replaced by the rerun (`docs/open_questions.md`, 7.15) |
+| `spillover/results/` | everything the scripts write (see the pipeline table above). What is there now was computed on the **2023** suitability maps: 06 on 2026-12-28, 07 on 2026-12-29. Folders ending `_old`, `_test5` or `_setA`/`_setB` are superseded runs kept for comparison |
 | `spillover/local/` | only on your own machine: logs, `kernels_test/` (two species, the shape of the delivery), `kernels_synthetic/` (the eight invented species of `side_synthetic_kernels.R`) |
 | `spillover/archive/` | the first build, untouched |
 
@@ -101,35 +104,39 @@ deliberate: only `spillover/` then has to go to Globus, and a default run reads
 
 - **Three sites, one week.** Doñana, Haringvliet and Valle Averto, each one 1 km
   pixel, in the week of 2023-08-30 (05 chose it). 06 has run for two species at
-  each. 07 has run **all three in full** at the default 500 km tail cap
-  (2026-12-28): Doñana 27 species of 42, Valle Averto 27 of 43, Haringvliet 20
-  of 38. Every species left out was dropped by that cap alone, so the three are
-  comparable with each other and each is a community of residents and
-  short-distance movers — see question 7.10.
+  each. 07 has run **all three in full and with no tail cap** (2026-12-29,
+  `--max-tail-km=Inf`): Doñana 42 species, Valle Averto 43, Haringvliet 38,
+  **none dropped**. That run computed the fullest chain only
+  (`kernel_hsm_viremia_abund`), so the four other variants are not on disk for
+  the community; 06's four variants are.
 - **The epidemiology is real but uncalibrated.** `W = P·I·f` per species per
   day, from the imputed viraemia curves at 6 log₁₀ PFU/mL. The curves are
   uncalibrated, so the **ordering** of species is usable and the absolute level
   is not. Prevalence is deliberately not in the weight.
 - **The surfaces are a reachability envelope, not a location.** The fitted
   kernels are excursion distances from the night roost.
-- **The community is capped, for now.** `--max-tail-km=500` drops every species
-  whose 99.9 % step exceeds it — 15 of 42 at Doñana, 16 of 43 at Valle Averto,
-  18 of 38 at Haringvliet. A community run under the
-  default cap is a community of residents and short-distance movers, and must be
-  read as one. **Anne Scharf settled on 2026-12-28 that the cap is for local
-  work only and the final run goes to an HPC with no cap** (open questions 7.10
-  and 6.7), so this is a temporary state and not a modelling choice.
+- **The tail cap is a local-work switch, and the run on disk does not use it.**
+  `--max-tail-km=` drops every species whose 99.9 % step exceeds it — at 500 km
+  that was 15 of 42 at Doñana, 16 of 43 at Valle Averto, 18 of 38 at
+  Haringvliet, a community of residents and short-distance movers. Anne Scharf
+  settled on 2026-12-28 that the cap is for local work only and the real run has
+  none (questions 7.10 and 6.7); the default in `07_community_spread.R` is still
+  500 km, so **a community run without `--max-tail-km=Inf` is capped and must be
+  read as one**. `run_community_overnight.sh` and the Raven job both pass `Inf`.
 - **The community map is a range, not a number** (2026-12-28, question 7.18;
   wording corrected the same day after an external review). `1 − ∏_s (1 − q_s)`
   assumes the species move independently of one another — they share the start
   pixel, the suitability map and the day's weather — so it is the
   **independence estimate**, not a bound: the Fréchet upper bound on a union is
-  `min(1, Σ_s q_s)`, which with 27 species saturates at 1 over most reached
+  `min(1, Σ_s q_s)`, which with 38-43 species saturates at 1 over most reached
   cells and brackets nothing, so it is deliberately not used. 07 writes the
   genuine **comonotone lower bound** `max_s q_s` beside it. At Doñana the lower
-  side is about **0.45** of the upper on the mapped
-  `kernel_hsm_viremia_abund` chain (days 2–4), so the dependence assumption
-  moves the answer by about a factor of two.
+  side is about **0.4-0.6** of the upper on the mapped
+  `kernel_hsm_viremia_abund` chain on days 2-4 (median 0.57, 0.39, 0.40), so the
+  dependence assumption moves the answer by about a factor of two. It is not one
+  number: Valle Averto sits at 0.65-0.67 on those days, and at every site the
+  last day is the highest (Doñana 0.73, Haringvliet 0.76, Valle Averto 0.90),
+  when few species are still infectious and the sum is nearly one species wide.
 - **About 40 % of the probability has been MOVED by day 5 — and almost none of
   it lost** (2026-12-28, question 7.11; corrected the same day after an external
   review). Mass landing where the suitability map has no value, or beyond the

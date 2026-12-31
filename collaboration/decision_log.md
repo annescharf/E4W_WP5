@@ -19,6 +19,140 @@ How to use this file, and the rest of the shared record:
 
 ---
 
+## 2026-12-31 — Anne Scharf · The top README is shaped for a reader coming from the deliverable, and says in its first screen that this is work in progress
+
+*"update the readme of the top folder and state clearly that it is work in
+progress"*, then *"remove the stale community is capped"*.
+
+**The top README is written for a reader arriving from the deliverable**
+(*"this repository will be linked to the deliverable, shape the readme
+accordingly. Maintain that it is work in progress"*). It names D5.6 and
+E4Warning in the first line, and a section **"If you came here from the
+deliverable"** points such a reader at the figure scripts, the chain, the
+decision log, the open questions, the limitations list and the input origins,
+one row each. It says plainly what can and cannot be re-run: the code is
+complete here, `data/` and `results/` are on Globus, the kernels belong to a
+project partner and the abundances to eBird, while the public layers are
+downloaded by 01. It names the MIT licence and asks anyone reproducing a number
+to get in touch, since only the record says which run it came from.
+
+`README.md` opens with a **Work in progress** block: numbers belong to the run
+that made them; the decision log and `open_questions.md` are the source of
+truth, not the prose; where a document and the code disagree the code is right;
+and the viraemia curves are uncalibrated, so the ordering of species is usable
+and the level is not. It also drops the Esri land-cover classes from the inputs
+copied out of `hsm/` (nothing in the rebuilt chain reads them) and names
+`gazetteer/`, `show_case/`, the superseded run folders and
+`overleaf/local/figures/out/spillover/`.
+
+`spillover/README.md` reported the capped run of 2026-12-28 (27 of 42 species
+at Doñana, "the community is capped, for now", "a temporary state") after the
+uncapped run of 2026-12-29 had replaced it on disk — all three sites,
+`max_tail_km=Inf`, 42 / 43 / 38 species, none dropped. The cap is now described
+as what it is: a switch whose default in the script is still 500 km, which the
+overnight runner and the Raven job both override. The bound ratio is given as
+the three sites' medians (0.39-0.67 on days 2-4, rising on the last day to
+0.73 / 0.76 / 0.90) instead of the single "about 0.45" from the capped run, and
+the `results/` row no longer says everything was measured on the 2025 maps.
+
+This came out of a check of all 23 live `.md` files under `spillover/` on
+2026-12-31. The rest of what that check found is NOT fixed yet - including
+`docs/question_species_dependence.md`, whose whole quantitative core is the
+capped 27-species run, and `scripts/HPC/README.md`, which says the GHSL layers
+need not go to Raven although 07 reads them.
+
+## 2026-12-31 — Anne Scharf · Four texts that no longer matched what they label were corrected
+
+Found while cleaning the comments and fixed on the next instruction (*"yes"*).
+Nothing is computed differently; 06, 09 and 10 were rerun with `redraw`, and
+every table they write is byte-identical to the run before.
+
+- **the town bars are urban centres.** Their titles said "the urban and
+  suburban areas holding most" and their subtitles "one connected
+  urban/suburban patch per bar", but the patches have been urban centres alone
+  since question 7.12 (2026-12-28). Now "The urban centres holding most" and
+  "one connected urban centre per bar", in 09, 10 and 11, with the three
+  empty-panel messages of `00_urban_functions.R` to match. The MAP outlines are
+  still urban + suburban and still say so.
+- **panel C is a probability, not an amount.** The single-panel files of 09 and
+  10 are `{...}_C_chance_in_town.png`, not `C_amount_in_town.png` (the panel
+  itself has been a probability since question 7.23). The files already on
+  disk were renamed; the letters and the other names are unchanged.
+- **06's figure now names its last row.** The subtitle described rows 1-5 and
+  said nothing about the cumulative row drawn under them, which is the only
+  row that is not a single day; it is now named there, with its caveat.
+- **10's subtitle no longer dates itself.** "since 2026-12-28 the middle row is
+  measured on THAT SAME SURFACE" - a reader of the figure cannot use the date,
+  and the figure is not a changelog. The fact stays, the date goes.
+
+## 2026-12-30 — Anne Scharf · The comments in `spillover/scripts/` describe the current code only
+
+*"only keep the comments that are relevant for the current code. If there is a
+comment of why this was chosen oposit to a previous version, also leave that
+in"*.
+
+Removed: when and from where a file or function was moved, renamed or split,
+accounts of past bugs and audits, and text about things that no longer exist.
+Kept: every reason for a choice over an earlier version or an alternative, with
+its numbers, its question number and who decided. Comments that contradicted
+the code were corrected. **No calculation changed.** What was removed is in the
+git history.
+
+One record is kept here because it stood nowhere else: on 2026-12-23 the table
+of `04_kernel_steps.R` was compared with the first build's
+`kernel_step_stats_nsd_TRUE_sl_max.csv`, and on the 99 species they share
+`step_q50`, `step_q90`, `q999`, `max` and `stay_share` agreed to the last digit.
+
+## 2026-12-30 — Anne Scharf · 07's figure becomes script 08, the scripts after it move up by one, and `raven/` becomes `HPC/`
+
+*"go to spillover/scripts and ensure they are numbered in the correct order,
+plot_07_cominity needs to be renamed to fit in ... also for raven scripts.
+rename the folder raven to HPC"*.
+
+| was | is |
+|:--|:--|
+| `plot_07_community.R` | `08_plot_community.R` |
+| `08_urban_arrival_species.R` | `09_urban_arrival_species.R` |
+| `09_urban_arrival_community.R` | `10_urban_arrival_community.R` |
+| `10_species_show_case_spread.R` | `11_species_show_case_spread.R` |
+| `spillover/scripts/raven/` | `spillover/scripts/HPC/` |
+
+01-07 were in the right order already. **Every entry below this one, and every
+row of `answered_questions.md`, uses the OLD numbers** and is left as written.
+
+**Assistant default:** a number of its own straight after 07, rather than `07b`,
+because letter suffixes were given up before (2026-12-21, and `06a` on
+2026-12-29). `setup_raven.sh` keeps its name: it names the machine.
+
+**Only names and text changed**, no calculation and no output path. A
+`run_settings.csv` written before today still names the old script.
+
+Changed: all references in `spillover/scripts/`, `overleaf_scripts/`, the
+READMEs, `CLAUDE.md`, `open_questions.md`, `show_case_donana.md`,
+`question_species_dependence.md` and `working_together.md`.
+
+## 2026-12-30 — Anne Scharf · Everything the deliverable-figure scripts produce goes to `overleaf/local/`
+
+*"ensure all scripts for the overleaf plots are in the overleaf_scripts folder.
+than move all that these scripts produde to the overleaf/local folder"*.
+
+The scripts were all there already (11 files). The `hsm_fig_*` ones already
+wrote to `overleaf/local/figures/out/`; the four `fig_spillover_*` ones wrote to
+`spillover/results/overleaf/`. Its 20 files were moved, unchanged, and that
+folder is gone. The entries below that name it describe where the figures were
+then.
+
+**Assistant default:** the subfolder, `overleaf/local/figures/out/spillover/`,
+beside the habitat suitability output.
+
+**Consequence:** `overleaf/` is in neither git nor the Globus copy of
+`spillover/`, so the spillover figures no longer travel with
+`spillover/results/`; the other side redraws them or is sent them.
+
+Changed: the default `out_dir` and header of the four
+`overleaf_scripts/fig_spillover_*.R`, `overleaf_scripts/README.md`,
+`spillover/scripts/README.md`.
+
 ## 2026-12-30 — Anne Scharf · The show case uses the REAL eBird index, and *Pernis apivorus* leaves the species set
 
 *"for the show case abundances, instead of inventing them, use the real ones"*,

@@ -16,7 +16,7 @@
 ###   file, used in both places, and the difference is a symlink.
 ###
 ### Run it on Raven, from the submit folder, after copying spillover/ there:
-###   bash spillover/scripts/raven/setup_raven.sh
+###   bash spillover/scripts/HPC/setup_raven.sh
 ###
 ### What it does, all of it undoable:
 ###   1. spillover/data -> /nexus/posix0/MVPR-anenvi/E4Warning   (symlink)
@@ -56,11 +56,10 @@ HSM_SET="${HSM_SET:-2023}"        # 00_settings.R's hsm_set; the maps are per se
 
 echo
 echo "what 07 needs, as it will see it:"
-# THE LIST IS THE FILES, NOT THE FOLDERS (2026-12-29, audit). A folder that
-# exists with the wrong vintage inside - hsm_maps without 2023 - passed the
-# old check and would have failed the run, and results/urban was not checked
-# at all, which is how the run of 2026-12-29 lost three tables and still
-# reported success.
+# THE LIST NAMES THE FILES, NOT JUST THEIR FOLDERS: a folder that exists with
+# the wrong vintage inside - hsm_maps without 2023 - passed the earlier,
+# folder-only check and would have failed the run. results/urban is in the list
+# because without it 07 loses three tables and still reports success.
 for f in spillover/data/kernels \
          spillover/data/hsm_maps/$HSM_SET \
          spillover/data/grid_template_1km.tif \
@@ -90,8 +89,8 @@ echo
 # AND THE SAME QUESTION ASKED FROM INSIDE THE CONTAINER, which is the one that
 # matters: apptainer mounts $HOME and the working directory and nothing else,
 # so the symlink above is a dangling link in there unless --bind names the
-# data folder. Checked outside only, this script said "ok" on 2026-12-29 while
-# every one of 07's reads failed. 07_community.slrm passes the same --bind.
+# data folder. Checked outside only, this script can say "ok" while every one
+# of 07's reads fails. 07_community.slrm passes the same --bind.
 SIF=geospatial_latest_updated.sif
 if [ -e "$SIF" ] && command -v apptainer >/dev/null 2>&1; then
   echo "and as the CONTAINER sees it (--bind $DATA):"
@@ -107,4 +106,4 @@ else
   echo "      module load apptainer/1.5.2 first, or copy the .sif to $(pwd)."
   echo
 fi
-echo "then:  sbatch --array=1 spillover/scripts/raven/07_community.slrm   # one site"
+echo "then:  sbatch --array=1 spillover/scripts/HPC/07_community.slrm   # one site"

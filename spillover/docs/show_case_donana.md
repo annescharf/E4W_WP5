@@ -7,7 +7,7 @@ show case moved from invented abundances to the real eBird index and
 *What came before* and *The 2026-12-30 revision* keep both records). **What this
 document decides is in a file, not in prose:**
 [`../data/show_case_setup.csv`](../data/show_case_setup.csv), which
-`10_species_show_case_spread.R` reads. This page says where the rows come
+`11_species_show_case_spread.R` reads. This page says where the rows come
 from. The script that produced them, and that reproduces every number below,
 is [`../scripts/side_donana_show_case_pixel.R`](../scripts/side_donana_show_case_pixel.R).
 
@@ -20,10 +20,10 @@ Donana  -6.3375    36.854167  20403500  2023-07-26  Calidris canutus     heavy t
 ```
 
 Measured on the **2023** suitability set and the **2023** eBird epoch, over
-June–August. 10 runs on the file as it stands:
+June–September. 11 runs on the file as it stands:
 
 ```sh
-Rscript spillover/scripts/10_species_show_case_spread.R
+Rscript spillover/scripts/11_species_show_case_spread.R
 ```
 
 ## The four, species by species
@@ -37,7 +37,7 @@ data, over **non-migratory steps only**: **fidelity** = `stay_share`,
 | medium step, high fidelity | *Ardea alba* | 0.701 | 3.6 km | 60 | 12 / 4 310 | lognormal |
 | medium step, low fidelity | *Turdus merula* | 0.273 | 2.5 km | 17 | 14 / 1 567 | gamma |
 | heavy tail, high fidelity | *Gallinago gallinago* | 0.738 | 0.4 km | **1 926** | 10 / 910 | half-Cauchy |
-| heavy tail, low fidelity | *Pernis apivorus* | 0.291 | 2.2 km | 258 | 77 / 15 171 | lognormal |
+| heavy tail, low fidelity | *Calidris canutus* | 0.347 | 3.8 km | 251 | 12 / 2 006 | half-Cauchy |
 
 Each of the four roles is filled once: two movement classes × two roost
 fidelities, a 2 × 2.
@@ -47,9 +47,10 @@ Two things follow from the list and are deliberate:
 - **there is no long-step species.** *Gyps fulvus*, *Hydroprogne caspia* and
   *Gelochelidon nilotica* were in the earlier sets and are not here, so what
   the figures contrast is **tail weight**, not daily distance. The widest
-  surface of the four is *P. apivorus*'s, and it is wide because of its tail,
+  surface of the four is *C. canutus*'s, and it is wide because of its tail,
   not because it commutes;
-- **the heavy-tail pair is thinly tracked on one side.** *G. gallinago* rests
+- **the heavy-tail pair is thinly tracked.** *C. canutus* rests on 12 birds
+  and 2 006 non-migratory steps, and *G. gallinago*
   on 10 birds and 910 non-migratory steps, so its q99.9 — the basis of its
   spread of 1 926, the most extreme of the 191 tracked species — is
   effectively its single largest recorded step. *Ardeola ralloides* (spread
@@ -63,14 +64,16 @@ extreme, which is why a panel drawn in the 99 % box can look tame:
 
 | species | q50 | q90 | q99 | farthest cell |
 |:--|--:|--:|--:|--:|
+| *Calidris canutus* | 14.6 km | 82 km | 464 km | **1 412 km** |
 | *Gallinago gallinago* | 0.9 km | 4.7 km | 45 km | **744 km** |
-| *Turdus merula* (medium) | 9.0 km | 21 km | 36 km | 107 km |
+| *Ardea alba* (medium) | 6.8 km | 25 km | 71 km | 320 km |
+| *Turdus merula* (medium) | 8.0 km | 20 km | 34 km | 103 km |
 
 The deliverable figures therefore print the **farthest cell** beside the
 99/90/50 % radii, and `--window-q=max` draws the whole surface
 (`overleaf_scripts/fig_spillover_show_case.R`).
 
-## *Pernis apivorus* is not at Doñana, and is kept anyway
+## Superseded: *Pernis apivorus* is not at Doñana, and was kept anyway
 
 **Superseded on 2026-12-30** — it was dropped for *Calidris canutus* when
 the abundances became real; see *The 2026-12-30 revision* below. The
@@ -87,14 +90,19 @@ bird in the pool — fidelity 0.291, spread 258, on 77 birds and 15 171 steps,
 far more tracking than any stand-in. It is **exempt from the co-occurrence
 test** (`require_present = FALSE`), so the pixel is chosen by the other three,
 and the `note` column of the setup file says so. This costs nothing here,
-where the abundances of the show case are invented anyway (10's community
+where the abundances of the show case are invented anyway (11's community
 case 4); it would matter in 07, which is the script that measures a real
-community. 10 still warns on every run that *P. apivorus* is not in 05's
+community. 11 still warns on every run that *P. apivorus* is not in 05's
 species list for the pixel, which is the same fact from the other side.
 
 The other three are common in the polygon — 1 042 to 1 175 pixels each.
 
-## The pixel: cell 20328783
+## Superseded: the first pixel, cell 20328783
+
+**Superseded on 2026-12-30** — the show case runs at cell **20403500**, chosen
+when *Calidris canutus* came in; see *The 2026-12-30 revision* below. The
+section stays as the record of how the first pixel was found; the rules it
+describes still apply.
 
 Every 1 km cell whose centre is inside the Ramsar polygon was put through the
 four-source rule of `05_start_pixels.R` — a fitted kernel, WNV infection
@@ -130,21 +138,21 @@ The full table is in `results/checks/donana_show_case_pixels.csv`.
 default, 2026-12-29). Both sets of six happened to win at a cell inside it, so
 nothing ever tested it; the set wins on weeks and water at 20224223,
 which is in the Ramsar polygon but **not** in the hand-drawn one. The show
-case is compared with 06–09 throughout and those run on `sample_areas.gpkg`,
+case is compared with 06–10 throughout and those run on `sample_areas.gpkg`,
 so a show case outside it would be a different place drawn on the same page.
 `--allow-outside` restores the old behaviour.
 
 ## Two things this does not do
 
-1. **It does not move 05's start pixel.** The chain (06–09) still starts
+1. **It does not move 05's start pixel.** The chain (06–10) still starts
    Doñana at cell 20373634, −6.2208 / 36.9042, in week 2023-08-30. That pixel
    is **outside** the Ramsar polygon — it is in the hand-drawn polygon only —
-   and its week is outside the seven above. The show case is deliberately a
-   place of its own: 10 writes into `results/show_case/{site}__{pixel}/`,
-   nothing downstream reads it, and no figure of 06–09 changes.
+   and its week (2023-08-30) is not the show case's (2023-07-26). The show case is deliberately a
+   place of its own: 11 writes into `results/show_case/{site}__{pixel}/`,
+   nothing downstream reads it, and no figure of 06–10 changes.
 2. **It is a show case, not a measurement.** The species are hand-picked to
-   differ in movement, and the abundances 10 gives them for community case 4
-   are invented. `07_community_spread.R` is the script that measures a real
+   differ in movement. Community case 4 weights them with the real eBird index
+   at the pixel, but four chosen species are not a community. `07_community_spread.R` is the script that measures a real
    community, from 05's whole species list and the real eBird index.
 
 ## Why the Ramsar polygon and not `sample_areas.gpkg`
@@ -162,7 +170,7 @@ The show case began as the six movement types of the synthetic design — long,
 medium and heavy-tailed daily movement, each with a loose and a faithful roost
 — matched to real species by the equivalents document. Two sets filled those
 six roles and each had its own pixel; the setup file carried both, marked by a
-`species_set` column, and 10 took `--species-set=`. They are recorded here
+`species_set` column, and 11 took `--species-set=`. They are recorded here
 because the set of four is a mix of them and the reasoning still applies.
 
 | role | set A — "present at Doñana" | set B — "the movement types, as named" |
@@ -199,7 +207,7 @@ The result folders of those runs are `results/show_case_setA/` and
 ## The 2026-12-30 revision: real abundances, and a new fourth bird
 
 Anne Scharf, 2026-12-30: *"for the show case abundances, instead of inventing
-them, use the real ones."* `10_species_show_case_spread.R` now reads the weekly
+them, use the real ones."* `11_species_show_case_spread.R` now reads the weekly
 eBird relative index of the run's week at the start pixel, the same delivery 07
 weights a real community with. Three things followed from that one change.
 
@@ -240,10 +248,16 @@ That is what weighting a probability by a relative index does at a pixel where
 the four species are individually uncommon, and it is reported in the
 deliverable rather than smoothed over.
 
+## The documents that still name *Pernis apivorus*
+
+The sections above marked **superseded** keep it on purpose. Outside this file,
+[`synthetic_species_real_equivalents_Donana.md`](synthetic_species_real_equivalents_Donana.md)
+names both birds for the "heavy tail, low fidelity" role and needs no change.
+
 ## How to change it
 
 Edit [`../data/show_case_setup.csv`](../data/show_case_setup.csv) — it is the
-record, and 10 reads it on every run. To re-derive it instead (the script
+record, and 11 reads it on every run. To re-derive it instead (the script
 always rewrites the whole file):
 
 ```sh
@@ -254,7 +268,7 @@ Rscript spillover/scripts/side_donana_show_case_pixel.R --allow-outside
 
 The species are the `species_set_tbl` table at the top of that script;
 `require_present = FALSE` is what exempts a species from the pixel test. For
-one run without touching the file, 10 still takes `--species=`,
+one run without touching the file, 11 still takes `--species=`,
 `--lon=`/`--lat=`, `--date=` and `--setup=`. A setup file that marks sets with
-a `species_set` column still works: 10 takes `--species-set=` and writes into
+a `species_set` column still works: 11 takes `--species-set=` and writes into
 `results/show_case_set{X}/`.

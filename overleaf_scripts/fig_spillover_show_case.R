@@ -5,7 +5,7 @@
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   `10_species_show_case_spread.R` writes ONE FILE PER SPECIES AND CASE,
+###   `11_species_show_case_spread.R` writes ONE FILE PER SPECIES AND CASE,
 ###   because the cases are discussed one at a time on a slide. The deliverable
 ###   needs the other cut (Anne Scharf, 2026-12-29): *"a plot putting together
 ###   the plots of the different species when only including kernel, and then
@@ -13,13 +13,13 @@
 ###   once per case, so the reader sees what one data set does to all of them
 ###   at once.
 ###
-###   It computes NOTHING. It reads the rasters 10 has already written and
+###   It computes NOTHING. It reads the rasters 11 has already written and
 ###   redraws them with the pipeline's own colour scale
 ###   (`prob_lims_species`, `scale_fill_prob()`, `00_kernel_functions.R`), so a
-###   panel here and a panel of 10's own sheet are the same number in the same
+###   panel here and a panel of 11's own sheet are the same number in the same
 ###   colour.
 ###
-###   THREE FIGURES, one per case of 10, each species x day:
+###   THREE FIGURES, one per case of 11, each species x day:
 ###     fig_showcase_kernel.png              the kernel alone
 ###     fig_showcase_kernel_hsm.png          + habitat suitability
 ###     fig_showcase_kernel_hsm_viremia.png  + P(s) x f(s,d)
@@ -81,11 +81,11 @@
 ###   NO FIGURE CARRIES A TITLE: these go into LaTeX, where the caption says
 ###   what the figure is (the rule of this folder).
 ###
-###   Input (all already on disk, from a run of 10):
+###   Input (all already on disk, from a run of 11):
 ###     spillover/results/show_case_set{A|B}/{site}__{pixel}/{species}/{case}_{kind}_day{d}.tif
-###       10 writes one folder per species set (2026-12-29); every
+###       11 writes one folder per species set (2026-12-29); every
 ###       show_case* folder is searched and --set= picks among them
-###       kind = "prob" for the viraemic case, "reach" otherwise - 10's rule,
+###       kind = "prob" for the viraemic case, "reach" otherwise - 11's rule,
 ###       and "roost" for the two roost figures
 ###     .../{site}__{pixel}/run_settings.csv
 ###       which set of species the folder holds, and the pixel
@@ -95,24 +95,24 @@
 ###     spillover/data/show_case_setup.csv    the role of each species
 ###     spillover/data/europe/Europe.gpkg     the coastline
 ###
-###   Output: spillover/results/overleaf/fig_showcase_{case}_winmax.png
+###   Output: overleaf/local/figures/out/spillover/fig_showcase_{case}_winmax.png
 ###             the deliverable figures: the whole surface of each row
-###           spillover/results/overleaf/fig_showcase_{case}.png
+###           overleaf/local/figures/out/spillover/fig_showcase_{case}.png
 ###             the 99 % box, only with --window-q=99
-###           spillover/results/overleaf/fig_showcase_radii.png
+###           overleaf/local/figures/out/spillover/fig_showcase_radii.png
 ###
-###   Run from the project folder (E4W/), after 10:
+###   Run from the project folder (E4W/), after 11:
 ###     Rscript overleaf_scripts/fig_spillover_show_case.R
 ###   Options:
-###     --set=B            which run folder: the species set of 10's
+###     --set=B            which run folder: the species set of 11's
 ###                        run_settings.csv. Default: the only folder there is,
 ###                        or the newest if there are several
 ###     --dir=...          that folder by path, instead of --set=
-###     --days=1:5         the day columns. Default: every day 10 wrote
+###     --days=1:5         the day columns. Default: every day 11 wrote
 ###     --window=species   one window per species row (default), or `shared`
 ###     --quantiles=max,99,90,50  what the row label reports, in this order:
 ###                        `max` is the FARTHEST CELL the surface reaches and
-###                        the numbers are shares of the probability mass. 10
+###                        the numbers are shares of the probability mass. 11
 ###                        measures 50, 90, 95 and 99 for the day surface, 50,
 ###                        90 and 99 for the roost one, and no maximum for the
 ###                        roost. `--quantiles=max,99` for two lines
@@ -162,7 +162,7 @@ source(file.path("spillover", "scripts", "00_kernel_functions.R"))
   if (length(hit)) sub(sprintf("^--%s=", name), "", hit[length(hit)]) else default
 }
 
-# 10 WRITES ONE FOLDER PER SPECIES SET (2026-12-29): show_case_setA,
+# 11 WRITES ONE FOLDER PER SPECIES SET (2026-12-29): show_case_setA,
 # show_case_setB, and the plain show_case for a run that took no set from the
 # setup file. All of them are searched, and the stats table of a run is the
 # one at the top of ITS folder.
@@ -170,7 +170,7 @@ show_dirs  <- Sys.glob(file.path("spillover", "results", "show_case*"))
 show_dirs  <- show_dirs[dir.exists(show_dirs)]
 setup_file <- file.path("spillover", "data", "show_case_setup.csv")
 eu_file    <- file.path("spillover", "data", "europe", "Europe.gpkg")
-out_dir    <- file.path("spillover", "results", "overleaf")
+out_dir    <- file.path("overleaf", "local", "figures", "out", "spillover")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 set_arg    <- .arg("set", NA_character_)
@@ -178,7 +178,7 @@ dir_arg    <- .arg("dir", NA_character_)
 days_arg   <- .arg("days", NA_character_)
 win_mode   <- .arg("window", "species")
 order_mode <- .arg("order", "roles")
-# WHICH SHARES OF THE SURFACE the row label reports, biggest first. 10 measures
+# WHICH SHARES OF THE SURFACE the row label reports, biggest first. 11 measures
 # 50, 90, 95 and 99 % of the day surface and 50, 90 and 99 % of the roost one
 # `max` is a token of its own: the FARTHEST CELL the surface reaches
 # (`max_dist_km`), which is the one number that shows a heavy tail. The 99 %
@@ -233,8 +233,8 @@ if (!win_mode %in% c("species", "shared"))
 if (!order_mode %in% c("roles", "file"))
   stop("--order= is `roles` or `file`")
 
-# the three cases of 10, in build-up order, with the surface each is drawn
-# from: 10 writes the viraemic case as a probability in a _prob_ file and the
+# the three cases of 11, in build-up order, with the surface each is drawn
+# from: 11 writes the viraemic case as a probability in a _prob_ file and the
 # other two as _reach_ (its own rule, repeated here because these are file
 # names and not a computation)
 cases <- list(
@@ -259,7 +259,7 @@ roost_cases <- list(
                     radius_fmt = "roost_q%g_km"))
 
 #-------------------------------------------------------------------------------
-# WHICH RUN. One folder of 10, and it says in run_settings.csv which species
+# WHICH RUN. One folder of 11, and it says in run_settings.csv which species
 # set it holds - the two sets sit at different pixels and so in different
 # folders (decision log, 2026-12-29).
 
@@ -267,13 +267,13 @@ run_dirs <- unlist(lapply(show_dirs, list.dirs, full.names = TRUE,
                           recursive = FALSE))
 run_dirs <- run_dirs[file.exists(file.path(run_dirs, "run_settings.csv"))]
 if (!length(run_dirs))
-  stop("no run of 10 under spillover/results/show_case* - run ",
-       "10_species_show_case_spread.R first")
+  stop("no run of 11 under spillover/results/show_case* - run ",
+       "11_species_show_case_spread.R first")
 runs <- rbindlist(lapply(run_dirs, function(d) {
   s <- fread(file.path(d, "run_settings.csv"), colClasses = "character")
   top <- dirname(d)
-  # WHICH SET: what 10 recorded, and failing that what the folder is called.
-  # A run made before 10 wrote `species_set` (or moved by hand into a
+  # WHICH SET: what 11 recorded, and failing that what the folder is called.
+  # A run made before 11 wrote `species_set` (or moved by hand into a
   # show_case_setX folder) has no column to read, and the folder name is then
   # the only statement of which set it is - which is exactly why the folders
   # carry the name.
@@ -288,17 +288,17 @@ runs <- rbindlist(lapply(run_dirs, function(d) {
 setorder(runs, -written)
 if (!is.na(dir_arg)) {
   run <- runs[dir == dir_arg]
-  if (!nrow(run)) stop("not a run folder of 10: ", dir_arg)
+  if (!nrow(run)) stop("not a run folder of 11: ", dir_arg)
 } else if (!is.na(set_arg)) {
   run <- runs[species_set == set_arg]
-  if (!nrow(run)) stop("no run of 10 for species set '", set_arg, "' (there is: ",
+  if (!nrow(run)) stop("no run of 11 for species set '", set_arg, "' (there is: ",
                        paste(sprintf("%s in %s", runs$species_set, basename(runs$dir)),
                              collapse = ", "), ")")
   run <- run[1]
 } else {
   run <- runs[1]
   if (nrow(runs) > 1)
-    message("several runs of 10 are on disk; taking the newest (",
+    message("several runs of 11 are on disk; taking the newest (",
             basename(run$dir), ", set ", run$species_set, "). --set= or --dir= ",
             "picks another")
 }
@@ -329,7 +329,7 @@ sp <- if (nrow(setup) && all(sp_run %in% setup$species))
   setup[, .(species, role)][species %in% sp_run] else
   data.table(species = sort(sp_run), role = NA_character_)
 sp[, ebird := st$species_ebird_2024[match(species, st$species)]]
-# the folder 10 keyed by the kernel spelling, not by the label
+# the folder 11 keyed by the kernel spelling, not by the label
 sp[, tag := gsub(" ", "_", species)]
 
 # THE ROW ORDER OF THE FIGURES (Anne Scharf, 2026-12-29), which is NOT the
@@ -353,7 +353,7 @@ if (order_mode == "roles" && !all(is.na(sp$role))) {
 cat(sprintf("%d species, top row first: %s\n", nrow(sp),
             paste(sp$species, collapse = ", ")))
 
-# THE DAYS. 10 flies every species for the community's window (the longest of
+# THE DAYS. 11 flies every species for the community's window (the longest of
 # them), so the grid is rectangular; a species whose own viraemic window is
 # shorter goes on flying in cases 1 and 2 and has weight 0 in case 3, which is
 # exactly what the panel then shows.
@@ -366,7 +366,7 @@ days <- if (is.na(days_arg)) days_all else {
   sort(unique(d))
 }
 if (!all(days %in% days_all))
-  stop("10 wrote days ", paste(days_all, collapse = ", "), " for this run; ",
+  stop("11 wrote days ", paste(days_all, collapse = ", "), " for this run; ",
        "--days= asks for ", paste(setdiff(days, days_all), collapse = ", "))
 
 eu <- if (file.exists(eu_file)) vect(eu_file) else NULL
@@ -583,7 +583,7 @@ reach_block <- function(sp_name, cse, radius_fmt) {
   # outermost cell the surface still has probability in. It is the line that
   # shows a heavy tail, because the tail is by definition outside the 99 %
   # radius - and outside the window the row is drawn in, unless --window-q=max.
-  # 10 measures no equivalent for the ROOST surface, so a roost figure simply
+  # 11 measures no equivalent for the ROOST surface, so a roost figure simply
   # has no such line rather than a wrong one.
   #
   # IT SATURATES, and that is the model: the kernel is cut at the species'
@@ -704,7 +704,7 @@ draw_case <- function(cse, spec, prefix) {
   g <- g + plot_annotation(theme = theme(
     plot.margin = margin(t = 10, r = 4, b = 4, l = 4)))
   # THE SET IS IN THE FILE NAME (2026-12-29), for the same reason it is in
-  # 10's folder name: the two sets are two different show cases, and without
+  # 11's folder name: the two sets are two different show cases, and without
   # it drawing set A silently overwrites the figures of set B.
   # A NON-DEFAULT WINDOW GOES IN THE NAME TOO: --window-q=max is a different
   # figure of the same case, and without the tag it would overwrite the 99 %

@@ -1,10 +1,11 @@
 # The spillover run on Raven (MPCDF)
 
-Everything needed to run **07** (and optionally **09**) of the spillover
+Everything needed to run **07** (and optionally **10**) of the spillover
 pipeline on Raven, and nothing else. Written 2026-12-29 (Anne Scharf: *"we can
 make a separate folder to run this on the raven: spillover … create a folder
 raven within spillover/scripts, and put all scripts necessary for the hpc
-there so there is a clear difference"*).
+there so there is a clear difference"*). The folder was called `raven/` until
+2026-12-30; a copy already on Raven keeps the old name until it is replaced.
 
 **Start with [`RUNBOOK.txt`](RUNBOOK.txt)** — the six steps from an empty
 `anneks/` to the results on your own machine, every command copy-paste. The
@@ -59,7 +60,7 @@ Everything else 07 needs is in the Globus folder. Do **not** copy
 `spillover/data` — that is the symlink's job — and do not copy `results/community`,
 which is what the run produces.
 
-**09 stays at home** (Anne Scharf, 2026-12-29), so `results/urban/` (the GHSL
+**10 stays at home** (Anne Scharf, 2026-12-29), so `results/urban/` (the GHSL
 layers 01 downloads) and `data/gazetteer/` never go up at all. Only 07 runs on
 Raven; everything that measures or draws happens here, on the rasters that come
 back.
@@ -68,17 +69,17 @@ back.
 
 ```bash
 # once
-bash spillover/scripts/raven/setup_raven.sh
+bash spillover/scripts/HPC/setup_raven.sh
 
 # one site first, to see what it costs
-sbatch --array=1 spillover/scripts/raven/07_community.slrm
+sbatch --array=1 spillover/scripts/HPC/07_community.slrm
 sacct -j <jobid> -o JobID,Elapsed,TotalCPU,MaxRSS
 
 # then the other two, one at a time (%1)
-sbatch --array=2-3%1 spillover/scripts/raven/07_community.slrm
+sbatch --array=2-3%1 spillover/scripts/HPC/07_community.slrm
 ```
 
-There is no job script for 09: it measures and draws at home, in minutes, from
+There is no job script for 10: it measures and draws at home, in minutes, from
 the day rasters this run produces (2026-12-29).
 
 Array task *i* is row *i* of `results/start_pixels/start_pixels_chosen.csv`.
@@ -123,7 +124,7 @@ result (out of memory?)"*, lower it.
 ## What this does not do
 
 - **No figures.** 07 has drawn nothing since the figure moved to
-  `plot_07_community.R`. On Raven the plotting packages are loaded only if they
+  `08_plot_community.R`. On Raven the plotting packages are loaded only if they
   are in the container (changed 2026-12-29); 07 itself needs `data.table` and
   `terra`.
 - **It does not run 02–05.** Those produce the kernels, the epidemiological

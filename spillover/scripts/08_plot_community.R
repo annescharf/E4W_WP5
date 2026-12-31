@@ -1,19 +1,19 @@
 ###############################################################################
-### plot_07 - THE COMMUNITY FIGURE of 07, and nothing else
+### 08 - THE COMMUNITY FIGURE of 07, and nothing else
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   The per-site figure that 07_community_spread.R used to draw itself: one
-###   row per variant, the days across, plus variant 5 again zoomed to the box
-###   holding 99 % of it.
+###   The per-site figure of what 07_community_spread.R computes: one row per
+###   variant, the days across, plus variant 5 again zoomed to the box holding
+###   99 % of it.
 ###
-###   SPLIT OUT OF 07 ON 2026-12-29 (Anne Scharf: "take out the plots produced
-###   by 07 into an extra script so avoid any mixing up. these should be
-###   separate things"). 07 now computes and writes rasters and tables; this
-###   script reads them and draws. Nothing here computes a surface, opens a
-###   suitability map or touches a kernel, and nothing here writes a table -
-###   it writes .png files and nothing else. 07's `redraw` switch is gone with
-###   the split: redrawing IS this script.
+###   SEPARATE FROM 07 (Anne Scharf: "take out the plots produced by 07 into an
+###   extra script so avoid any mixing up. these should be separate things").
+###   07 computes and writes rasters and tables; this script reads them and
+###   draws. Nothing here computes a surface, opens a suitability map or touches
+###   a kernel, and nothing here writes a table - it writes .png files and
+###   nothing else. There is no `redraw` switch: redrawing IS this
+###   script.
 ###
 ###   WHY THE SEPARATION IS WORTH A FILE. The community run is hours and the
 ###   figure is seconds, and the two were in one script with a switch between
@@ -49,9 +49,9 @@
 ###   cluster.
 ###
 ### Run from the project folder (E4W/), after 07:
-###   Rscript spillover/scripts/plot_07_community.R
-###   Rscript spillover/scripts/plot_07_community.R --sites=Donana
-###   Rscript spillover/scripts/plot_07_community.R --variants=kernel_hsm_viremia_abund
+###   Rscript spillover/scripts/08_plot_community.R
+###   Rscript spillover/scripts/08_plot_community.R --sites=Donana
+###   Rscript spillover/scripts/08_plot_community.R --variants=kernel_hsm_viremia_abund
 ###############################################################################
 
 suppressPackageStartupMessages({
@@ -63,8 +63,8 @@ suppressPackageStartupMessages({
 })
 
 # prob_lims_community, scale_fill_prob(), prob_fill_name(), hdr_window() and
-# fit_aspect() - the shared drawing furniture, so that 06, 07 and this script
-# cannot drift apart in their colours.
+# fit_aspect() - the shared drawing furniture, so that 06 and this script cannot
+# drift apart in their colours.
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 
@@ -122,10 +122,9 @@ cat(sprintf("drawing %d site(s) from %s\n", uniqueN(st$site), stats_file))
 # the furniture
 #
 # ONE FIXED colour scale over everything this script draws
-# (prob_lims_community, 2026-12-27). It is NOT 06's range: a community sum is
-# spread over millions of cells and never reaches as far down as one species'
-# faintest day, so it gets a shallower floor. Only the WINDOW comes from the
-# data.
+# (prob_lims_community). It is NOT 06's range: a community sum is spread over
+# millions of cells and never reaches as far down as one species' faintest day,
+# so it gets a shallower floor. Only the WINDOW comes from the data.
 
 common <- function(rl) {
   rl <- Filter(Negate(is.null), rl)
@@ -186,10 +185,9 @@ for (s in unique(st$site)) {
   }
   if (!nrow(have)) { warning("no variants to draw for ", s); next }
 
-  # THE BAR IS NAMED FOR THE ROWS THAT ARE DRAWN (2026-12-29): rows without a
-  # viraemic weight answer "where could any bird of this community be", the
-  # weighted ones "where could the virus be", and a figure may hold either or
-  # both.
+  # THE BAR IS NAMED FOR THE ROWS THAT ARE DRAWN: rows without a viraemic
+  # weight answer "where could any bird of this community be", the weighted
+  # ones "where could the virus be", and a figure may hold either or both.
   bar_name <- paste0(
     if (any(!have$use_epi))
       paste0(if (any(have$use_epi)) "unweighted rows: " else "",
@@ -202,7 +200,7 @@ for (s in unique(st$site)) {
   # A day on which nobody is infectious has an all-zero file, written on the
   # same grid; log10() turns those zeros into NA, so the panel comes out as an
   # empty map exactly the size of its neighbours - the honest picture of
-  # "nobody is infectious yet" (2026-12-27), and better than a hole.
+  # "nobody is infectious yet", and better than a hole.
   day_r <- lapply(have$variant, function(vr)
     lapply(seq_len(nd), function(d) {
       f <- file.path(site_dir, sprintf("%s_prob_day%d.tif", vr, d))
@@ -249,9 +247,9 @@ for (s in unique(st$site)) {
   g <- wrap_plots(rows, ncol = 1, guides = "collect") +
     plot_annotation(
       title = sprintf("%s - the whole community of the start pixel, day by day", s),
-      # THE CAPTION DESCRIBES THE ROWS THAT ARE THERE (2026-12-29) and the run
-      # that made them: a figure that counts rows nobody can see, or quotes a
-      # setting the run did not use, is worse than no caption.
+      # THE CAPTION DESCRIBES THE ROWS THAT ARE THERE and the run that made
+      # them: a figure that counts rows nobody can see, or quotes a setting the
+      # run did not use, is worse than no caption.
       subtitle = sprintf(paste0(
         "%d species at one pixel (%.4f, %.4f), %s | suitability set %s, month %02d",
         " | %d species left out (see community_species_dropped.csv)\n",

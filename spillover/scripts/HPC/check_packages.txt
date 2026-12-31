@@ -10,7 +10,7 @@ allocation, and tells you which of the three steps the container can run.
       need <- list(
         "07 (the community run)"      = c("data.table", "terra", "parallel",
                                           "stats", "utils", "codetools"),
-        "09 (urban arrival + figure)" = c("ggplot2", "patchwork", "tidyterra",
+        "10 (urban arrival + figure)" = c("ggplot2", "patchwork", "tidyterra",
                                           "ggspatial", "ggrepel", "scales",
                                           "viridisLite", "grDevices"),
         "02-05 (only if run here)"    = c("readxl"))
@@ -25,7 +25,7 @@ allocation, and tells you which of the three steps the container can run.
         }
       }
       cat("\nR ", R.version.string, "\n", sep = "")
-      cat(if (ok) "-> 07 and 09 can both run in this container\n" else
+      cat(if (ok) "-> 07 and 10 can both run in this container\n" else
                   "-> something is missing: see below\n")'
 
 HOW TO READ IT
@@ -34,8 +34,8 @@ HOW TO READ IT
   of them (stats, utils, codetools) are part of R itself. If data.table and
   terra are there, the community run can go.
 
-* The 09 block does not apply to the normal path: 09 runs at home, where all
-  of those packages are installed. It is here only for the day 09 is ever
+* The 10 block does not apply to the normal path: 10 runs at home, where all
+  of those packages are installed. It is here only for the day 10 is ever
   moved to Raven - there is no Slurm script for it any more.
 
 * The 02-05 block is readxl alone, and only matters if those steps are run on
@@ -43,7 +43,7 @@ HOW TO READ IT
 
 * 07 does NOT need ggplot2, patchwork or tidyterra. It loads them if they are
   there and says so if they are not (changed 2026-12-29): it has drawn nothing
-  since the figure moved to plot_07_community.R, and it only ever loaded them
+  since the figure moved to 08_plot_community.R, and it only ever loaded them
   because it sources 00_urban_functions.R, whose plotting functions are not
   called on this path.
 
@@ -85,7 +85,7 @@ every pkg:: in the files each step sources):
   00_urban_functions.R   data.table ggplot2 ggrepel ggspatial grDevices stats
                          terra tidyterra viridisLite
   07_community_spread.R  data.table parallel terra utils
-  09_urban_arrival_...R  data.table ggplot2 patchwork terra tidyterra
+  10_urban_arrival_...R  data.table ggplot2 patchwork terra tidyterra
 
 07 sources the first three files, which is why ggspatial and friends appear at
 all on its path - as function bodies that are never called.

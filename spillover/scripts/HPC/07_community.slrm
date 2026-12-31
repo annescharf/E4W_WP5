@@ -14,7 +14,7 @@
 
 # Step 07 on Raven: ONE ARRAY TASK PER SITE, uncapped, one variant.
 #
-# %1 IN THE ARRAY SPEC IS NOT DECORATION (2026-12-29, after an audit). The three
+# %1 IN THE ARRAY SPEC IS NOT DECORATION (2026-12-29). The three
 # tasks share five tables in out_dir - community_stats, _contribution,
 # _species_urban, _species_patch and _patches - and write_keyed() is a
 # read-modify-write with no lock: fread, drop this site's rows, fwrite. Two
@@ -53,14 +53,14 @@
 #
 # Submit from the folder that CONTAINS spillover/, which is where logging in
 # to Raven already puts you (/raven/u/anneks). See setup_raven.sh:
-#   bash spillover/scripts/raven/setup_raven.sh        # once
-#   sbatch --array=1 spillover/scripts/raven/07_community.slrm      # one site first
-#   sbatch --array=2-3%1 spillover/scripts/raven/07_community.slrm  # the rest, one
+#   bash spillover/scripts/HPC/setup_raven.sh        # once
+#   sbatch --array=1 spillover/scripts/HPC/07_community.slrm      # one site first
+#   sbatch --array=2-3%1 spillover/scripts/HPC/07_community.slrm  # the rest, one
 #                                                                   # at a time (%1!)
 #   sacct -j <jobid> -o JobID,Elapsed,TotalCPU,MaxRSS                # what it used
-# Or simply: sbatch spillover/scripts/raven/07_community.slrm - the %1 in the
+# Or simply: sbatch spillover/scripts/HPC/07_community.slrm - the %1 in the
 # array spec above already runs the three sites one after another.
-# The measuring step, 09, is NOT on Raven: it runs at home on the day rasters.
+# The measuring step, 10, is NOT on Raven: it runs at home on the day rasters.
 #
 # A task that ran out of time or memory can simply be resubmitted: --skip-done
 # passes over a site that already has its rows and its day rasters.
@@ -71,8 +71,8 @@ N_PROC=24
 # symlink to the Globus folder (setup_raven.sh). Apptainer mounts $HOME and the
 # working directory and NOTHING ELSE, so inside the container that symlink
 # points at a path that does not exist: every file.exists() is FALSE and 07
-# stops with "no species had a kernel fit" after one warning per species
-# (2026-12-29, the second failed attempt). --bind makes the folder visible.
+# stops with "no species had a kernel fit" after one warning per species.
+# --bind makes the folder visible.
 E4W_DATA="${E4W_DATA:-/nexus/posix0/MVPR-anenvi/E4Warning}"
 
 # The house pattern (aiwork/mpcdf_hpc-main, 05_apptainer_for_R.md and
@@ -113,8 +113,7 @@ srun "${APP[@]}" geospatial_latest_updated.sif \
             --skip-done
 rc=$?
 
-# THE EXIT STATUS HAS TO BE THE JOB'S (2026-12-29, audit). With a plain echo
-# last, sacct reports COMPLETED and --mail-type sends a success mail even when
-# R died - which is how two failed runs today still looked like successes.
+# THE EXIT STATUS HAS TO BE THE JOB'S. With a plain echo last, sacct reports
+# COMPLETED and --mail-type sends a success mail even when R died.
 echo "=== done $(date)  (exit $rc)"
 exit $rc

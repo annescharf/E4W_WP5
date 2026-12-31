@@ -1,12 +1,12 @@
 ### E4Warning
 ### Spillover
-### side - WHICH SPECIES, AND WHICH PIXEL: the show case of 10 at Donana
+### side - WHICH SPECIES, AND WHICH PIXEL: the show case of 11 at Donana
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   10_species_show_case_spread.R needs a list of species and a cell to
+###   11_species_show_case_spread.R needs a list of species and a cell to
 ###   disperse from (Anne Scharf, 2026-12-29). This script produces both, and
-###   writes them into the file 10 reads:
+###   writes them into the file 11 reads:
 ###     spillover/data/show_case_setup.csv
 ###
 ###   It is a SIDE script and not a numbered step: nothing in the chain reads
@@ -14,16 +14,11 @@
 ###   edited by hand afterwards. Run it to reproduce or revise the choice, not
 ###   as part of a run.
 ###
-###   ONE SET OF FOUR SINCE 2026-12-29 (Anne Scharf): Ardea alba, Turdus
-###   merula, Gallinago gallinago and Pernis apivorus - a mix of what the two
-###   sets of six held, first as five and then without Ardeola ralloides,
-###   which doubled Gallinago gallinago's role. The file holds that one block of rows and has no
-###   `species_set` column any more, and 10 needs no --species-set=.
-###   PERNIS APIVORUS is kept although it is at one pixel of the 1 658, and is
-###   EXEMPT from the co-occurrence test (`require_present = FALSE`), so the
-###   pixel is chosen by the other three. That costs nothing in 10, where the
-###   show-case abundances are invented; it would matter in 07, which is the
-###   script that measures a real community.
+###   ONE SET OF FOUR (Anne Scharf, 2026-12-29): Ardea alba, Turdus merula,
+###   Gallinago gallinago and Calidris canutus, one block of rows with no
+###   `species_set` column, so 11 needs no --species-set=. All four have to be
+###   AT the pixel: 11 gives them the REAL eBird index, and an index that is
+###   zero is a bird that is not there (Anne Scharf, 2026-12-30).
 ###   THE SET HAS NO LONG-STEP SPECIES: two medium-step birds and two
 ###   heavy-tailed ones, one of each roost fidelity, so the figures contrast
 ###   tail weight rather than daily distance and each of the four roles is
@@ -42,8 +37,8 @@
 ###   2. THE PIXEL. Every 1 km cell whose centre lies inside the Ramsar polygon
 ###      of Donana (site 234) is tested with the four-source rule of
 ###      05_start_pixels.R - a fitted kernel, WNV infection parameters,
-###      suitability > 0 and a weekly eBird index > 0 - for each week of
-###      June-August. The cells where ALL REQUIRED species of the set pass at
+###      suitability > 0 and a weekly eBird index > 0 - for each week of the
+###      season (June-September). The cells where ALL REQUIRED species pass at
 ###      once AND THAT HOLD SOME PROBA WATER are the candidates - the model is
 ###      about a wetland pixel, so a dry cell is no candidate however many
 ###      species are at it. Among them the most weeks wins, then the highest
@@ -55,25 +50,21 @@
 ###   pixels, about twice the hand-drawn polygon). The pixel this script picks
 ###   is then REQUIRED to lie inside the hand-drawn polygon as well, so the show
 ###   case sits inside the area the rest of the chain runs on (assistant
-###   default, 2026-12-29: it used to be only a warning, and the set that
-###   replaced the two sets of six is the first whose best cell by weeks and
-###   water lies outside).
+###   default, 2026-12-29).
 ###
-###   WHAT IT FOUND on 2026-12-29 (2023 suitability maps, 2023 eBird epoch):
+###   WHAT IT FOUND (2023 suitability maps, 2023 eBird epoch, measured
+###   2026-12-29 over June-August):
 ###     - 53 of the 83 species with all four sources pass somewhere in the
-###       polygon in June-August. That is the same 53 as the equivalents
-###       document, so the pool is reproduced exactly.
-###     - PERNIS APIVORUS has an abundance index > 0 in ONE pixel of the 1 658,
-###       in 6 pixel-weeks of the 21 554. The honey buzzard is not at Donana in
-###       the breeding season, which is why it is exempt from the test rather
-###       than able to pass it; it is in the set for its movement type.
-###     - The other three are common in the polygon - 1 042 to 1 175 pixels
-###       each - so the pixel is chosen among many.
+###       polygon. That is the same 53 as the equivalents document, so the pool
+###       is reproduced exactly.
+###     - Ardea alba, Turdus merula and Gallinago gallinago are common in the
+###       polygon - 1 042 to 1 175 pixels each - and Calidris canutus is in
+###       224 of them, so the pixel is chosen among many.
 ###     - The winner is printed by the run and written into the CSV.
 ###
-###   WHAT IT DOES NOT DO: it does not choose the week 10 runs on beyond writing
+###   WHAT IT DOES NOT DO: it does not choose the week 11 runs on beyond writing
 ###   the first of the four into the CSV, and it does not touch 05's own start
-###   pixels. 05 still chooses the pixel the REST of the chain uses (06-09), and
+###   pixels. 05 still chooses the pixel the REST of the chain uses (06-10), and
 ###   that pixel is a different one - it lies outside the Ramsar polygon
 ###   altogether. The show case is deliberately its own place: see
 ###   docs/show_case_donana.md.
@@ -88,9 +79,10 @@
 ###           spillover/results/species_names/species_names.csv              (02)
 ###           spillover/results/epidemiology/wnv_epi_parameters_kernel_species.csv (03)
 ###           spillover/results/kernels/kernels_ranges.csv                   (04)
-###   Output: spillover/data/show_case_setup.csv       what 10 reads (unless
+###   Output: spillover/data/show_case_setup.csv       what 11 reads (unless
 ###             --no-write: then it only reports what it would have written).
-###             One row per species: site, lon, lat, cell, week, species, role
+###             One row per species: site, lon, lat, cell, week, species,
+###             role, note
 ###           spillover/results/checks/donana_show_case_pool.csv
 ###             the 53, with movement class, fidelity and how much of the
 ###             polygon each covers
@@ -99,7 +91,7 @@
 ###             many of the required ones, and which are missing
 ###
 ###   Options:
-###     --months=6:8      the season
+###     --months=6:9      the season
 ###     --hsm-set=2023    which set of suitability maps
 ###     --abundance-year=2023
 ###     --allow-outside   let the pixel lie outside sample_areas.gpkg (by
@@ -107,8 +99,8 @@
 ###                       polygon are candidates)
 ###     --no-write        report only; do not touch show_case_setup.csv
 ###
-### HPC: No. About five minutes: 83 species x 3 suitability maps and 13 weekly
-###      layers, read at 1 658 points each.
+### HPC: No. About five minutes: 83 species x one suitability map per month of
+###      the season and one layer per week of it, read at 1 658 points each.
 ###
 ### Run from the project folder (E4W/), after 02, 03 and 04:
 ###   Rscript spillover/scripts/side_donana_show_case_pixel.R
@@ -134,9 +126,8 @@ ranges_file   <- file.path("spillover", "results", "kernels", "kernels_ranges.cs
 setup_file    <- file.path("spillover", "data", "show_case_setup.csv")
 check_dir     <- file.path("spillover", "results", "checks")
 
-# THE FIVE SPECIES OF THE SHOW CASE (Anne Scharf, 2026-12-29), replacing the
-# two sets of six that were tried earlier the same day. They are named here,
-# not searched for; the script measures them and finds their pixel.
+# THE FOUR SPECIES OF THE SHOW CASE (Anne Scharf, 2026-12-29). They are named
+# here, not searched for; the script measures them and finds their pixel.
 #
 #   `role` is the movement class and the roost fidelity, as the pool below
 #   measures them: class from the daily-step statistics of 04
@@ -148,20 +139,15 @@ check_dir     <- file.path("spillover", "results", "checks")
 #   THERE IS NO LONG-STEP SPECIES in the set: it is two medium-step birds,
 #   one of each roost fidelity, and two heavy-tailed ones, likewise. So the
 #   figures contrast the WEIGHT OF THE TAIL against an ordinary day, not the
-#   length of an ordinary day. Ardeola ralloides was a fifth species until
-#   2026-12-29 and shared the role "heavy tail, high fidelity" with Gallinago
-#   gallinago (spread 306 against 1 926); Anne Scharf dropped it, so each role
-#   is now filled once.
+#   length of an ordinary day. Each role is filled once: Ardeola ralloides was
+#   dropped (Anne Scharf, 2026-12-29) because it shared "heavy tail, high
+#   fidelity" with Gallinago gallinago (spread 306 against 1 926).
 #
 # `require_present` is what the pixel search demands: a species with FALSE is
-# still flown, it just does not have to be at the pixel. PERNIS APIVORUS is
-# the one: it has an abundance index > 0 in a single pixel of the 1 658, so no
-# cell can hold it together with the rest, and it is kept for its movement
-# type. The show-case abundances of 10 are invented, so this costs nothing
-# there; 07 is the script that measures a real community.
-# CHANGED 2026-12-30 (Anne Scharf): the show case now uses the REAL eBird
-# index, so every species of the set has to be AT the pixel - an invented
-# abundance could be given to a bird that is not there, a real one cannot.
+# still flown, it just does not have to be at the pixel. ALL FOUR ARE TRUE
+# (Anne Scharf, 2026-12-30): the show case runs on the REAL eBird index, and a
+# bird that is not there cannot carry one - an invented abundance could have
+# been given to it, a real one cannot.
 # PERNIS APIVORUS WAS DROPPED for that reason: it has an index above zero in 1
 # of the 1 658 polygon cells, in six weeks of 2023, and never in a cell where
 # the other three are, so no pixel of Donana holds all four in any week of the
@@ -186,11 +172,11 @@ med_step_range  <- c(2, 5)
   hit <- grep(sprintf("^--%s=", name), .args, value = TRUE)
   if (length(hit)) sub(sprintf("^--%s=", name), "", hit[length(hit)]) else default
 }
-# June-September since 2026-12-30: the knot is a passage migrant and the week
-# in which all four are together is in the second half of the summer. Anne
-# Scharf allowed any week of the year for the show case ("it is just a show
-# case"); the season is kept to the transmission season because a WNV outbreak
-# in a winter week would be odd for no gain. --months=1:12 widens it.
+# June-September (Anne Scharf, 2026-12-30): the knot is a passage migrant and
+# the week in which all four are together is in the second half of the summer.
+# Anne Scharf allowed any week of the year ("it is just a show case"); the
+# season is kept to the transmission season because a WNV outbreak in a winter
+# week would be odd for no gain. --months=1:12 widens it.
 season <- .arg("months", "6:9")
 months <- sort(unique(as.integer(unlist(lapply(
   strsplit(season, ",", fixed = TRUE)[[1]],
@@ -404,13 +390,11 @@ full <- full[!is.na(wet_share_pct) & wet_share_pct > 0]
 if (!nrow(full)) stop("the required species are together only at cells with no ",
                       "PROBA water")
 # AND IT IS INSIDE THE HAND-DRAWN DONANA POLYGON (assistant default,
-# 2026-12-29). This used to be a warning: both sets of six happened to win at
-# a cell inside sample_areas.gpkg, so nothing ever tested it, and the set of
-# set wins at 20224223, which is in the Ramsar polygon but not in the
-# hand-drawn one. The show case is compared with 06-09 throughout, and those
-# run on sample_areas.gpkg, so a show case outside it would be a different
-# place drawn on the same page. Overrule with --allow-outside if the Ramsar
-# polygon is the area wanted.
+# 2026-12-29). The best cell by weeks and water can lie in the Ramsar polygon
+# and outside the hand-drawn one; the show case is compared with 06-10
+# throughout, and those run on sample_areas.gpkg, so a show case outside it
+# would be a different place drawn on the same page. Overrule with
+# --allow-outside if the Ramsar polygon is the area wanted.
 if (!"--allow-outside" %in% .args) {
   inside <- full[isTRUE(in_sample_area) | in_sample_area %in% TRUE]
   if (!nrow(inside))
@@ -437,10 +421,11 @@ cat(sprintf("\nchosen: cell %d at %.6f / %.6f, water %g %%, %d weeks from %s%s\n
               ", OUTSIDE sample_areas.gpkg"))
 if (!isTRUE(win$in_sample_area))
   warning("the winning cell is not inside the hand-drawn Donana polygon - the ",
-          "show case would then sit outside the area 06-09 run on")
+          "show case would then sit outside the area 06-10 run on")
 
-# the note column is for the reader of the CSV: why a bird that is not at the
-# pixel is in the set
+# the note column is for the reader of the CSV: why a species exempt from the
+# pixel test (require_present = FALSE) is in the set; empty while all four are
+# required
 px_used <- vapply(picked_sp, function(x) {
   q <- pool[species == x, pixels]; if (length(q)) as.integer(q) else 0L }, 0L)
 note <- rep("", nrow(chosen))
@@ -452,7 +437,7 @@ out <- data.table(site = "Donana", lon = round(win$lon, 6), lat = round(win$lat,
                   species = picked_sp, role = chosen$role, note = note)
 
 #-------------------------------------------------------------------------------
-# Write what 10 reads: one block of rows, no species_set column
+# Write what 11 reads: one block of rows, no species_set column
 
 fwrite(per, file.path(check_dir, "donana_show_case_pixels.csv"))
 if (do_write) {
@@ -462,4 +447,4 @@ if (do_write) {
   cat("\n--no-write: this is what would have gone into ", setup_file, "\n", sep = "")
 }
 print(out)
-cat("\n10 reads it as it stands: Rscript spillover/scripts/10_species_show_case_spread.R\n")
+cat("\n11 reads it as it stands: Rscript spillover/scripts/11_species_show_case_spread.R\n")

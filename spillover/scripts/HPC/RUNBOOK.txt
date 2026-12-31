@@ -14,8 +14,8 @@ your PC. Nothing here writes into the Globus data folder.
   data     /nexus/posix0/MVPR-anenvi/E4Warning  (not copied - linked in step 2)
   jump     ssh -J anneks@gate.mpcdf.mpg.de anneks@raven.mpcdf.mpg.de
 
-ONLY 07 RUNS ON RAVEN (Anne Scharf, 2026-12-29: "given that script 9 is very
-fast I will run it locally"). 09 reads 07's day rasters and takes minutes, so
+ONLY 07 RUNS ON RAVEN (Anne Scharf, 2026-12-29: "given that script 9 [now 10] is very
+fast I will run it locally"). 10 reads 07's day rasters and takes minutes, so
 it stays at home, and there is no Slurm script for it here any more - the one
 that existed was deleted the same day, unused, so that nothing in this folder
 suggests a step that does not happen.
@@ -72,7 +72,7 @@ Then, in a terminal on your PC:
 
 44 MB in all, nearly all of it results/urban - the two GHSL layers. 07 reads
 those itself, to measure each species per settlement class and per town; it is
-NOT only 09 that needs them, which is what I got wrong on 2026-12-29 and what
+NOT only 10 that needs them, which is what I got wrong on 2026-12-29 and what
 cost that evening's run its community_species_urban.csv,
 community_species_patch.csv and community_patches.csv. Their absence is a
 warning, not an error, so the run looked like a success.
@@ -87,7 +87,7 @@ spillover/results/start_pixels and not as bare start_pixels.
 STEP 2 - LINK THE DATA AND CHECK THE INPUTS                  (on Raven, ~1 min)
 ------------------------------------------------------------------------------
   module load apptainer/1.5.2
-  bash spillover/scripts/raven/setup_raven.sh
+  bash spillover/scripts/HPC/setup_raven.sh
 
 The module load first is not optional: without it the script cannot run its
 last and most important check and prints "skipped" instead of ok/BROKEN.
@@ -123,11 +123,11 @@ STEP 3 - CHECK THE CONTAINER                              (on Raven, ~1 min)
           as.character(utils::packageVersion(p)) else "MISSING"))'
 
 Those three are all 07 needs - it has drawn nothing since the figure moved to
-plot_07_community.R, and since 2026-12-29 it loads the plotting packages only
+08_plot_community.R, and since 2026-12-29 it loads the plotting packages only
 if they happen to be there. If the three are ok, the run can go.
 
 check_packages.txt has the longer version, including the drawing packages (for
-the day 09 is run here too) and what to do about a missing one: a personal
+the day 10 is run here too) and what to do about a missing one: a personal
 library reached with --bind and --env (an export does not survive
 --cleanenv), never an install into the shared container.
 
@@ -142,7 +142,7 @@ STEP 4 - RUN IT                            (on Raven; 45-90 min for the three)
   # seconds, with exit 0 (2026-12-29, audit).
   mv spillover/results/community spillover/results/community_old   # if it exists
 
-  sbatch spillover/scripts/raven/07_community.slrm
+  sbatch spillover/scripts/HPC/07_community.slrm
 
 That one line is the whole run: the script carries --array=1-3%1, so Slurm
 takes the three sites from start_pixels_chosen.csv and runs them ONE AFTER
@@ -167,12 +167,12 @@ A site killed for time or memory is resubmitted with the same command:
 
 To do a single site instead - the first run of something new, say:
 
-  sbatch --array=1 spillover/scripts/raven/07_community.slrm       # Haringvliet
-  sbatch --array=2-3%1 spillover/scripts/raven/07_community.slrm   # then the rest
+  sbatch --array=1 spillover/scripts/HPC/07_community.slrm       # Haringvliet
+  sbatch --array=2-3%1 spillover/scripts/HPC/07_community.slrm   # then the rest
 
 Keep the %1 in any array you submit.
 
-That is the whole of the Raven side: 09 is step 6, at home.
+That is the whole of the Raven side: 10 is step 6, at home.
 
 
 BEFORE YOU FETCH: THREE CHECKS THAT CATCH A SILENT LOSS      (on Raven, 1 min)
@@ -242,22 +242,22 @@ variants are in transfer.txt.
 STEP 6 - MEASURE AND DRAW, AT HOME                        (on your PC, minutes)
 ------------------------------------------------------------------------------
   cd /srv/aiwork/E4W
-  Rscript spillover/scripts/09_urban_arrival_community.R
-  Rscript spillover/scripts/plot_07_community.R
+  Rscript spillover/scripts/10_urban_arrival_community.R
+  Rscript spillover/scripts/08_plot_community.R
   Rscript overleaf_scripts/fig_spillover_urban_arrival.R
 
-09 is the one that MEASURES - the three settlement classes, the people, the
+10 is the one that MEASURES - the three settlement classes, the people, the
 towns - and it is also what writes urban_town_probability.csv and
 urban_zone_probability.csv, which panels C and E of the deliverable figure are
 built from. It needs what step 5 brought back (the day rasters of each site)
 plus what is already here (the GHSL layers under results/urban and the
 gazetteer). 07 has measured its own per-species versions of the same thing on
 Raven - that is what community_species_urban.csv and
-community_species_patch.csv are - and 09 is what turns them into the
+community_species_patch.csv are - and 10 is what turns them into the
 probabilities the figure draws.
 
 Afterwards, a colour or a label can be changed as often as you like with
-  Rscript spillover/scripts/09_urban_arrival_community.R redraw
+  Rscript spillover/scripts/10_urban_arrival_community.R redraw
 which computes nothing and re-reads its own tables and caches.
 
 

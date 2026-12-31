@@ -16,9 +16,7 @@
 ### the two side by side with their ratio, which is the only way to see that two
 ### maps that look identical on a log scale are a factor of two apart.
 ###
-### WHAT THE TWO SURFACES ARE, EXACTLY (corrected 2026-12-28 after an external
-### review; they used to be called "the two Frechet bounds", which is wrong for
-### one of them):
+### WHAT THE TWO SURFACES ARE, EXACTLY - they are not both Frechet bounds:
 ###   max_s q_s            the COMONOTONE LOWER BOUND. This one IS the Frechet
 ###                        lower bound on a union: the truth cannot be below it,
 ###                        whatever the dependence.
@@ -32,21 +30,17 @@
 ### min(1, sum_s q_s) is deliberately not drawn: with 27 species it saturates at
 ### 1 over most reached cells and brackets nothing.
 ###
-### THE COLOURS ARE 07's, not this script's (2026-12-28). The two bound maps are
-### community probability surfaces, so they take prob_lims_community (10^-6 .. 1)
-### and magma reversed, exactly as scale_fill_prob() builds it, and a panel here
-### can be laid beside a panel of 07 or 09. The RATIO panel is deliberately
-### another palette: it is a dimensionless 0-1 fraction, not a probability, and
-### painting it in the probability colours would invite reading it as one.
+### THE COLOURS ARE 07's, not this script's, so a panel here can be laid beside
+### a panel of 07 or 10; the reason is at `prob_cols` below.
 ###
-### Needs: 07 to have run at this site, at a version that writes the envelope
-###        rasters (2026-12-28 or later).
+### Needs: 07 to have run at this site; it writes the envelope rasters.
 ###
 ### Run from the project folder (E4W/):
 ###   Rscript spillover/scripts/side_check_bounds.R
 ###   Rscript spillover/scripts/side_check_bounds.R --site=Haringvliet --variant=kernel_hsm
 ###
-### Writes: results/checks/envelope_bounds/envelope_bounds_{site}.png and .csv
+### Writes: results/checks/envelope_bounds/envelope_bounds_{site}__{variant}.png
+###         and .csv
 ###         - the figure the briefing in docs/question_species_dependence.md
 ###         embeds.
 
@@ -95,15 +89,14 @@ if (!all(file.exists(need)))
   stop("no envelope rasters for variant '", VR, "' at ", site,
        " - run 07 again (they exist only from 2026-12-28)")
 
-# THE VARIANT IS IN THE FILENAME (fixed 2026-12-28 after an external review).
-# Until today both outputs were named envelope_bounds_{site} alone, so a run
-# with --variant=kernel_hsm overwrote the kernel_hsm_viremia_abund one and only
-# the last run survived. The 0.31 ratio quoted for the kernel+habitat chain in
-# three documents had been overwritten this way and could not be checked.
+# THE VARIANT IS IN THE FILENAME. Named envelope_bounds_{site}
+# alone, a run with --variant=kernel_hsm overwrites the
+# kernel_hsm_viremia_abund one and only the last run survives, so a ratio
+# quoted for one chain can no longer be checked.
 stem <- sprintf("envelope_bounds_%s__%s", gsub("[^A-Za-z0-9]+", "_", site), VR)
-# THE LAYOUT FOLLOWS --days= (fixed 2026-12-28). It used to be hard-wired to a
-# 3x3 grid plus a strip, so --days=2,3 put the density panel in a map slot and a
-# fourth day fell off the figure altogether, while the option was advertised.
+# THE LAYOUT FOLLOWS --days=. Hard-wired to a 3x3 grid plus a
+# strip, --days=2,3 would put the density panel in a map slot and a fourth day
+# would fall off the figure altogether, while the option is advertised.
 nd_p <- length(DAYS)
 png(file.path(out, paste0(stem, ".png")),
     width = 1800, height = 580 * nd_p + 180, res = 130)
@@ -131,8 +124,7 @@ for (day in DAYS) {
     # ratio_min and ratio_max are recorded because the QUANTILES cannot
     # support a statement about the extremes, and one was being made from them:
     # "there is not one cell where the two come within 10 % of each other" is a
-    # claim about the MAXIMUM, which was never written out (added 2026-12-28
-    # after an external review). With these, that sentence is checkable.
+    # claim about the MAXIMUM. With these, that sentence is checkable.
     ratio_min = round(min(vl[ok]/vh[ok]), 3),
     ratio_q10 = round(quantile(vl[ok]/vh[ok], .10), 3),
     ratio_median = round(median(vl[ok]/vh[ok]), 3),

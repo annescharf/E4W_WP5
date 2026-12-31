@@ -26,13 +26,13 @@
 ###                        daily epidemiological weight W(s,d) = P(s) I(s) f(s,d)
 ###                        from details_table.txt. Habitat plays no part.
 ###     4 "kernel_hsm_viremia"  variant 2 under the same weight: everything the
-###                        model has. Added 2026-12-26 - with 1, 2 and 3 beside
-###                        it a reader can see what each data set contributes
-###                        and what the two together do.
+###                        model has. With 1, 2 and 3 beside it a reader can
+###                        see what each data set contributes and what the
+###                        two together do.
 ###   Variants 3 and 4 are 1 and 2 rescaled by the same daily scalar, so TWO
 ###   CHAINS are run per species, not four, and 1 vs 2 and 3 vs 4 differ by
 ###   habitat alone while 1 vs 3 and 2 vs 4 differ by viraemia alone.
-###   UNITS. Every variant is written TWICE since 2026-12-28:
+###   UNITS. Every variant is written TWICE:
 ###     {variant}_reach_day{d}.tif  variants 1-2 the probability p_d, variants
 ###                        3-4 that probability times W = P I f, which is an
 ###                        expected number of infectious bird-days
@@ -45,9 +45,9 @@
 ###   two panels can be read against each other. The bird-days surfaces are
 ###   kept: I(s) = AUC excess / D is a mean excess viraemia, which belongs in a
 ###   force-of-infection quantity and not in a presence probability, and the two
-###   differ by that constant alone. The FIXED range prob_lims_species
-###   (2026-12-27) means the same colour is the same number in every figure of
-###   this script - across days, species and sites. 07's community surfaces have
+###   differ by that constant alone. The FIXED range prob_lims_species means
+###   the same colour is the same number in every figure of this script -
+###   across days, species and sites. 07's community surfaces have
 ###   their own range, prob_lims_community.
 ###
 ###   THE TWO LEVELS OF A DAY (kernel developer, 2026-12-16; the `sl_` fits are a
@@ -71,10 +71,10 @@
 ###     prob surface     variants 3-4 only: p_d * P(s) * f(s,d), the chance that
 ###                      the bird is in that cell on that day AND is infectious
 ###                      that day. Exact - two facts about one bird - and the
-###                      surface the figures colour (2026-12-28). It does NOT
-###                      sum to 1: P f <= 1 is the share of the day the bird can
-###                      infect a mosquito at all, so the missing mass is the
-###                      chance that nothing infectious is anywhere.
+###                      surface the figures colour. It does NOT sum to 1:
+###                      P f <= 1 is the share of the day the bird can infect a
+###                      mosquito at all, so the missing mass is the chance
+###                      that nothing infectious is anywhere.
 ###     cumulative       variants 1-2: 1 - prod_d (1 - p_d), the chance the cell
 ###                      was reached on ANY day of the window. That treats the
 ###                      days as independent, which they are not (one bird, one
@@ -141,10 +141,9 @@
 ###                    by it. If the date falls outside 05's week the script says
 ###                    so and keeps going, because the SPECIES LIST was chosen
 ###                    for that week's abundance and no longer matches.
-###     hsm_set        the suitability maps' set, "2023" since 2026-12-28 - a
-###                    set name, not a year of observation. --hsm-set=
-###                    overrides it, --hsm-month= pins
-###                    the month against the date.
+###     hsm_set        the suitability maps' set, "2023" - a set name, not a
+###                    year of observation. --hsm-set= overrides it,
+###                    --hsm-month= pins the month against the date.
 ###     abundance_year the eBird layers' epoch, 2023. THIS script never opens
 ###                    them; 05 does, and 05 takes --abundance-year=.
 ###                    It is written into run_settings.csv all the same, because
@@ -167,15 +166,17 @@
 ###   Output: into spillover/results/spread/{site}__{start tag}/
 ###             {species}/{variant}_{roost|reach}_day{d}.tif
 ###             {species}/{variant}_prob_day{d}.tif   the viraemic variants as
-###               a probability, p_d * P * f - what the maps colour (2026-12-28)
+###               a probability, p_d * P * f - what the maps colour
 ###             {species}/{variant}_cumulative.tif
+###             {species}/{variant}_cumulative_prob.tif  1 - prod_d (1 - p_d P f)
 ###             {species}/start_day0.tif
 ###             run_settings.csv       what this folder was made with
 ###           and into spillover/results/spread/
 ###             spread_stats.csv       one row per site, species, variant and day
 ###             chain_checks.csv       the assertions above and their result
-###             {site}__{species}_maps.png     the four variants day by day, plus
-###                                    a fifth row: variant 4 zoomed to its 99 %
+###             {site}__{species}_maps.png     the four variants day by day, a
+###                                    fifth row: variant 4 zoomed to its 99 %,
+###                                    and a cumulative row (question 7.20)
 ###             {site}__{species}_roost.png    where each day starts from
 ###             spread_curves.png      how far the probability has got, by day
 ###           The START TAG is in the path because the pixel can change: 05 run
@@ -187,7 +188,7 @@
 ###     --date=2023-08-30     the date of the detection: its month picks the
 ###                           suitability maps, and it labels the figures
 ###     --hsm-set=2023        which set of suitability maps ("the HSM year"),
-###                           2023 since 2026-12-28 and the only one wanted
+###                           2023, the only set wanted
 ###     --hsm-month=8         pin the map month instead of taking it from the date
 ###     --sites=Donana        only these sites (comma separated)
 ###     --species=Anas platyrhynchos,Ciconia ciconia   only these species
@@ -204,7 +205,7 @@
 ###      millions of cells) - check kernels_ranges.csv before adding one, and ask
 ###      before running the whole community this way.
 ###
-### Run from the project folder (E4W/), last: after 02, 03, 04 and 05:
+### Run from the project folder (E4W/), after 02, 03, 04 and 05:
 ###   Rscript spillover/scripts/06_species_spread.R
 ###   Rscript spillover/scripts/06_species_spread.R --date=2021-07-15 --sites=Donana
 ###   Rscript spillover/scripts/06_species_spread.R --sites=Donana --no-figure
@@ -236,10 +237,6 @@ ranges_file <- file.path("spillover", "results", "kernels", "kernels_ranges.csv"
 eu_file     <- file.path("spillover", "data", "europe", "Europe.gpkg")
 out_dir     <- file.path("spillover", "results", "spread")
 
-# WHICH SPECIES, per site. Kernel spelling (the folder names of data/kernels),
-# which is also what 05 writes in its `species` column. Each must be one of the
-# species 05 found at that site's pixel, or the script stops and says so.
-# Chosen 2026-12-25 to span the two axes of the chain - see the header.
 # The four variants, in the order they are written, measured and drawn. Each
 # adds one data set to the one before it, so a reader can see what each brings:
 #   1 kernel                movement alone
@@ -250,6 +247,10 @@ out_dir     <- file.path("spillover", "results", "spread")
 # scalar - so the four variants are two chains, not four.
 variants <- c("kernel", "kernel_hsm", "kernel_viremia", "kernel_hsm_viremia")
 
+# WHICH SPECIES, per site. Kernel spelling (the folder names of data/kernels),
+# which is also what 05 writes in its `species` column. Each must be one of the
+# species 05 found at that site's pixel, or the script stops and says so.
+#
 # TWO SPECIES PER SITE, one of MEDIUM and one of LONG daily step (Anne Scharf,
 # 2026-12-26). Chosen by a rule against 04_kernel_steps.R's table, not by eye,
 # over the species 05 found at that site's own pixel:
@@ -447,16 +448,16 @@ print(dcast(epi_tab, species + latent_days + infectious_days + n_days ~ day,
 # rather than from a distance raster: the grids run to millions of cells and the
 # quantile only needs the distances of the cells that hold probability.
 
-# spread_stats(), stat_names_for() and na_stats() moved into
-# 00_kernel_functions.R on 2026-12-27, when 07 began measuring the community
-# surfaces: one definition, so the two scripts cannot drift apart.
+# spread_stats(), stat_names_for() and na_stats() live in 00_kernel_functions.R:
+# one definition, so this script and 07 cannot drift apart in how they measure a
+# community surface.
 
 # The smallest area holding `q` of a surface - the map form of area_q*. Coarsened
 # first when the raster is large: polygonising rings off a 10-million-cell raster
 # is what kills a figure, and summing cells into coarser ones keeps the MASS
 # exact - only the ring becomes blockier.
-# hdr_polys(), fit_aspect() and hdr_window() moved into 00_kernel_functions.R
-# on 2026-12-27, when 07's figure gained the same zoom row.
+# hdr_polys(), fit_aspect() and hdr_window() are in 00_kernel_functions.R, so
+# the community figure (08) can draw the same zoom row from them.
 
 #-------------------------------------------------------------------------------
 # One species at one site
@@ -468,13 +469,13 @@ sp_dir   <- function(i) file.path(site_dir(i), tag(todo$species[i]))
 ras_file <- function(i, variant, kind, d)
   file.path(sp_dir(i), sprintf("%s_%s_day%d.tif", variant, kind, d))
 cum_file <- function(i, variant) file.path(sp_dir(i), sprintf("%s_cumulative.tif", variant))
-# the cumulative PROBABILITY, added 2026-12-28 for the figure row of open
-# question 7.20: 1 - prod_d (1 - p_d * P * f), drawable beside the day panels
+# the cumulative PROBABILITY, for the figure row of open question 7.20:
+# 1 - prod_d (1 - p_d * P * f), drawable beside the day panels
 cum_prob_file <- function(i, variant)
   file.path(sp_dir(i), sprintf("%s_cumulative_prob.tif", variant))
 
-# cell_km() and R_earth_km moved into 00_kernel_functions.R on 2026-12-27, when
-# 07 needed the same latitude correction - see THE LATITUDE CAVEAT above.
+# cell_km() and R_earth_km are in 00_kernel_functions.R, shared with 07, which
+# needs the same latitude correction - see THE LATITUDE CAVEAT above.
 
 # everything about a species that does not depend on the chain having run
 species_case <- function(i) {
@@ -496,7 +497,7 @@ species_case <- function(i) {
        nd = epi_tab[species == sp, n_days[1]],
        w_d = epi_tab[species == sp][order(day), weight],
        # the probability weight Wp = P * f, without the intensity I: what the
-       # drawn surfaces are scaled by (2026-12-28). See 00_settings.R.
+       # drawn surfaces are scaled by. See 00_settings.R.
        w_p = epi_tab[species == sp][order(day), weight_prob],
        month = todo$month[i], week = todo$week[i], date = todo$date[i],
        ebird = todo$species_ebird_2024[i])
@@ -563,7 +564,7 @@ run_one <- function(i, cs) {
     # THE ROOST ADVANCES WHENEVER THE ROOST STEP SUCCEEDED, even if the read-out
     # did not: the read-out is a dead end, and holding R_h back because of it
     # would convolve day d+1 from day d-1's roost while the labels keep counting
-    # up - the habitat chain would silently run a day behind (fixed 2026-12-27).
+    # up - the habitat chain would silently run a day behind.
     if (!is.null(oh)) {
       R_h <- oh$W; names(R_h) <- sprintf("roost_day%d", d)
       writeRaster(R_h, ras_file(i, "kernel_hsm", "roost", d), overwrite = TRUE)
@@ -604,9 +605,9 @@ run_one <- function(i, cs) {
 
     # the roost the day ENDS on, per chain: variant 1 and 3 ride the kernel-only
     # roost, variants 2 and 4 the habitat roost. Writing variant 1's roost
-    # distances and losses into the habitat rows (as this did until 2026-12-27)
-    # made the columns byte-identical across variants and invited the reading
-    # that habitat costs the same mass - it does not.
+    # distances and losses into the habitat rows would make the columns
+    # byte-identical across variants and invite the reading that habitat costs
+    # the same mass - it does not.
     rst_k <- spread_stats(W = R_k, centre_xy = cs$centre, qs = stat_qs)
     rst_h <- if (is.null(oh)) NULL else
       spread_stats(W = R_h, centre_xy = cs$centre, qs = stat_qs)
@@ -625,7 +626,7 @@ run_one <- function(i, cs) {
         roost_q50_km = rst$dist_q50_km, roost_q90_km = rst$dist_q90_km,
         roost_q99_km = rst$dist_q99_km, roost_cells = rst$n_cells,
         epi_weight = if (grepl("viremia", vr)) cs$w_d[d] else NA_real_,
-        # the weight the MAPS are drawn with, P * f (2026-12-28): epi_weight
+        # the weight the MAPS are drawn with, P * f: epi_weight
         # divided by this species' intensity I, and the factor that turns a
         # bird-days surface into a probability one
         epi_weight_prob = if (grepl("viremia", vr)) cs$w_p[d] else NA_real_,
@@ -642,18 +643,17 @@ run_one <- function(i, cs) {
           else ro$mass_below_min_p + re$mass_below_min_p,
         mass_unreachable_roost = if (hab && !is.null(oh)) oh$mass_unreachable else NA_real_,
         mass_unreachable_reach = if (hab && !is.null(eh)) eh$mass_unreachable else NA_real_,
-        # WHERE THE LOST MASS WENT, and the COMPOUNDED total (2026-12-28,
-        # questions 7.11 and 7.14). mass_off_map is the share of the day's
-        # mass that landed beyond the EXTENT of the suitability maps - for
-        # Doñana that edge is Morocco, 210 km south, not sea - and
-        # mass_no_suit the share that landed inside the modelled area on a cell
-        # with no suitability value (sea, or out of this species' range).
-        # Both are pushed back inland by the renormalisation; now they are
-        # visible. Being pushed back inland is NOT a loss - the day's surface
-        # still sums to 1 - so their sum is reported as
-        # mass_redistributed_day, and mass_kept_day counts only the two real
-        # leaks (nowhere suitable to go, and the numerical floor). Corrected
-        # 2026-12-28 after an external review; see 00_kernel_functions.R.
+        # WHERE THE LOST MASS WENT, and the COMPOUNDED total (questions 7.11
+        # and 7.14). mass_off_map is the share of the day's mass that landed
+        # beyond the EXTENT of the suitability maps - for Doñana that edge is
+        # Morocco, 210 km south, not sea - and mass_no_suit the share that
+        # landed inside the modelled area on a cell with no suitability value
+        # (sea, or out of this species' range).
+        # Both are pushed back inland by the renormalisation, and both are
+        # reported. Being pushed back inland is NOT a loss - the day's surface
+        # still sums to 1 - so their sum is reported as mass_redistributed_day,
+        # and mass_kept_day counts only the two real leaks (nowhere suitable to
+        # go, and the numerical floor); see 00_kernel_functions.R.
         mass_off_map  = if (hab) (if (is.null(eh)) NA_real_ else eh$mass_off_map)
                         else re$mass_off_map,
         mass_no_suit  = if (hab) (if (is.null(eh)) NA_real_ else eh$mass_no_suit)
@@ -692,7 +692,7 @@ run_one <- function(i, cs) {
                              kernel_hsm_viremia = "kernel_hsm", vr)]]
     # KEEP THE DAY NUMBER. Filtering first and then indexing the weights by
     # position would scale day 3's surface by day 2's W(s,d) as soon as any
-    # interior day is missing - a factor of 7 on these data (fixed 2026-12-27).
+    # interior day is missing - a factor of 7 on these data.
     have <- which(!vapply(src, is.null, TRUE))
     if (!length(have)) next
     u <- on_union(src[have])
@@ -709,8 +709,7 @@ run_one <- function(i, cs) {
     writeRaster(acc, cum_file(i, vr), overwrite = TRUE)
 
     # THE CUMULATIVE **PROBABILITY**, for the figure row Anne Scharf asked for
-    # on 2026-12-28 (question 7.20). The layer above is the one this
-    # script has always written, and for a viraemic variant it is a SUM of
+    # (question 7.20). The layer above is, for a viraemic variant, a SUM of
     # bird-days, which cannot be drawn beside a probability map. This one is
     # 1 - prod_d (1 - p_d * P * f): the chance the cell held an infectious bird
     # on ANY day of the window, on the same 0-1 scale as every panel of the
@@ -746,8 +745,8 @@ run_one <- function(i, cs) {
     #    cell, after the same normalise / drop / trim / renormalise.
     #    IN MEMORY, not from the .tif: the rasters are written as float32, whose
     #    7 significant digits put a floor of about 1e-9 on any comparison and
-    #    would turn an exact convolution into a failed check (measured
-    #    2026-12-25: 2.4e-9 against the file, 1e-16 against the surface).
+    #    would turn an exact convolution into a failed check (measured:
+    #    2.4e-9 against the file, 1e-16 against the surface).
     if (!is.null(roost1)) {
       Kn <- K$roost / sum(K$roost)
       Kn[Kn < 1e-14] <- 0                      # conv_fft's own round-off floor
@@ -850,15 +849,13 @@ read_day <- function(i, variant, kind, d) {
 
 # one panel: the surface in log10, the shared colour scale, the containment
 # rings, the land outline, a scale bar, and - on day 1 only - the start pixel
-# `fill_name` TITLES THE COLOUR BAR (2026-12-27). The maps figure carries two
-# readings on one bar and says both; the roost figure has only probabilities on
-# it, so it says only that.
+# `fill_name` TITLES THE COLOUR BAR. The maps figure carries two readings on
+# one bar and says both; the roost figure has only probabilities on it, so it
+# says only that.
 #
-# ONE UNIT SINCE 2026-12-28 (Anne Scharf): every row is now a probability per
-# 1 km cell, so the bar carries one quantity and not two. Rows 1-2 ask where
-# the bird is, rows 3-5 where an INFECTIOUS bird is - different events, same
-# kind of number. Until that date rows 3-5 were expected infectious bird-days
-# and the bar had to name two units at once.
+# ONE UNIT (Anne Scharf): every row is a probability per 1 km cell, so the bar
+# carries one quantity and not two. Rows 1-2 ask where the bird is, rows 3-5
+# where an INFECTIOUS bird is - different events, same kind of number.
 maps_fill_name  <- paste0("rows 1-2: ", prob_fill_name(what = "the bird being"),
                           "\nrows 3-5: ", prob_fill_name())
 panel <- function(r, title, lims, win, mark_start = FALSE, centre = NULL,
@@ -886,8 +883,8 @@ panel <- function(r, title, lims, win, mark_start = FALSE, centre = NULL,
     coord_sf(xlim = c(xmin(win), xmax(win)), ylim = c(ymin(win), ymax(win)),
              expand = FALSE) +
     labs(title = title) +
-    # type sizes raised on 2026-12-27: these figures are read in a talk and on
-    # paper, not only at full resolution on a screen
+    # the type is sized for a talk and for paper, not only for full resolution
+    # on a screen
     theme_void(base_size = 12) +
     theme(plot.title = element_text(size = 11.5, hjust = 0.5),
           legend.title = element_text(size = 11),
@@ -922,54 +919,54 @@ figure_maps <- function(i, cs, sti) {
   # the viraemic variants from their "prob" rasters (p_d * P * f), variants 1
   # and 2 from their reach rasters, which are already probabilities. Every
   # panel of this figure is therefore the same kind of number - a chance per
-  # 1 km cell, between 0 and 1 - which is what the one colour bar now claims.
+  # 1 km cell, between 0 and 1 - which is what the one colour bar claims.
   # The bird-days rasters are still written and still carry I(s); they are not
   # what is coloured here.
   day_r <- lapply(names(vrs), function(vr)
     lapply(seq_len(nd), function(d)
       read_day(i, vr, if (grepl("viremia", vr)) "prob" else "reach", d)))
   names(day_r) <- names(vrs)
-  # the cumulative layers are still written by run_one() and still on disk;
-  # this figure no longer draws them (2026-12-27)
+  # the bird-days cumulative layers ({variant}_cumulative.tif) are written by
+  # run_one() and are on disk; this figure does not draw them. The cumulative
+  # PROBABILITY layers do get a row, at the end.
   # ONE SCALE, not two: `common()` returns the fixed `prob_lims_species`
-  # whatever it is given, since the range was fixed on 2026-12-27. The second
-  # call is kept only for the window it computes, which is NOT used - the
-  # viraemic rows are drawn in cm$win so the columns line up. The comment that
-  # stood here claimed two scales and was simply false (corrected 2026-12-27).
+  # whatever it is given. The second call is kept only for the window it
+  # computes, which is NOT used - the viraemic rows are drawn in cm$win so the
+  # columns line up.
   cm <- common(c(day_r$kernel, day_r$kernel_hsm))
 
-  # THE FIFTH ROW is variant 4 again, drawn in the window that holds 99 % of it
-  # (decision 2026-12-27). Same rasters, same colour scale, smaller box: the
-  # other four rows share the window of the kernel-only variant, whose thin tail
-  # reaches the cut and leaves the habitat structure a few pixels across.
+  # THE FIFTH ROW is variant 4 again, drawn in the window that holds 99 % of
+  # it. Same rasters, same colour scale, smaller box: the other four rows share
+  # the window of the kernel-only variant, whose thin tail reaches the cut and
+  # leaves the habitat structure a few pixels across.
   zoom_win <- fit_aspect(hdr_window(day_r$kernel_hsm_viremia, 0.99), cm$win)
   rows <- list()
   row_of <- function(vr, lims, win, lab) {
     # the DAY is the position in day_r, not the position among the days that
     # survived: a missing day must leave its column empty, not shift every later
-    # panel's title down one (fixed 2026-12-27)
+    # panel's title down one
     have <- which(!vapply(day_r[[vr]], is.null, TRUE))
     if (!length(have) || is.null(win)) return(NULL)
     ps <- lapply(seq_along(have), function(j) {
       d <- have[j]
       panel(day_r[[vr]][[d]],
             paste0(if (j == 1) paste0(lab, "\n") else "",
-                   # the weight the panel is DRAWN with, not the bird-days one
-                   # (2026-12-28): a panel must name the number it shows
+                   # the weight the panel is DRAWN with, not the bird-days
+                   # one: a panel must name the number it shows
                    if (grepl("viremia", vr))
                      sprintf("Day %d (P x f = %.3f)", d, cs$w_p[d]) else
                      sprintf("Day %d", d)),
             lims, win, mark_start = (j == 1), centre = cs$centre)
     })
-    # ONE LEGEND PER FIGURE (Anne Scharf, 2026-12-27): with the scale fixed,
-    # every panel of every row is on the SAME bar, so the rows no longer collect
-    # a bar each - the figure collects one for all of them.
-    # NO CUMULATIVE PANEL (2026-12-27). The figure is one column per day and
+    # ONE LEGEND PER FIGURE (Anne Scharf): with the scale fixed, every panel of
+    # every row is on the SAME bar, so the rows do not collect a bar each - the
+    # figure collects one for all of them.
+    # NO CUMULATIVE PANEL IN A DAY ROW. A day row is one column per day and
     # nothing else, so the number of columns IS the number of days the viraemia
     # gives that species - epi_days(), the days on which it can infect a
-    # mosquito. The "any day of the window" and "sum over days" layers are still
-    # computed and still on disk; they are just not part of this figure, where
-    # they invited reading a fifth day that the epidemiology does not grant.
+    # mosquito. A cumulative panel appended to the row invited reading a
+    # further day that the epidemiology does not grant; the cumulative reading
+    # has a row of its own instead.
     wrap_plots(ps, nrow = 1)
   }
   for (vr in names(vrs))
@@ -977,8 +974,8 @@ figure_maps <- function(i, cs, sti) {
   rows[["zoom"]] <- row_of("kernel_hsm_viremia", cm$lims, zoom_win,
                            "5 kernel + habitat + viraemia,\nzoomed to the 99 %")
 
-  # THE CUMULATIVE ROW (2026-12-28, question 7.20, asked for by Anne
-  # Scharf: "add it, and then we decide if we keep it").
+  # THE CUMULATIVE ROW (question 7.20, asked for by Anne Scharf: "add it, and
+  # then we decide if we keep it").
   #
   # Why it is here. The rows above colour the chance on day d, so the LAST
   # panel of a row can be fainter than the first - Ciconia nigra's window ends
@@ -1006,11 +1003,9 @@ figure_maps <- function(i, cs, sti) {
 
   rows <- Filter(Negate(is.null), rows)
 
-  # ONE COLOUR BAR FOR THE FIGURE, and since 2026-12-28 ONE UNIT on it: every
-  # row is a probability per 1 km cell. Rows 1-2 are the chance the bird is
-  # there, rows 3-5 the chance an infectious bird is there. The bar used to
-  # carry two units at once (probabilities and expected infectious bird-days)
-  # and had to say both.
+  # ONE COLOUR BAR FOR THE FIGURE, and ONE UNIT on it: every row is a
+  # probability per 1 km cell. Rows 1-2 are the chance the bird is there,
+  # rows 3-5 the chance an infectious bird is there.
   wrap_plots(rows, ncol = 1, guides = "collect") +
     plot_annotation(
       # LABELLED WITH THE eBIRD 2024 NAME (decision 2026-12-26), not with the
@@ -1025,7 +1020,7 @@ figure_maps <- function(i, cs, sti) {
         "tail cut %.0f km, roost fidelity %.2f, cell %.2f x %.2f km\n",
         "rows: 1 kernel alone (no habitat, no land mask) | 2 habitat chooses among ",
         "reachable cells | 3 kernel x P x f | 4 both | 5 row 4 again, ",
-        "zoomed to the box holding 99 %% of it\n",
+        "zoomed to the box holding 99 %% of it%s\n",
         "one column per day, and as many days as the viraemia gives this species\n",
         "ONE colour bar, on a FIXED range, so other days, species and sites of this script ",
         "carry the same colours (07's community figures have their own range)\n",
@@ -1035,7 +1030,11 @@ figure_maps <- function(i, cs, sti) {
         "rings: smallest area holding 50 %% (solid) and 90 %% (dashed) of that day. ",
         "Day n is where the bird could BE that day, not where it has been up to then.%s"),
         cs$xy[1], cs$xy[2], format(cs$date), hsm_set, cs$month, cs$ft$kernel,
-        cs$radius_km, cs$stay, cs$dx, cs$dy, other_name(cs)),
+        cs$radius_km, cs$stay, cs$dx, cs$dy,
+        if (is.null(cum_row)) "" else paste0(
+          " | last row: the chance on ANY day of the window, one panel per ",
+          "variant -\nan upper bound, because it treats the days as independent"),
+        other_name(cs)),
       theme = theme(plot.title = element_text(face = "bold", size = 15),
                     plot.subtitle = element_text(size = 10.5)))
 }
@@ -1054,9 +1053,9 @@ figure_roost <- function(i, cs, sti) {
   for (vr in names(vrs)) {
     have <- which(!vapply(rl_all[[vr]], is.null, TRUE))
     if (!length(have)) next
-    # the row label ONCE, on the first panel, as figure_maps does - repeating it
-    # on every panel overruns the neighbouring titles (fixed 2026-12-27); and
-    # the day is the day, not the position among the surviving days
+    # the row label ONCE, on the first panel, as figure_maps does - repeating
+    # it on every panel overruns the neighbouring titles; and the day is the
+    # day, not the position among the surviving days
     ps <- lapply(seq_along(have), function(j) {
       d <- have[j]
       panel(rl_all[[vr]][[d]],
@@ -1065,7 +1064,7 @@ figure_roost <- function(i, cs, sti) {
             cm$lims, cm$win, mark_start = (j == 1), centre = cs$centre,
             # the roost surfaces carry no viraemic weight at all, so this is
             # where the BIRD sleeps - the same wording as rows 1-2 of the maps
-            # figure, and not "the virus" (2026-12-28)
+            # figure, and not "the virus"
             fill_name = prob_fill_name(what = "the bird being"))
     })
     rows[[vr]] <- wrap_plots(ps, nrow = 1)
@@ -1098,7 +1097,7 @@ figure_curves <- function(stats) {
   d <- stats[variant %in% c("kernel", "kernel_hsm")]
   if (!nrow(d)) return(NULL)
   # the sites in 05's own order (its id), not alphabetically, so this figure and
-  # start_pixels.png name them in the same order (2026-12-27)
+  # start_pixels.png name them in the same order
   lv <- if ("id" %in% names(chosen)) chosen[order(id), site] else sort(unique(d$site))
   d[, site := factor(site, levels = intersect(lv, unique(site)))]
   d[, variant := factor(variant, levels = c("kernel", "kernel_hsm"),
@@ -1141,13 +1140,12 @@ if (redraw) {
   }
   stats <- rbindlist(all_stats, fill = TRUE)
   if (!nrow(stats)) stop("no species could be dispersed from any start pixel")
-  # COMPOUND the per-day numbers across the chain (2026-12-28, open question
-  # 7.11). Each day's surface is renormalised to 1, so neither of these is
-  # visible in the next day's numbers.
+  # COMPOUND the per-day numbers across the chain (open question 7.11). Each
+  # day's surface is renormalised to 1, so neither of these is visible in the
+  # next day's numbers.
   #
-  # mass_kept_cum        what the chain still accounts for by day d. Now that
-  #                      redistribution is out of mass_kept_day (corrected
-  #                      2026-12-28 after an external review) this sits at
+  # mass_kept_cum        what the chain still accounts for by day d. With
+  #                      redistribution out of mass_kept_day this sits at
   #                      essentially 1: the only leaks are origins with nowhere
   #                      suitable to go and the 1e-12 floor. A value far below
   #                      1 means a real leak and is worth looking at.
@@ -1158,9 +1156,8 @@ if (redraw) {
   #                      1 - prod(1 - d) because a bird relocated on day 2 can
   #                      be relocated again on day 3, and we want the share
   #                      touched at any point, not the sum of the daily shares.
-  #                      THIS is the quantity the 60.5 % at Doñana belonged to;
-  #                      until today it was written into mass_kept_cum and read
-  #                      as loss.
+  #                      THIS is the quantity the 60.5 % at Doñana belongs to,
+  #                      and it must not be read as loss.
   setorder(stats, site, species, variant, day)
   stats[, mass_kept_cum := cumprod(fifelse(is.finite(mass_kept_day),
                                            mass_kept_day, 1)),
@@ -1170,8 +1167,8 @@ if (redraw) {
                                   mass_redistributed_day, 0)),
         by = .(site, species, variant)]
   # a run with --sites= or --species= updates ITS rows and leaves the others
-  # standing (2026-12-27): this table used to be rewritten whole, so a one-species
-  # run erased the rest of it while their rasters and figures stayed on disk
+  # standing: a table rewritten whole would let a one-species run erase the rest
+  # of it while their rasters and figures stayed on disk
   write_keyed(dt = stats, file = stats_file, keys = c("site", "species", "variant"))
   if (length(all_checks)) {
     checks <- rbindlist(all_checks, fill = TRUE)

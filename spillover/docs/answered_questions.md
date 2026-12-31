@@ -19,6 +19,11 @@ left exactly as they were written: a row is the record of what was known when
 the question was answered, not a live reading. The answers themselves do not
 change — only the numbers inside them would move on a rerun.
 
+**Script numbers in the rows below are those in force when the row was
+written.** On 2026-12-30 `plot_07_community.R` became `08_plot_community.R`, and
+08, 09 and 10 became **09** (urban arrival, species), **10** (urban arrival,
+community) and **11** (show case); `scripts/raven/` became `scripts/HPC/`.
+
 **How the two files relate.** `open_questions.md` holds what is still open;
 this file holds what is not. If a number is quoted anywhere in the code, the
 scripts' READMEs or the decision log and you cannot find it in one file, it is

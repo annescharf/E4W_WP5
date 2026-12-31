@@ -9,8 +9,6 @@
 ###
 ### NOT a pipeline step. It is how the convolution is understood and checked
 ### before any real species, any habitat and any epidemiology are involved.
-### Rebuilt from the archived `check_10_start_point.R` (one pixel, kernel only)
-### for the six synthetic species of `side_synthetic_kernels.R`.
 ###
 ### WHAT IT DOES, per species, for 5 days:
 ###
@@ -32,21 +30,21 @@
 ### random-walk at foraging speed.
 ###
 ### KERNEL ONLY. There is no habitat suitability here and therefore no land
-### mask: these six species have no suitability maps, and the point is to see
-### what the KERNEL does. Probability sits on the sea if that is where the
+### mask: these synthetic species have no suitability maps, and the point is to
+### see what the KERNEL does. Probability sits on the sea if that is where the
 ### kernel puts it. The habitat-weighted day belongs with the pipeline.
 ###
 ### WHY THE SYNTHETIC SPECIES AND NOT REAL ONES. The truth is known. Each of
-### the six was drawn from a lognormal whose median, tail and roost fidelity
+### them was drawn from a lognormal whose median, tail and roost fidelity
 ### were chosen to be a measured extreme of the 191 delivered species
 ### (`04_kernel_steps.R`), so a surprise in a figure is the code, never
 ### the data. Two cases are exact in closed form and are the real check:
 ###
-###   stay = 1  (longifidelis, brevifidelis, caudafidelis)
+###   stay = 1  (the *fidelis species)
 ###             the roost NEVER moves, so roost_d = roost_0 = the start pixel
 ###             for every d, and every day's reach map is the SAME single
 ###             excursion around that pixel. Day 5 must equal day 1 exactly.
-###   stay = 0  (longivagans, brevivagans, caudavagans)
+###   stay = 0  (the *vagans species)
 ###             the roost moves every night, so roost_d is the d-fold
 ###             convolution of the excursion kernel with itself. Its spread
 ###             must grow as sqrt(d) - a random walk - not as d.
@@ -73,7 +71,7 @@
 ###   chain_{species}_reach{d}.tif   the map of day d
 ###   chain_stats.csv                per species per day
 ###   chain_maps_{species}.png       roost row and reach row, days 1..5
-###   chain_curves.png               spread against day, all six species
+###   chain_curves.png               spread against day, every species
 ###   chain_checks.csv               the closed-form assertions and their result
 ###
 ### HPC: No. Minutes. The long pair dominates: a ~475 km window is a 1283 x 1283
@@ -377,12 +375,11 @@ for (sp in cases[stay <= 0, species]) {
     mc  <- quantile(sqrt(ax^2 + ay^2), qs)
     cv  <- planar_q(rast(f), qs = qs)
     if (is.null(cv)) next
-    # A quantile below a few cells cannot be resolved on this grid: the
-    # convolution can only answer in multiples of a cell, so comparing it with
-    # a continuous Monte Carlo compares DISCRETISATION, not correctness. The
-    # short species' median step is 145 m against a 741 m cell, so its q50 is
-    # exactly 0 - a true statement about the grid, and a meaningless test.
-    # A grid cannot answer more precisely than its own cells. Distances on it
+    # A grid cannot answer more precisely than its own cells, so a quantile
+    # below a few cells compares DISCRETISATION with the continuous Monte
+    # Carlo, not correctness: the short species' median step is 145 m against a
+    # 741 m cell, so its q50 is exactly 0 - a true statement about the grid,
+    # and a meaningless test. Distances on it
     # are quantised in steps of about one cell, so a quantile at q km carries an
     # unavoidable discretisation error of roughly half a cell: 15 % at 4 km on a
     # 0.93 km cell, and nothing at all at 500 km. A flat 5 % therefore asks the
@@ -494,10 +491,6 @@ for (i in seq_len(nrow(cases))) {
   # for the long wandering one - and degrees of longitude mean nothing to the
   # eye. It lets the eight figures be compared for SIZE, which the axis labels
   # alone do not allow.
-  # CORRECTED 2026-12-26: this comment used to say "3 km ... 900 km". 3 km was
-  # the short species' kernel RADIUS, not its window, and 900 km is the window
-  # of longifidelis, whose roost never moves - not of longivagans, which after
-  # five nights of relocating is three times wider.
   panel <- function(st, ylab, show_x = TRUE) {
   # The cross marks where DAY 1 began. It is drawn on the day-1 panel only:
   # on later days the bird does not start there - it starts from the previous
@@ -594,14 +587,14 @@ cur[, what := factor(what,
       labels = c("roost q90 (where it sleeps)", "reach q50", "reach q90", "reach q99"))]
 cur[, km_plot := pmax(km, km_floor)]
 
-# A flat roost line at the floor has TWO causes, and the caption used to name
-# only one of them. stay = 1 is the obvious one. The other is a species that
-# relocates every night but never by a whole cell: brevivagans has stay = 0 and
-# a roost line as flat as any faithful species, because every distance it
-# travels rounds to nothing on this grid. Saying "a flat line means stay = 1"
-# was therefore false for exactly the species the figure was meant to explain.
-# CORRECTED 2026-12-26. Worked out from the data rather than hard-coded, so it
-# stays true if the species, the kernels or the cell size change.
+# A flat roost line at the floor has TWO causes, and the caption has to name
+# both. stay = 1 is the obvious one. The other is a species that relocates
+# every night but never by a whole cell: brevivagans has stay = 0 and a roost
+# line as flat as any faithful species, because every distance it travels
+# rounds to nothing on this grid, so "a flat line means stay = 1" would be
+# false for exactly the species the figure is meant to explain. Worked out from
+# the data rather than hard-coded, so it stays true if the species, the kernels
+# or the cell size change.
 flat_roost <- stats[, .(flat = max(roost_q90_km, na.rm = TRUE) <= km_floor),
                     by = species]
 sub_cell_flat <- merge(flat_roost[flat == TRUE], cases[stay < 1, .(species)],

@@ -4,14 +4,14 @@
 ### Anne K Scharf
 ###
 ###   NOT PART OF THE PIPELINE. This script computes nothing and measures
-###   nothing: it redraws what 05-09 have already written, in the shape the
+###   nothing: it redraws what 05-10 have already written, in the shape the
 ###   deliverable needs. The pipeline's own figures stay as they are; they are
 ###   diagnostic, carry their settings in the subtitle and are meant for us,
 ###   not for a reader.
 ###
 ###   ONLY SECTION 6 IS STILL A FIGURE OF THE DELIVERABLE (2026-12-29). The
 ###   write-up of the spillover half was rebuilt that day around the CASES of
-###   10_species_show_case_spread.R - kernel, + habitat, + viraemia, and for a
+###   11_species_show_case_spread.R - kernel, + habitat, + viraemia, and for a
 ###   community + abundance - shown species by species at one pixel and then
 ###   applied to the three sites. Sections 1-5 below draw the OLDER five-variant
 ###   build-up, three sites side by side; main_part2_spillover.tex no longer
@@ -19,7 +19,7 @@
 ###   still in it, as pics/spillover_sites.pdf.
 ###
 ###   THEY ARE KEPT, NOT DELETED, and they still run - `--only=species_maps`
-###   and so on - because they read 06/07/08/09 and are the only side-by-side
+###   and so on - because they read 06/07/09/10 and are the only side-by-side
 ###   view of the three sites we have. What changed is the DEFAULT: a plain run
 ###   now draws section 6 alone, so that nobody regenerates five figures that
 ###   no document includes. The old build-up is also still referenced by the
@@ -36,9 +36,9 @@
 ###     5 + abundance              how many birds of each species are there
 ###                                (communities only - a single species has no
 ###                                 mixture for abundance to reweight)
-###   The document's Table "The build-up" is 10's cumulative cases instead:
+###   The document's Table "The build-up" is 11's cumulative cases instead:
 ###   1 kernel, 2 + habitat, 3 + viraemia, 4 + abundance, plus the roost pair.
-###   Variant 3 of 06 (viraemia without habitat) is in neither of 10's figures
+###   Variant 3 of 06 (viraemia without habitat) is in neither of 11's figures
 ###   nor in the document; it is still drawn here.
 ###
 ###   Input (all already on disk):
@@ -48,13 +48,13 @@
 ###     spillover/results/community/{site}__{tag}/*.tif                  (07)
 ###     spillover/results/community/community_stats.csv                  (07)
 ###     spillover/results/community/{site}__{tag}/community_species.csv  (07)
-###     spillover/results/urban_arrival_species/urban_arrival_species.csv   (08)
-###     spillover/results/urban_arrival_community/urban_arrival_community.csv (09)
+###     spillover/results/urban_arrival_species/urban_arrival_species.csv   (09)
+###     spillover/results/urban_arrival_community/urban_arrival_community.csv (10)
 ###     spillover/data/europe/Europe.gpkg
 ###     - sections 1-5 read the first eight; section 6 reads only the first
 ###       and the last
 ###
-###   Output: spillover/results/overleaf/
+###   Output: overleaf/local/figures/out/spillover/
 ###     fig_sites.pdf                      where the three start pixels are.
 ###                                        THE ONLY ONE A PLAIN RUN WRITES, and
 ###                                        the only one the deliverable uses
@@ -85,7 +85,7 @@
 ###
 ###   Run from the project folder (E4W/). A plain run needs 05 only:
 ###     Rscript overleaf_scripts/fig_spillover_buildup.R        # fig_sites.pdf
-###   The superseded build-up figures need 06-09 and have to be named:
+###   The superseded build-up figures need 06-10 and have to be named:
 ###     Rscript overleaf_scripts/fig_spillover_buildup.R --only=species_maps
 ###     Rscript overleaf_scripts/fig_spillover_buildup.R --only=all
 ###   Options:
@@ -132,7 +132,7 @@ ua_sp_file <- file.path("spillover", "results", "urban_arrival_species",
 ua_cm_file <- file.path("spillover", "results", "urban_arrival_community",
                         "urban_arrival_community.csv")
 eu_file    <- file.path("spillover", "data", "europe", "Europe.gpkg")
-out_dir    <- file.path("spillover", "results", "overleaf")
+out_dir    <- file.path("overleaf", "local", "figures", "out", "spillover")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 # the order the sites are shown in: north to south, so the reader moves down a
@@ -252,7 +252,7 @@ win_around <- function(lon, lat, r_km) {
 # 1. Single species: four variants x three sites
 #
 # SUPERSEDED 2026-12-29, opt-in (--only=species_maps): the document shows
-#   10's cases, species by species, instead. Kept and still correct.
+#   11's cases, species by species, instead. Kept and still correct.
 
 if (want("species_maps")) {
   st <- fread(file.path(spread_dir, "spread_stats.csv"))
@@ -302,7 +302,7 @@ if (want("species_maps")) {
 #      b  how much  the total probability mass of the day's surface, which for
 #                   the viraemic variants is P(s) f(s,d) - the chance the bird
 #                   is infectious at all that day
-#      c  in town   the share of the day's surface on urban cells (08)
+#      c  in town   the share of the day's surface on urban cells (09)
 
 if (want("species_curves")) {
   st <- fread(file.path(spread_dir, "spread_stats.csv"))
@@ -515,7 +515,7 @@ if (want("abundance_mixture")) {
     # surfaces, which 07 builds from weight_prob (07:535); weighting the
     # mixture by P I f described the _abs_ expected-bird-days surface instead,
     # so the bars and the maps were two different mixtures under one caption.
-    # That is the same confusion question 7.21 closed in 09.
+    # That is the same confusion question 7.21 closed in 10.
     w <- epi_weights(sp = d$species)[day == day_map, .(species, W = weight_prob)]
     d <- merge(d, w, by = "species", all.x = TRUE)
     d[is.na(W), W := 0]

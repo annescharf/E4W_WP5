@@ -132,7 +132,7 @@ Anne Scharf asked for **one** species per type, not two, and for a single pixel
 where all six occur together. The choice, the measurements behind it and the
 one substitution it forced are in
 [`show_case_donana.md`](show_case_donana.md); the machine-readable result, which
-`10_species_show_case_spread.R` reads, is
+`11_species_show_case_spread.R` reads, is
 [`../data/show_case_setup.csv`](../data/show_case_setup.csv).
 
 In short: *Gyps fulvus*, *Hydroprogne caspia* (over the 4-bird

@@ -238,7 +238,7 @@ anyone reading the range as "the total uncertainty from dependence" would be
 wrong.
 
 **What this does and does not touch.** The species-combination step is in the
-**community** maps only (07, and the urban numbers 09 takes from them); the
+**community** maps only (07, and the urban numbers 10 takes from them); the
 single-species maps from 06 have no such step. Note though that the
 within-species assumption in the paragraph above is inside variant 5 of 07, not
 only in the combination across species.

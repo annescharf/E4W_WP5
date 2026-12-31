@@ -129,10 +129,10 @@ A fresh clone plus these folders from Globus (sizes as of 2026-12-22):
 | `spillover/data/estimated_WNV_infection_parameters/` | 170 kB | 03 — the whole epidemiology; without it 05, 06 and 07 have no infectious windows and no weights |
 | `spillover/data/ramsar/` | 244 MB | nothing in the live chain — context only; 05 starts from `sample_areas.gpkg` |
 | `spillover/data/ERProbaLLC2019Water/` | 954 MB | 05 — the eligible start cells |
-| `spillover/data/ghsl/` | 1.0 GB | 01 crops them for 08 and 09; or run 01, which downloads them |
+| `spillover/data/ghsl/` | 1.0 GB | 01 crops them for 09, 10 and 11; or run 01, which downloads them |
 | `spillover/data/grid_template_1km.tif` | 97 kB | 01, 05, 06, 07 and `00_urban_functions.R`, through `grid_template()`; rebuilt from a suitability map if deleted |
 | `spillover/data/sample_areas.gpkg` | 106 kB | 05 — the three wetland polygons the start pixels are chosen inside; nothing runs without it |
-| `spillover/data/europe/Europe.gpkg` | 1.3 MB | every script that draws a map: 05, 06, 07, 08, 09 |
+| `spillover/data/europe/Europe.gpkg` | 1.3 MB | every script that draws a map: 05, 06, 07, 08, 09, 10, 11 |
 | `spillover/results/` | 2.2 GB (2026-12-28) | only to look at a finished run; everything in it can be rebuilt |
 
 Sizes measured 2026-12-22; `spillover/data/README.md` says the same per folder,

@@ -43,25 +43,24 @@
 ###                the 1 km pixel centre is projected into them and the value of
 ###                the 3 km cell it falls in is taken - no resampling.
 ###
-###   WHICH MONTH A WEEK BELONGS TO: the month its START date falls in, as in the
-###   archived 14_data_coverage.R. A week that straddles the turn of a month
-###   therefore uses the earlier month's suitability map.
+###   WHICH MONTH A WEEK BELONGS TO: the month its START date falls in. A week
+###   that straddles the turn of a month therefore uses the earlier month's
+###   suitability map.
 ###
 ###   NAMES. The four sources follow two checklists (question 6.1): the
 ###   kernel folders use the older names, the maps, the eBird layers and the WNV
-###   table the newer ones (Larus ridibundus = Chroicocephalus ridibundus). The
+###   table the newer ones (Larus ridibundus = Chroicocephalus ridibundus).
 ###   Every name is resolved by the crosswalk 02_species_names.R writes, against
 ###   the eBird 2024 taxonomy, so the translation exists ONCE and no script
-###   carries a synonym list of its own. The
-###   `*_name` columns say which spelling each delivery uses, and
+###   carries a synonym list of its own. The `*_name` columns say which
+###   spelling each delivery uses, and
 ###   `species_ebird_2024` is the accepted name the row is keyed by.
 ###
 ###   THE CANDIDATE PIXELS are the 1 km cells whose CENTRE lies inside the
 ###   polygon and whose PROBA water share (seasonal + permanent, 2019) is at
-###   least wet_min_share_pct - "one pixel of a wetland", the rule the archived
-###   03_ramsar_wetlands.R used (user, 2026-12-25). The threshold itself is still
-###   question 7.7b; --wet=0 turns the test off and counts every pixel of the
-###   polygon.
+###   least wet_min_share_pct - "one pixel of a wetland" (user, 2026-12-25).
+###   The threshold itself is still question 7.7b; --wet=0 turns the test off
+###   and counts every pixel of the polygon.
 ###
 ###   THE CHOICE IS ONE SHARED WEEK (user, 2026-12-25): all three sites use the
 ###   SAME week, the one that maximises the species summed over the three, with
@@ -167,7 +166,7 @@ source(file.path("spillover", "scripts", "00_settings.R"))
 kernel_studies  <- file.path(kernel_dir, "Studies")
 sample_file     <- file.path("spillover", "data", "sample_areas.gpkg")
 abundance_dir   <- file.path("spillover", "data", "abundance")
-# THE TWO YEARS, and they are not the same year (see 00_settings.R): the eBird
+# THE TWO YEARS, two settings that are both 2023 (see 00_settings.R): the eBird
 # layers' epoch is part of their folder names, the suitability maps' set is part
 # of theirs. --abundance-year= and --hsm-set= override them for one run, and both
 # are written into the output so a result says which vintage it rests on.
@@ -199,7 +198,7 @@ if (anyNA(months) || !length(months) || any(months < 1L | months > 12L))
   stop("--months= must be months 1-12, e.g. --months=6:8 (got '", season, "')")
 
 # the wet test on the candidate pixels. Open question 7.7b: the 10 % is an
-# assistant default from the first build that nobody has confirmed
+# assistant default that nobody has confirmed
 wet_min_share_pct <- as.numeric(.arg("wet", "10"))
 hsm_min           <- as.numeric(.arg("hsm-min", "0"))
 abund_min         <- as.numeric(.arg("abund-min", "0"))
@@ -213,9 +212,9 @@ read_steps <- "--kernel-months" %in% .args
 make_fig   <- !"--no-figure" %in% .args
 
 # TIE-BREAK SEED (2026-12-28, question 7.17, decided by Anne Scharf: "if
-# there is a tie, a random choice should be made"). pick() used to fall through
-# to the LOWEST CELL NUMBER, which is a property of the grid and not of the
-# place. It now draws uniformly among the pixels still tied, from this seed, so
+# there is a tie, a random choice should be made"). pick() draws uniformly
+# among the pixels still tied, from this seed, rather than falling through to
+# the LOWEST CELL NUMBER, which is a property of the grid and not of the place:
 # the run stays reproducible and the choice stops pretending to be a reason.
 # The seed is written into start_pixels_chosen.csv, so a published pixel can
 # always be reproduced; change it with --seed= to see how much the pixel moves.
@@ -263,8 +262,7 @@ cand <- rbindlist(lapply(seq_len(nrow(areas)), function(i) {
   xy <- xyFromCell(r, cl)
   w  <- as.matrix(terra::extract(proba, xy))
   w[w > 100] <- NA                                  # 128 = no data / sea
-  # seasonal and permanent can overlap, so the sum is capped at 100 %, exactly
-  # as the first build's ramsar-wetlands script did (spillover/archive/scripts/)
+  # seasonal and permanent can overlap, so the sum is capped at 100 %
   ws <- pmin(rowSums(w, na.rm = TRUE), 100)
   ws[rowSums(!is.na(w)) == 0] <- NA_real_
   data.table(site = a$site, id = a$id,
@@ -330,10 +328,9 @@ sp[, has_kernel := file.exists(file.path(kernel_studies, sp_tag, "9_distance_fit
 
 # The WNV parameters, the synonym bridge and the viraemic window all come from
 # 03_epi_parameters.R, which is the one place that reads the delivered xlsx and
-# checks it. This script used to carry its own copy of the synonym list; it came
-# out on 2026-12-25, when the epidemiology step was taken out of the archive,
-# because two copies of a name list drift and a species would then be dropped
-# for a spelling.
+# checks it. This script keeps no copy of the synonym list of its own, because
+# two copies of a name list drift and a species would then be dropped for a
+# spelling.
 # the crosswalk is the only place a name is translated (02_species_names.R)
 nm_tab <- read_names()
 sp[, species_ebird_2024 := unname(nm_tab$species_ebird_2024[
@@ -382,12 +379,10 @@ hsm_file <- function(name, month) {
 # DIFFERENTLY, which is why this needs the eBird code and not only the name:
 #   competence  {tag}/weekly_index_{week}.tif
 #   prevalence  {Positive|Negative}/{tag}/{code}_abundance_median_{week}_index_avg.tif
-# Until 2026-12-26 this function looked for weekly_index_{week}.tif in the
-# prevalence folders too. No such file exists there - 0 of its 42 432 rasters -
-# so that whole 741-species delivery was silently unreachable, and every species
-# that has only prevalence data counted as having no abundance. The pattern came
-# from spillover/data/README.md, which asserted one naming for both; found by an
-# external review on 2026-12-26 and fixed here, with the README.
+# The prevalence delivery holds no weekly_index_{week}.tif at all - 0 of its
+# 42 432 rasters - so looking for that name in its folders makes the whole
+# 741-species delivery silently unreachable and every species that has only
+# prevalence data count as having no abundance.
 abund_file <- function(name, week, code = NA_character_, group = NA_character_) {
   tag <- gsub(" ", "_", name)
   f <- file.path(abundance_dir, ab_sets[["competence"]], tag,
@@ -501,18 +496,14 @@ if (nrow(shared) > 1 && shared$total[2] == shared$total[1])
 
 # One pixel per site and rule. Ties: the wetter pixel, then AT RANDOM.
 #
-# TIES (changed 2026-12-28, question 7.17). `pick()` chooses over all weeks
-# at once, so when two weeks give the same species count the winner is decided
-# by the next rule in line: first the wetter pixel, and then - until today - the
-# LOWEST CELL NUMBER, which is a property of the grid and not of the place.
-# (Corrected 2026-12-28: this comment used to say the tie "bit at Haringvliet,
-# which ties at 38 species". That was the row's wrong premise, fixed in the
-# decision log and in 7.17 but not here. The Haringvliet tie is between WEEKS;
-# the pixel tie is at DONANA, two adjacent cells, n_tied = 2.) Anne Scharf decided the remaining tie is
-# to be broken AT RANDOM. It is drawn from `tie_seed` (--seed=, default 1) so
-# the run is still reproducible, and `n_tied` below records how many pixels were
-# tied at that last step, so a tie can never again pass unnoticed: `lost = own -
-# shared` is 0 in a tie and gives no hint on its own.
+# TIES (question 7.17). `pick()` chooses over all weeks at once, so when two
+# weeks give the same species count the winner is decided by the next rule in
+# line: first the wetter pixel, then at random. (The Haringvliet tie is between
+# WEEKS; the pixel tie is at DONANA, two adjacent cells, n_tied = 2.)
+# The draw is from `tie_seed` (--seed=, default 1) so the run is still
+# reproducible, and `n_tied` below records how many pixels were tied at that
+# last step, so a tie can never pass unnoticed: `lost = own - shared` is 0 in a
+# tie and gives no hint on its own.
 pick <- function(d) {
   d <- d[n_species == max(n_species)]
   # with --wet=0 a candidate can have no water share at all (sea, no data); such
@@ -573,9 +564,8 @@ setorder(species_rows, rule, site, -abundance)
 # A REPORT, never a gate: one kernel is fitted per species from all its steps, so
 # a species with a fit has a usable kernel in every week. What this says is
 # whether the distances behind it were MEASURED in the month the outbreak is
-# modelled in - the thing the archived 14_data_coverage.R made visible, and
-# which a count of
-# "species with a kernel" silently hides. Migratory steps are left out
+# modelled in - which a count of "species with a kernel" silently hides.
+# Migratory steps are left out
 # (decision 2026-12-15: migration is out of scope).
 
 if (read_steps) {
@@ -683,7 +673,7 @@ if (make_fig) {
   mp <- copy(mp)[, site := factor(site, levels = lv)]
   # the POINT layer needs the factor too: a character `site` in a second layer
   # collapses the factor and the facets come back alphabetical, so the two
-  # panels of this figure disagreed on the order of the sites (fixed 2026-12-27)
+  # panels of this figure would disagree on the order of the sites
   bs <- copy(best_shared)[, site := factor(site, levels = lv)]
   p2 <- ggplot(mp, aes(lon, lat, fill = n_species)) +
     geom_tile() +

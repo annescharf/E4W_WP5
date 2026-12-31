@@ -9,36 +9,24 @@
 ### so this file can be sourced before 00_settings.R exists and cannot be bent
 ### by a later settings change.
 ###
-### Carried over from the first build (archive/scripts/00_kernel_functions.R)
-### with three changes, each marked at the line:
-###   1. `stay = 1` is allowed - see WHAT CHANGED below;
-###   2. the settings globals the old file reached for (tail_rule, tail_quant,
-###      kernel_quant, min_p, prob_floor_log10, fit_key, kernel_dir, ...) are
-###      arguments now;
-###   3. select_site() and the weighting-comparison helpers are gone with the
-###      wetland start and the second weighting.
-###
-### WHAT CHANGED 2026-12-28 (question 7.13, decided by Anne Scharf):
-###   kernel_matrix() now renormalises the moving part to 1 BEFORE mixing in the
+### ROOST FIDELITY (question 7.13, decided by Anne Scharf, 2026-12-28):
+###   kernel_matrix() renormalises the moving part to 1 BEFORE mixing in the
 ###   roost point mass, so the realised roost fidelity equals the fitted
 ###   `stay` instead of sitting above it. Every surface in results/ that was
 ###   written before this date was made with the old mixing and is NOT
 ###   comparable with a surface written after it. See the note at the mixing.
 ###
-### WHAT CHANGED, and why it matters (decided 2026-12-23):
+### A BIRD THAT NEVER MOVES ITS ROOST, stay = 1 (decided 2026-12-23):
 ###   A bird that always returns to the same roost has stay_share = 1, and then
 ###   K_roost is a point mass: its roost never moves, so every day's reach map
 ###   is the same single excursion around the start cell. That is a perfectly
 ###   well defined chain and the cleanest check of the convolution there is.
-###   The old code could not run it. kernel_matrix() refused stay >= 1, and the
-###   chain recovered the excursion kernel as
+###   So kernel_matrix() refuses only stay > 1, and the excursion kernel is
+###   built DIRECTLY with stay = 0 (kernel_pair()) instead of being recovered as
 ###       K_move = (K_roost - stay * delta_0) / (1 - stay)
-###   which divides by zero at stay = 1. Both are fixed here: the guard now
-###   refuses only stay > 1, and the excursion kernel is built DIRECTLY with
-###   stay = 0 (kernel_pair()) instead of being subtracted back out. Building it
-###   twice costs one more matrix; for the widest species that is the more
-###   expensive option, which is why the old code subtracted - but it is the
-###   only one that is correct at stay = 1, and correctness wins.
+###   which divides by zero at stay = 1. Building it directly costs one more
+###   matrix, and for the widest species that is the more expensive option - but
+###   it is the only one that is correct at stay = 1, and correctness wins.
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -106,15 +94,15 @@ parse_pars <- function(s) {
 # ~0.3 % high and the matrix could sum to slightly MORE than 1 (measured against
 # a 200 x 200 reference). n = 200 costs nothing - that tier holds 25 cells.
 #
-# KNOWN BIAS, carried over: the bird sits at the CENTRE of the centre cell, not
-# at a uniform point within it, which overstates how much probability stays in
-# the start cell on day 1 (mallard 0.27 against 0.21). Harmless when the start
-# is spread over hundreds of wet cells; load-bearing when the start is ONE
-# pixel, which it now is. Open question 3.8.
+# KNOWN BIAS: the bird sits at the CENTRE of the centre cell, not at a uniform
+# point within it, which overstates how much probability stays in the start
+# cell on day 1 (mallard 0.27 against 0.21). Harmless when the start is spread
+# over hundreds of wet cells; load-bearing when the start is ONE pixel, which
+# it is. Open question 3.8.
 
 kernel_matrix <- function(kernel, p, L, radius_km, dx_km, dy_km, stay = 0) {
-  # CHANGED 2026-12-23: was `stay >= 1`. A point mass at the origin is the
-  # honest kernel of a bird that never relocates its roost, not an error.
+  # stay = 1 is allowed: a point mass at the origin is the honest kernel of a
+  # bird that never relocates its roost, not an error.
   if (!is.finite(stay) || stay < 0 || stay > 1)
     stop("stay must be a probability in [0, 1]: ", stay)
   # stay == 1 IS the point mass at the origin, exactly. Returning it as a 1 x 1
@@ -154,24 +142,23 @@ kernel_matrix <- function(kernel, p, L, radius_km, dx_km, dy_km, stay = 0) {
   # roost fidelity: with probability `stay` the bird does not move its roost at
   # all, so scale the moving part and put that mass on the centre cell
   if (stay > 0) {
-    # CHANGED 2026-12-28, answering question 7.13 (Anne Scharf chose the
-    # first of the four offered fixes): the moving part is renormalised to 1
-    # BEFORE the point mass is mixed in, so the REALISED roost fidelity equals
-    # the fitted `stay` exactly.
+    # The moving part is renormalised to 1 BEFORE the point mass is mixed in,
+    # so the REALISED roost fidelity equals the fitted `stay` exactly
+    # (question 7.13, Anne Scharf, 2026-12-28).
     #
-    # What it was until today: `mass` is the fitted mass INSIDE the tail cut,
-    # not 1. It was scaled by (1 - stay) and the point mass added at full
-    # weight, so the per-day renormalisation handed the truncated tail to the
-    # roost and the realised fidelity came out at
+    # Why: `mass` is the fitted mass INSIDE the tail cut, not 1. Scaling it by
+    # (1 - stay) and adding the point mass at full weight, as an earlier
+    # version did, makes the per-day renormalisation hand the truncated tail to
+    # the roost, and the realised fidelity comes out at
     #     stay / (stay + (1 - stay) * sum(mass))
     # which is ABOVE the fitted value, and most so for the heavy-tailed
     # species: the cut tail is 1.70 % for Larus michahellis, 0.86 % for
     # Ciconia nigra, 0.02 % for Turdus merula, and on a synthetic half-Cauchy
     # with 13 % of mass cut a fitted 0.400 came out as 0.529.
     #
-    # The truncated tail is now redistributed among the birds that MOVED,
+    # The truncated tail is redistributed among the birds that MOVED,
     # instead of being handed to the roost. The three other options (mix
-    # before the cut; keep the old behaviour and argue it; do not truncate at
+    # before the cut; keep the earlier version and argue it; do not truncate at
     # all) are recorded in the decision log of 2026-12-28.
     m_sum <- sum(mass)
     if (!is.finite(m_sum) || m_sum <= 0)
@@ -188,9 +175,8 @@ kernel_matrix <- function(kernel, p, L, radius_km, dx_km, dy_km, stay = 0) {
 #            the bird SLEEPS tomorrow. This is the one that carries state.
 #   K_move   the plain excursion: where it could GET TO during the day. A
 #            read-out - nothing is ever convolved from the surface it makes.
-# CHANGED 2026-12-23: K_move is built directly with stay = 0 instead of being
-# recovered as (K_roost - stay*delta_0)/(1 - stay), which is undefined at
-# stay = 1. See the header.
+# K_move is built directly with stay = 0, not recovered from K_roost: that
+# recovery is undefined at stay = 1. See the header.
 # NOTE the two are NOT the same size when stay == 1: K_roost is then the 1 x 1
 # point mass and K_move the full excursion window. Nothing requires them to
 # match - they are convolved separately, on different surfaces.
@@ -201,12 +187,12 @@ kernel_pair <- function(kernel, p, L, radius_km, dx_km, dy_km, stay) {
                              dx_km = dx_km, dy_km = dy_km, stay = 0))
 }
 
-# where to cut the fitted tail. "quantile_obs" (the default since the full
-# kernel set arrived) cuts at an empirical quantile of the OBSERVED steps, so a
-# single absurd draw from a half-Cauchy cannot set the window; "max_observed"
-# cuts at the largest observed step; "quantile" cuts at a quantile of the FIT,
-# which for a half-Cauchy is thousands of km. Never smaller than 3 cells.
-# Truncated mass is renormalised INWARD - open question 2.2.
+# where to cut the fitted tail. "quantile_obs" (the default) cuts at an
+# empirical quantile of the OBSERVED steps, so a single absurd draw from a
+# half-Cauchy cannot set the window; "max_observed" cuts at the largest
+# observed step; "quantile" cuts at a quantile of the FIT, which for a
+# half-Cauchy is thousands of km. Never smaller than 3 cells. Truncated mass is
+# renormalised INWARD - open question 2.2.
 kernel_radius <- function(kernel, p, L, dx_km,
                           rule = c("quantile_obs", "max_observed", "quantile"),
                           obs_quantile_km = NA_real_, obs_max_km = NA_real_,
@@ -239,8 +225,7 @@ conv_fft <- function(A, K) {
   out <- Re(fft(fft(Ap) * fft(Kp), inverse = TRUE)) / (NR * NC)
   # drop = FALSE matters: a 1 x 1 surface convolved with the 1 x 1 point-mass
   # kernel of a stay = 1 species would otherwise come back as a bare scalar and
-  # the caller would build a raster with NULL dimensions. The old code could
-  # not reach this case because it refused stay = 1.
+  # the caller would build a raster with NULL dimensions.
   out <- out[seq_len(nr), seq_len(nc), drop = FALSE]
   out[out < 1e-14] <- 0     # FFT round-off, not probability
   out
@@ -271,17 +256,14 @@ conv_day_kernel <- function(W, K, min_prob = 1e-12) {
   # the kernel-alone chain touches no suitability map, so it has no off-map and
   # no no-suitability leak: its only loss is the numerical floor. The fields are
   # returned all the same, as NA, so the caller's mass accounting (open question
-  # 7.11, added 2026-12-28) has the same shape for both chains.
+  # 7.11) has the same shape for both chains.
   list(W = out, mass_in_window = mass_in_window, mass_below_min_p = below,
        mass_off_map = NA_real_, mass_no_suit = NA_real_,
        mass_redistributed_day = NA_real_,
        mass_kept_day = 1 - below)
 }
 
-# One day WITH the habitat. Carried over from the first build
-# (archive/scripts/00_kernel_functions.R) on 2026-12-25, when the first script
-# needed it again; the settings globals it reached for are arguments here, and
-# the comment below is the one the rebuild plan asks to be kept verbatim.
+# One day WITH the habitat.
 #
 # THE NORMALISATION IS THE WHOLE POINT (decided 2026-12-21). Suitability is a
 # CHOICE AMONG THE CELLS THE BIRD CAN REACH, not a filter applied to the world:
@@ -294,7 +276,7 @@ conv_day_kernel <- function(W, K, min_prob = 1e-12) {
 # (W (*) K) * s / sum - is NOT the same operation: it lets a far-away suitable
 # cell drain mass from origins that could never have reached it, and the error
 # is worst exactly when the start sits on few cells, which is the case the model
-# now runs. Do not "simplify" this into a global divide.
+# runs. Do not "simplify" this into a global divide.
 #
 #   hsm      the suitability map, 0-1000 as the HSM pipeline writes it
 #   weight   TRUE: suitability chooses among reachable cells (the model).
@@ -342,18 +324,17 @@ conv_day <- function(W, K, hsm, min_prob = 1e-12, weight = TRUE) {
   mass_in_window <- sum(P)
 
   # WHERE THE MASS THAT DOES NOT SURVIVE THE SUITABILITY STEP GOES
-  # (added 2026-12-28, questions 7.11 and 7.14).
-  # `suit` is NA for two quite different reasons and until today both were
-  # absorbed silently by the wgt/wsum renormalisation below, which hands that
-  # probability back to the cells that remain - inland:
+  # (questions 7.11 and 7.14).
+  # `suit` is NA for two quite different reasons, and the wgt/wsum
+  # renormalisation below absorbs both, handing that probability back to the
+  # cells that remain - inland. They are measured here so it is not silent:
   #   mass_off_map   the cell is beyond the EXTENT of the modelled area. The
   #                  suitability maps stop at lon -10 / 31.5 and lat 35 / 71.
   #                  Doñana sits at 36.90 N, ~210 km from the southern edge,
   #                  and what lies beyond that edge is MOROCCO, not sea. Anne
   #                  Scharf decided on 2026-12-28 that Europe is the scope and
-  #                  Africa is out of it - so these birds are still pushed back
-  #                  inland, but the size of it is now reported instead of
-  #                  being invisible.
+  #                  Africa is out of it - so these birds are pushed back
+  #                  inland, and the size of it is reported.
   #   mass_no_suit   the cell is inside the modelled area but the map has no
   #                  value there: sea, or outside this species' range mask.
   #                  Redistributing inland is the right thing here.
@@ -377,23 +358,22 @@ conv_day <- function(W, K, hsm, min_prob = 1e-12, weight = TRUE) {
   if (!is.finite(kept) || kept <= 0) return(NULL)
   Wn <- terra::trim(Wn)
   Wn <- Wn / terra::global(x = Wn, fun = "sum", na.rm = TRUE)[[1]]
-  # The DAY's survival, as one number (2026-12-28, question 7.11).
+  # The DAY's survival, as one number (question 7.11).
   #
-  # CORRECTED 2026-12-28, SAME DAY, after an external review: until this fix
-  # the line below also multiplied by (1 - mass_off_map - mass_no_suit), which
-  # made it report REDISTRIBUTED mass as lost. It is not lost. `wgt` is divided
+  # It does NOT multiply by (1 - mass_off_map - mass_no_suit), as an earlier
+  # version did: that reports REDISTRIBUTED mass as lost. `wgt` is divided
   # by `wsum` a few lines up, so the surface handed to the next day sums to 1:
   # probability landing where the map has no value is given back to the
   # reachable suitable cells, which is the behaviour the block above describes
   # and the one Anne Scharf chose for the African edge. Measured on a test grid
-  # with an NA block in reach: mass_no_suit 0.1166, old mass_kept_day 0.8834,
-  # and sum(W) of the returned surface exactly 1.
+  # with an NA block in reach: mass_no_suit 0.1166, which that version reported
+  # as mass_kept_day 0.8834, and sum(W) of the returned surface exactly 1.
   #
   # So there are only TWO genuine leaks, and both leave the distribution:
   # origins with nowhere suitable to go (their mass is dropped, not handed on)
   # and mass under the numerical floor. The suitability multiplication itself
   # is a re-weighting, never a leak. How much was MOVED is a real and useful
-  # quantity, so it is still reported - as mass_redistributed_day, under a name
+  # quantity, so it is reported too - as mass_redistributed_day, under a name
   # that cannot be read as loss.
   mass_kept_day <- (1 - (if (is.finite(mass_unreachable)) mass_unreachable else 0)) *
                    kept
@@ -414,27 +394,25 @@ conv_day <- function(W, K, hsm, min_prob = 1e-12, weight = TRUE) {
 #-------------------------------------------------------------------------------
 # the one probability colour scale
 #
-# A fixed floor at 1 in 10 million per cell, so two days, two species or two
-# places are comparable by colour. A data-driven floor spent the palette on a
-# tail nobody acts on (decided 2026-12-21). It lives here and NOT in the
-# settings, so that changing how a map looks can never change a run hash.
+# The floor of prob_lims() below: 1 in 10 million per cell. Fixed, because a
+# data-driven floor spent the palette on a tail nobody acts on (decided
+# 2026-12-21).
 
 prob_floor_log10 <- -7
 
 # THE WORDING IS Anne Scharf's (2026-12-28): "probability of the virus arriving
-# in this 1 km cell", not the "chance an infectious bird is in ..." this said
-# before. The quantity has not changed - it is still p_d * P * f for one species
-# and 1 - prod_s (1 - q_s) for a community - only what the bar calls it, and it
-# is now the sentence the project aim itself uses.
+# in this 1 km cell", which is the sentence the project aim itself uses. The
+# quantity is p_d * P * f for one species and 1 - prod_s (1 - q_s) for a
+# community.
 #
-# NAMED AND CAPITALISED since 2026-12-29 (Anne Scharf): "Probability of WNV
+# NAMED AND CAPITALISED (Anne Scharf, 2026-12-29): "Probability of WNV
 # arriving in this 1 km cell". The virus is called by its name rather than "the
 # virus", because a figure can be looked at outside the document it belongs to,
 # and the label begins with a capital like every other title in these figures.
 # `1 km` keeps its space, as it has everywhere else in the project and in the
 # deliverable text.
 #
-# `what` is still here because not every surface is the virus: the variants that
+# `what` is an argument because not every surface is the virus: the variants that
 # carry NO viraemic weight (06 rows 1-2, 07 rows 1-2) say "the bird being" or
 # "a bird of this community being", since nothing in them is about infection at
 # all. Calling those the virus would be the one wrong thing this label could do.
@@ -447,13 +425,14 @@ prob_fill_name <- function(what = "WNV arriving", cell_km = 1, note = NULL) {
          if (is.null(note)) "" else paste0("\n", note))
 }
 
-# THE FIXED LIMITS (Anne Scharf, 2026-12-27). The floor above made two maps
-# share a BOTTOM; the top was still each figure's own maximum, so a panel of
-# Donana and a panel of Haringvliet, or row 1 and row 3 of one figure, painted
-# different numbers the same colour. Every day surface is now drawn on a fixed
-# pair of limits, and anything outside is squished into the end colour by
+# THE FIXED LIMITS (Anne Scharf, 2026-12-27). A fixed floor alone makes two
+# maps share a BOTTOM; with the top left at each figure's own maximum, a panel
+# of Donana and a panel of Haringvliet, or row 1 and row 3 of one figure, paint
+# different numbers the same colour. Every day surface is drawn on a fixed pair
+# of limits, and anything outside is squished into the end colour by
 # scale_fill_prob()'s oob = scales::squish. Figures made before this date were
-# stretched to their own range and must NOT be compared with ones made after it.
+# stretched to their own range and must NOT be compared with ones made after
+# it.
 #
 # TWO PAIRS, not one (Anne Scharf, 2026-12-27): one surface per species and one
 # summed over a community are not the same kind of picture, and a range wide
@@ -474,8 +453,8 @@ prob_fill_name <- function(what = "WNV arriving", cell_km = 1, note = NULL) {
 prob_lims_species   <- c(-8, 0)      # 06: 1 in 100M or rarer ... 1 in 1
 prob_lims_community <- c(-6, 0)      # 07: 1 in 1M or rarer ... 1 in 1
 
-# the older, data-driven version: still used by the side checks, where a single
-# surface is being looked at on its own rather than against another
+# the data-driven version: used by side_check_convolution.R, where a surface is
+# being looked at on its own rather than against another
 prob_lims <- function(v, floor_log10 = prob_floor_log10) {
   floor_log10 <- floor(floor_log10)   # whole decades, so the floor label is round
   v <- v[is.finite(v) & v > 0]
@@ -517,23 +496,20 @@ label_one_in <- function(x, floor_log10 = NULL) {
 # turns those into NA before drawing, so a day on which nobody is infectious is
 # one flat panel of this colour.
 #
-# `grey95` EVERYWHERE SINCE 2026-12-29 (Anne Scharf). It was ggplot2's unstated
-# default `grey50` until that day; the deliverable figures were given the
-# lighter one first, and then it was made the default of the whole project -
-# "make the change to NA values to grey90 for all plots, also the one from the
-# other scripts", and then "NA should be grey95 everywhere" - so a pipeline
-# panel and a deliverable panel paint an empty cell the same. Every script that
-# draws a probability surface takes it from here (06, 07's plotter, 08 and 09
-# through urban_panel(), 10 and the deliverable scripts); the one that cannot,
-# because it draws with base graphics and not ggplot2, is side_check_bounds.R,
-# which sets terra's `colNA` to the same colour by hand. FIGURES MADE BEFORE
-# THIS DATE HAVE THE DARKER GREY and are redrawn rather than compared with.
+# `grey95` EVERYWHERE (Anne Scharf, 2026-12-29), not ggplot2's unstated default
+# `grey50`, so a pipeline panel and a deliverable panel paint an empty cell the
+# same. Every script that draws a probability surface takes it from here (06,
+# 08, 09 and 10 through urban_panel(), 11 and the deliverable scripts); the one
+# that cannot, because it draws with base graphics and not ggplot2, is
+# side_check_bounds.R, which sets terra's `colNA` to the same colour by hand.
+# FIGURES MADE BEFORE THIS DATE HAVE THE DARKER GREY and are redrawn rather
+# than compared with.
 #
-# WHAT IT COSTS: the floor of the palette is a pale yellow, and grey95 is nearer
-# to it than grey50 was, so "no surface at all" and "rarer than 1 in a million"
-# are now a subtler distinction than they were. It was made anyway because the
-# mid grey is nearly as dark as the deep end of the magma palette on paper, and
-# a day on which nobody is infectious read as a day on which everybody is.
+# WHAT IT COSTS: the floor of the palette is a pale yellow, and grey95 is
+# nearer to it than grey50 was, so "no surface at all" and "rarer than 1 in a
+# million" are a subtler distinction. It was chosen anyway because the mid grey
+# is nearly as dark as the deep end of the magma palette on paper, and a day on
+# which nobody is infectious read as a day on which everybody is.
 scale_fill_prob <- function(lims, name = prob_fill_name(), option = "magma",
                             na_value = "grey95") {
   ggplot2::scale_fill_viridis_c(
@@ -549,7 +525,7 @@ scale_fill_prob <- function(lims, name = prob_fill_name(), option = "magma",
 #
 # One row per species: the family with the lowest LOOIC, its posterior-median
 # parameters as a string, and how far behind the runner-up is. For 9 of the 99
-# species run in the first build the second family was within 4 LOOIC and the
+# species of an earlier run the second family was within 4 LOOIC and the
 # choice moved the 99 % distance by a factor of 2-4, so the margin is carried
 # rather than hidden in a default.
 
@@ -576,11 +552,11 @@ read_fits <- function(species, kernel_dir, fit_key, pick = "best") {
     # dweibull(scale = 0) is NaN and would turn a kernel matrix into NaN without
     # an error anywhere, so a non-positive scale is refused here. `mu` is the
     # lognormal MEANLOG and is negative for most species, so it is exempt.
-    # THE CONVERGENCE DIAGNOSTICS ARE CARRIED AND WERE NEVER LOOKED AT
-    # (2026-12-27). They are not a gate - that is the fitter's call, not this
-    # chain's - but a species whose chosen fit did not converge must not be used
-    # silently. Over the 191 delivered fits of the default key, one species has
-    # max_rhat 1.59 and 13 have at least one divergent transition.
+    # THE CONVERGENCE DIAGNOSTICS WARN. They are not a gate - that is the fitter's
+    # call, not this chain's - but a species whose chosen fit did not converge
+    # must not be used silently. Over the 191 delivered fits of the default
+    # key, one species has max_rhat 1.59 and 13 have at least one divergent
+    # transition.
     if (is.finite(k$max_rhat) && k$max_rhat > 1.05)
       warning(sp, " / ", k$kernel, ": the chosen fit has max_rhat ",
               signif(k$max_rhat, 4), " (> 1.05) - it did not converge")
@@ -606,11 +582,12 @@ read_fits <- function(species, kernel_dir, fit_key, pick = "best") {
 #-------------------------------------------------------------------------------
 # MEASURING A SURFACE
 #
-# Shared by 06 (one species) and 07 (the community), so that "90 % of the
-# probability is within X km" means the same arithmetic in both. Two different
-# questions, deliberately: dist_q* is how FAR (cells ordered by distance from
-# the start), area_q* is how CONCENTRATED (cells ordered by probability, which
-# is the smallest area holding that share and ignores where it is).
+# Shared by 06 (one species), 07 (the community) and 11 (the show case), so
+# that "90 % of the probability is within X km" means the same arithmetic in
+# all. Two different questions, deliberately: dist_q* is how FAR (cells ordered
+# by distance from the start), area_q* is how CONCENTRATED (cells ordered by
+# probability, which is the smallest area holding that share and ignores where
+# it is).
 #
 # `centre_xy` is the start pixel, and distances are great-circle, so these are
 # true kilometres at any latitude - unlike the cell counts behind them.
@@ -632,7 +609,7 @@ spread_stats <- function(W, centre_xy, qs) {
   nc <- pmin(findInterval(qs, cumsum(p[o2])) + 1L, length(o2))
   ca <- terra::values(terra::cellSize(W, unit = "km"), mat = FALSE)[k]
   aq <- vapply(nc, function(n) sum(ca[o2][seq_len(n)]), numeric(1))
-  # AREA, NOT CELLS, when two sites are compared (2026-12-28, open question
+  # AREA, NOT CELLS, when two sites are compared (open question
   # 6.4). The grid is lat/lon, so a cell is 0.93 km north-south everywhere but
   # 0.74 km east-west at Donana (36.9 N) and 0.57 km at Haringvliet (51.8 N) -
   # areas of 0.687 and 0.532 km2, a 23 % difference. `n_cells` is therefore NOT

@@ -4,7 +4,7 @@
 ### Authors: Anne K Scharf
 ###
 ### Summary:
-###   Fetches the three data sets the chain needs but does not produce itself, so
+###   Fetches the four data sets the chain needs but does not produce itself, so
 ###   that spillover/data/ can be rebuilt without anyone downloading by hand.
 ###
 ###   A. Ramsar site boundaries (RSIS). NOTHING IN THE LIVE CHAIN READS THESE:
@@ -30,23 +30,23 @@
 ###
 ###   C. The GeoNames `cities1000` gazetteer: every populated place of at least
 ###      1000 inhabitants, cropped to the study extent. It carries the NAMES
-###      that the patch bars of 08 and 09 print; the GHSL rasters hold a class
+###      that the patch bars of 09 and 10 print; the GHSL rasters hold a class
 ###      and a head count per cell and no name at all. Optional - without it
-###      those bars fall back to coordinates (added 2026-12-29).
+###      those bars fall back to coordinates.
 ###
 ###   D. The two Global Human Settlement Layer products that the urban-arrival
-###      script (10) needs, resampled onto the 1/120° grid of the habitat
+###      scripts (09 and 10) need, resampled onto the 1/120° grid of the habitat
 ###      suitability maps:
 ###     - GHS-SMOD: degree of urbanisation (the EU/UN DEGURBA standard), 1 km.
 ###       Classes: 30 urban centre; 23 dense, 22 semi-dense, 21 suburban urban
 ###       cluster; 13 rural cluster, 12 low density rural, 11 very low density
-###       rural; 10 water. 08 and 09 count class 30 as urban, 21-23 as suburban
+###       rural; 10 water. 09 and 10 count class 30 as urban, 21-23 as suburban
 ###       and 12-13 as rural (classes 11 and 10 are left out).
 ###     - GHS-POP: people per cell, used to weight the result by how many people
 ###       live where the birds are.
-###   No account or key is needed: all three sources are open. Any part can be
-###   skipped (--skip=ramsar,proba,ghsl) and every part leaves files alone that are
-###   already there, so re-running costs nothing.
+###   No account or key is needed: all four sources are open. Any part can be
+###   skipped (--skip=ramsar,proba,gazetteer,ghsl) and no part downloads again
+###   what is already there; the two cropped GHSL layers are written anew.
 ###
 ###   Resampling:
 ###     SMOD is categorical -> method "near".
@@ -70,6 +70,7 @@
 ###           spillover/data/grid_template_1km.tif (geometry only; grid_template()
 ###             writes it from a suitability map on first use)
 ###   Output: spillover/data/ramsar/features_published/                (the site polygons)
+###           spillover/data/ramsar/features_centroid_published/       (the site centroids)
 ###           spillover/data/ERProbaLLC2019Water/*.tif                (the water layers)
 ###           spillover/data/gazetteer/geonames_cities1000.csv      (the place names)
 ###           spillover/results/urban/ghsl_smod_{epoch}.tif          (INT1U, classes)
@@ -82,7 +83,7 @@
 ###   not call it).
 ###
 ### HPC: No. The GHSL files are a few hundred MB; the download is the slow part.
-###   Run it once; 08 and 09 then only read the two cropped outputs.
+###   Run it once; 09, 10 and 11 then only read the two cropped outputs.
 ###
 ### Run from the project folder (e4w):
 ###   Rscript spillover/scripts/01_download_layers.R
@@ -119,16 +120,14 @@ ramsar_sets  <- c(features_published          = "ramsar_sdi:features_published",
 ramsar_dir   <- dirname(dirname(ramsar_file))   # spillover/data/ramsar (00_settings.R)
 
 # PROBA surface water: Zenodo record, and the files 05 reads. The .tfw sidecars
-# are not needed (the GeoTIFFs carry their own CRS and extent) but are small and
-# come with the record, so they are taken when they are there.
+# are not needed: the GeoTIFFs carry their own CRS and extent.
 proba_record <- "11164943"
 proba_zip    <- "ERProbaLLC2019Water.zip"              # the record holds this one archive
-proba_files  <- c("erprobavLLC2019pcseaswat1km.tif",   # % seasonal water  (wet_proba_layers)
+proba_files  <- c("erprobavLLC2019pcseaswat1km.tif",   # % seasonal water
                   "erprobavLLC2019pcpermwat1km.tif")   # % permanent water
-# The archive is 446 MB and unpacks to about 950 MB: 100 m rasters and
-# distance-to-water layers that nothing here reads. Only the two 1 km percentage
-# layers above are kept (7 MB). Set proba_all to TRUE to unpack everything, and
-# proba_keep_zip to TRUE to keep the archive after unpacking.
+# Only the two layers above are kept, see the header. Set proba_all to TRUE to
+# unpack everything, and proba_keep_zip to TRUE to keep the archive after
+# unpacking.
 proba_all      <- FALSE
 proba_keep_zip <- FALSE
 proba_cite   <- paste0("Wint, W. (2024). 2019_ERPROBA__SeasonalSurfaceWater [Dataset]. ",
@@ -224,9 +223,9 @@ if ("ramsar" %in% skip) {
   say("Ramsar sites: skipped (--skip=ramsar)")
 } else {
   say("Ramsar sites, RSIS GeoServer:")
-  # A RAMSAR FAILURE IS NOT FATAL (2026-12-27). Nothing in the live chain reads
-  # these polygons, and quitting here - as this did - meant an RSIS outage also
-  # blocked the water layers 05 needs and the settlement layers 08 and 09 need.
+  # A RAMSAR FAILURE IS NOT FATAL. Nothing in the live chain reads these
+  # polygons, and quitting here would mean an RSIS outage also blocked the
+  # water layers 05 needs and the settlement layers 09 and 10 need.
   if (!get_ramsar()) {
     say("")
     say("Ramsar failed, and is not read by the live chain (05 uses")
@@ -239,10 +238,10 @@ if ("ramsar" %in% skip) {
 # B. PROBA / Copernicus surface water (Zenodo)
 #
 # Zenodo serves a record's file at
-#   https://zenodo.org/records/{record}/files/{name}?download=1
+#   https://zenodo.org/api/records/{record}/files/{name}/content
 # and answers with 403 to clients it takes for robots, which is what a blocked
 # network looks like as well. Either way the script says which files to put where,
-# rather than leaving 01 to fail later on a missing file.
+# rather than leaving 05 to fail later on a missing file.
 
 proba_manual <- function() {
   say("")
@@ -318,12 +317,12 @@ say("PROBA surface water, Zenodo record ", proba_record, ":")
 # C. GeoNames: the gazetteer that gives the built-up patches their NAMES
 
 # Why this is here at all: GHS-SMOD holds a class per cell and GHS-POP a head
-# count, and neither carries a name, so the patch bars of 08 and 09 could only
-# be labelled "37.21 N, 6.03 W". The GHSL family's named product (GHS-UCDB)
-# names urban centres only - a purely suburban patch would stay unnamed - so the
-# GeoNames dump is used instead: every populated place of at least 1000
-# inhabitants, which is the scale of the rural clusters these patches often are
-# (Anne Scharf, 2026-12-29).
+# count, and neither carries a name, so without it the patch bars of 09 and 10
+# can only be labelled "37.21 N, 6.03 W". The GHSL family's named product
+# (GHS-UCDB) names urban centres only - a purely suburban patch would stay
+# unnamed - so the GeoNames dump is used instead: every populated place of at
+# least 1000 inhabitants, which is the scale of the rural clusters these
+# patches often are (Anne Scharf, 2026-12-29).
 #
 # The dump is tab separated and has no header; the column order is the one
 # GeoNames documents at https://download.geonames.org/export/dump/readme.txt.
@@ -377,9 +376,9 @@ if ("gazetteer" %in% skip) {
   say("GeoNames gazetteer (", gaz_cite, "):")
   if (!get_gazetteer())
     # NOT fatal, unlike the water and the GHSL layers: without it the patch bars
-    # of 08 and 09 fall back to coordinates, which is what they did before
-    # 2026-12-29. Nothing that is measured depends on it.
-    say("  the gazetteer is missing - 08 and 09 will label their patches with ",
+    # of 09 and 10 fall back to coordinates. Nothing that is measured depends
+    # on it.
+    say("  the gazetteer is missing - 09 and 10 will label their patches with ",
         "coordinates")
 }
 
@@ -426,7 +425,7 @@ if (anyNA(unlist(src))) {
   say("At least one product could not be downloaded (see above).")
   manual_links()
   # non-zero: a driver script has to be able to tell a failed
-  # download from a successful one, and 08 and 09 stop outright without these layers
+  # download from a successful one, and 09 and 10 stop outright without these layers
   quit(save = "no", status = 1)
 }
 
@@ -434,7 +433,7 @@ if (anyNA(unlist(src))) {
 # Target grid: the ~1 km grid of the habitat suitability maps, cut to urban_extent
 
 # grid_template() takes the grid from a suitability map and caches it as a small
-# raster (00_settings.R); it used to be read from an Esri class layer, which meant
+# raster (00_settings.R), rather than from an Esri class layer, which would mean
 # carrying 488 MB of land cover to Globus for a geometry.
 tmpl <- grid_template(ext = urban_extent)
 say("target grid: ", nrow(tmpl), " x ", ncol(tmpl), " cells, extent ",
@@ -463,7 +462,7 @@ pop_out <- file.path(ghsl_dir, sprintf("ghsl_pop_%d.tif", ghsl_epoch))
 writeRaster(x = pop_t, filename = pop_out, overwrite = TRUE)
 # Conservation check. Both totals must be taken over the SAME window: the crop
 # above carries a 1 degree margin so that edge cells are complete, and comparing
-# that against the margin-free output always reported a loss that was not real.
+# that against the margin-free output would report a loss that is not real.
 cmp_ext <- ext(tmpl)
 tot_before <- global(x = crop(x = pop, y = cmp_ext), fun = "sum", na.rm = TRUE)[[1]]
 tot_after  <- global(x = crop(x = pop_t, y = cmp_ext), fun = "sum", na.rm = TRUE)[[1]]
@@ -474,7 +473,7 @@ if (abs(tot_after / tot_before - 1) > 0.01)
 say("  -> ", pop_out)
 
 say("")
-say("Done. 05 reads the water layers (start-pixel eligibility); 08 and 09 read")
+say("Done. 05 reads the water layers (start-pixel eligibility); 09 and 10 read")
 say("the GHSL layers through 00_urban_functions.R. The Ramsar polygons are kept")
 say("for context and are read by no script in the live chain.")
 if (exists("ramsar_failed")) say("NOTE: the Ramsar download failed; everything else is in place.")

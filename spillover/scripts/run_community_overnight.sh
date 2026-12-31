@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 ###############################################################################
 ### The overnight community run: 07 for every site, one site at a time and
-### unattended, then 09 measured once, so that the next morning is nothing but
+### unattended, then 10 measured once, so that the next morning is nothing but
 ### drawing.
-###
-### Written 2026-12-28, extended 2026-12-29 (Anne Scharf: "run over night the
-### complete code of 7 for all sites without a max tail, and then tomorrow run
-### the different plots in 7 and also in 9 without it needing to do any heavy
-### calculations" / "I run each site at a time, but do not have to manually
-### trigger each of them").
 ###
 ### ONE COMMAND, THE SITES IN SEQUENCE. Each site is a SEPARATE Rscript
 ### process, started only when the previous one has ended. That is deliberate
@@ -26,7 +20,7 @@
 ###      community_stats.csv, community_contribution.csv and
 ###      community_species_urban.csv as it finishes (checkpoint_site in 07), so
 ###      what is finished is safe on disk before the next site starts.
-###   2. 09 once, over the sites that succeeded: it MEASURES (day rasters plus
+###   2. 10 once, over the sites that succeeded: it MEASURES (day rasters plus
 ###      the GHSL layers) and caches the town outlines, which is what its own
 ###      `redraw` needs the next morning.
 ###
@@ -36,10 +30,9 @@
 ### freeing space and running the same command again finishes the job.
 ###
 ### WHAT IT DELIBERATELY DOES NOT DO
-###   - no figures at all: since 2026-12-29 the community figure is its own
-###     script, plot_07_community.R, and 07 cannot draw one. Drawing is the
-###     next morning's job and nothing here can slow the night down with it
-###   - no 06 and no 08: those are the single-species chain, untouched by this
+###   - no figure of 07: 07 only computes, and 08_plot_community.R draws.
+###     That is the next morning's job, so it cannot slow the night down
+###   - no 06 and no 09: those are the single-species chain, untouched by this
 ###   - it does not run 02-05. Run those first if the inputs have changed.
 ###
 ### Run from the project folder (E4W/):
@@ -65,8 +58,8 @@
 ###     raises the free-space floor (default 25 GB).
 ###
 ### THE NEXT MORNING, as often as you like, computing nothing:
-###   Rscript spillover/scripts/plot_07_community.R
-###   Rscript spillover/scripts/09_urban_arrival_community.R redraw
+###   Rscript spillover/scripts/08_plot_community.R
+###   Rscript spillover/scripts/10_urban_arrival_community.R redraw
 ### Add --sites=Donana to either to draw one site.
 ###
 ### Before the first uncapped night, read 07's HPC note: uncapped the
@@ -143,19 +136,19 @@ done <<< "$SITES"
 
 if [ ${#OK_SITES[@]} -eq 0 ]; then
   echo
-  echo "no site finished, so 09 is not run" >&2
+  echo "no site finished, so 10 is not run" >&2
   exit 1
 fi
 
 JOINED=$(IFS=, ; echo "${OK_SITES[*]}")
-LOG="$LOG_DIR/09_$STAMP.log"
+LOG="$LOG_DIR/10_$STAMP.log"
 echo
-echo "--- 09 (measuring, so tomorrow's redraw has tables and cached outlines)"
+echo "--- 10 (measuring, so tomorrow's redraw has tables and cached outlines)"
 echo "    sites: $JOINED   start $(hhmm)   -> $LOG"
-if Rscript spillover/scripts/09_urban_arrival_community.R "--sites=$JOINED" >"$LOG" 2>&1; then
+if Rscript spillover/scripts/10_urban_arrival_community.R "--sites=$JOINED" >"$LOG" 2>&1; then
   echo "    done  $(hhmm)"
 else
-  echo "    09 FAILED - see $LOG. 07's output is safe; 09 can be re-run on its own." >&2
+  echo "    10 FAILED - see $LOG. 07's output is safe; 10 can be re-run on its own." >&2
   tail -5 "$LOG" >&2
 fi
 
@@ -167,5 +160,5 @@ echo "    computed:        ${OK_SITES[*]:-none}"
 echo "    disk free:       $(free_gb) GB"
 echo
 echo "    tomorrow, computing nothing:"
-echo "      Rscript spillover/scripts/plot_07_community.R"
-echo "      Rscript spillover/scripts/09_urban_arrival_community.R redraw"
+echo "      Rscript spillover/scripts/08_plot_community.R"
+echo "      Rscript spillover/scripts/10_urban_arrival_community.R redraw"

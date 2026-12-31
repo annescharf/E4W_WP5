@@ -9,10 +9,9 @@
 ###   could a starling carry it" and becomes "where is the virus, given the
 ###   birds that are actually there".
 ###
-###   It is the rebuild of the archived 09_community_surface.R, whose decisions
-###   are carried over rather than re-made: one species at a time (the whole
-###   cells x species matrix cost about 6 GB at the full species count); the
-###   absolute surface AND the normalised one (answered question 4.10, decided
+###   The decisions it rests on: one species at a time (the whole cells x
+###   species matrix cost about 6 GB at the full species count); the absolute
+###   surface AND the normalised one (answered question 4.10, decided
 ###   2026-12-21); a day on which every weight is 0 is a surface of ZEROS, which
 ###   is the right answer and not a division by zero; a species missing a weight
 ###   is an ERROR, never a silent zero; and the envelope - the highest single-
@@ -30,7 +29,7 @@
 ###     | 4 | kernel_hsm_viremia       | habitat  | W(s,d)          | infectious bird-days |
 ###     | 5 | kernel_hsm_viremia_abund | habitat  | A(s) * W(s,d)   | infectious birds |
 ###
-###   AND, SINCE 2026-12-28, a probability beside each of those sums:
+###   AND a probability beside each of those sums:
 ###
 ###     Prob_d(cell) = 1 - prod_s (1 - q_s)   q_s as in the _prob_ files above
 ###
@@ -54,12 +53,12 @@
 ###   (nothing reads a prevalence value), and the
 ###   delivered values are global ratios. So variant 5 is "weighted by how many
 ###   birds of each kind are there", not "the expected number of infected
-###   birds". At Donana in the first build three species held 58 % of the weight.
+###   birds".
 ###
 ###   THE WINDOW IS THE COMMUNITY'S, NOT THE SPECIES'. Every species is flown for
 ###   as many days as the longest-infectious species of that pixel - the viraemic
 ###   period of the species that are actually IN the run, under the provider's
-###   cap n_days_max, which warns if it ever binds (2026-12-27). Rows 1 and 2
+###   cap n_days_max, which warns if it ever binds. Rows 1 and 2
 ###   weight every species alike, so they keep all of them on every day - birds
 ###   go on flying after they stop being infectious. Rows 3-5 carry W(s,d), which
 ###   is 0 outside a species' own infectious days, so there a species drops out
@@ -96,36 +95,39 @@
 ###             {variant}_abs_day{d}.tif     C_d itself, in the units above
 ###             {variant}_prob_day{d}.tif    1 - prod_s (1 - q_s): the chance at
 ###               least one infectious bird of the community is in that cell on
-###               that day. THIS is what the figure colours (2026-12-28), and
-###               it is a probability where the two files above are a share and
-###               an expected count. q_s = p_{s,d} * P(s) * f(s,d), and for
+###               that day. THIS is what 08's figure colours, and it is a
+###               probability where the two files above are a share and an
+###               expected count. q_s = p_{s,d} * P(s) * f(s,d), and for
 ###               variant 5 each of the A(s) birds contributes independently,
 ###               (1 - q_s)^A(s).
 ###             envelope_{variant}_day{d}.tif  the highest single-species value
+###             envelope_{variant}_prob_day{d}.tif  the same on the probability
+###               scale: max_s of each species' own arrival probability, the
+###               lockstep lower bound of the _prob_ surface (question 7.18)
 ###             community_species.csv        who is in, with their weights
 ###             community_species_dropped.csv who is out, and why
 ###             run_settings.csv
 ###           spillover/results/community/community_stats.csv
+###             one row per site, variant and day: the spread statistics, the
+###             total, prob_max, prob_envelope_max and bound_ratio_q10 /
+###             _median / _q90, the width of the dependence bracket
 ###           spillover/results/community/community_contribution.csv
 ###           spillover/results/community/community_species_urban.csv
 ###             one row per site, species and day: how much of THAT species'
 ###             own day surface sits in urban, suburban and rural cells, with
-###             its abundance and both epidemiological weights beside it. 09
-###             draws the per-species curves from this (2026-12-28) - the
-###             measurement has to happen here, because the per-species
-###             surfaces are freed as soon as they are summed
-###           spillover/results/community/{site}_community.png
-###             six rows: the five variants, plus variant 5 again zoomed to the
-###             box holding 99 % of it, drawn from the _prob_ surfaces. One
-###             colour bar for all of them - every row is an arrival
-###             probability, so they share a unit - and it is the FIXED bar
-###             (prob_lims_community), the same in every site's figure, so any
-###             two community panels can be compared. Since 2026-12-28 a
-###             community panel and one of 06's are the same kind of number too,
-###             but the two scripts keep DIFFERENT RANGES (prob_lims_species is
-###             10^-8..1, this one 10^-6..1): a community of 27 species reaches
-###             much higher than one bird, and a range wide enough for both
-###             leaves each of them flat.
+###             its abundance and both epidemiological weights beside it. 10
+###             draws the per-species curves from this - the measurement has to
+###             happen here, because the per-species surfaces are freed as soon
+###             as they are summed
+###           spillover/results/community/community_species_patch.csv
+###             the same per-species surfaces summed over ONE built-up patch:
+###             the chance that species puts an infectious bird in that town on
+###             that day (question 7.23), which 10 reads
+###           spillover/results/community/community_patches.csv
+###             the key to those patch ids: one row per built-up patch of the
+###             site's window, with its name, area, people and distance
+###
+###   The FIGURE of these surfaces is drawn by 08_plot_community.R.
 ###
 ###   Options:
 ###     --sites=Donana          only these sites (comma separated)
@@ -152,20 +154,20 @@
 ###                             result does not depend on it: the fold is
 ###                             serial and a sum, a product and a maximum are
 ###                             associative. For the HPC run, see
-###                             scripts/raven/
+###                             scripts/HPC/
 ###     --keep-species          also write every per-species day surface
 ###     --out-dir=spillover/results/community_test
 ###                             write everything there instead of into
-###                             results/community (2026-12-29). EVERY TABLE
+###                             results/community. EVERY TABLE
 ###                             HERE IS KEYED BY SITE and replaces that site's
 ###                             rows, so a trial run with --max-species= aimed
 ###                             at the default folder destroys the real result
 ###                             for that site. Trial runs go to their own
-###                             folder; 09 and plot_07 read the default one
+###                             folder; 10 and 08 read the default one
 ###     --date=, --hsm-set=, --hsm-month=   as in 06
 ###
 ###   THERE IS NO FIGURE SWITCH. This script computes and writes; the figure is
-###   `plot_07_community.R` (split out 2026-12-29). `redraw` and `--no-figure`
+###   `08_plot_community.R`. `redraw` and `--no-figure`
 ###   are refused with a message rather than ignored.
 ###
 ###   HPC: PROBABLY, for the full community - ASK FIRST (E4W/CLAUDE.md). With the
@@ -192,15 +194,14 @@
 ### Run from the project folder (E4W/), after 02, 03, 04 and 05:
 ###   Rscript spillover/scripts/07_community_spread.R --sites=Donana --max-tail-km=500
 ###
-###   THE OVERNIGHT / NEXT-MORNING SPLIT (2026-12-28, sharpened 2026-12-29 when
-###   the figure moved out). Compute once; then draw as often as you like, in
-###   scripts that compute nothing:
+###   THE OVERNIGHT / NEXT-MORNING SPLIT. Compute once; then draw
+###   as often as you like, in scripts that compute nothing:
 ###     Rscript spillover/scripts/07_community_spread.R --max-tail-km=Inf \
 ###             --variants=kernel_hsm_viremia_abund --skip-done   # the night
-###     Rscript spillover/scripts/plot_07_community.R                # 07's figure
-###     Rscript spillover/scripts/09_urban_arrival_community.R redraw   # 09's
+###     Rscript spillover/scripts/08_plot_community.R                # 07's figure
+###     Rscript spillover/scripts/10_urban_arrival_community.R redraw   # 10's
 ###   `spillover/scripts/run_community_overnight.sh` is that night run with
-###   logging, one site at a time, and 09 measured once at the end so that its
+###   logging, one site at a time, and 10 measured once at the end so that its
 ###   own redraw has tables and cached town outlines to read.
 ###############################################################################
 
@@ -208,9 +209,9 @@ suppressPackageStartupMessages({
   library(data.table)
   library(terra)
 })
-# THE PLOTTING PACKAGES ARE OPTIONAL HERE (2026-12-29, for the Raven run).
-# This script has drawn nothing since the figure moved to plot_07_community.R;
-# it needs ggplot2, patchwork and tidyterra only because it sources
+# THE PLOTTING PACKAGES ARE OPTIONAL HERE, which is what lets this run on the
+# HPC. This script draws nothing - 08_plot_community.R does - and it needs
+# ggplot2, patchwork and tidyterra only because it sources
 # 00_urban_functions.R, whose FUNCTIONS use them - and none of those functions
 # is called on this path. A container that has terra but not tidyterra can
 # therefore still run the computation, instead of failing at line 1.
@@ -218,16 +219,16 @@ for (pk in c("ggplot2", "patchwork", "tidyterra"))
   if (requireNamespace(pk, quietly = TRUE))
     suppressPackageStartupMessages(library(pk, character.only = TRUE)) else
       message("note: ", pk, " is not installed - fine here, ",
-              "but plot_07_community.R and 09 need it")
+              "but 08_plot_community.R and 10 need it")
 
 source(file.path("spillover", "scripts", "00_settings.R"))
 source(file.path("spillover", "scripts", "00_kernel_functions.R"))
 # WHY 07 SOURCES THE URBAN HELPERS (Anne Scharf, 2026-12-28). Measuring
-# settlement zones is 08's and 09's job, and the logic stays there. But the
+# settlement zones is 09's and 10's job, and the logic stays there. But the
 # PER-SPECIES day surfaces exist only inside this script's loop - they are
 # freed as soon as they are added into the sums, and writing them all out is
 # the several gigabytes --keep-species warns about. So the measurement is taken
-# here, where the surface is in memory, with the same helpers 09 uses, and only
+# here, where the surface is in memory, with the same helpers 10 uses, and only
 # the resulting table leaves: community_species_urban.csv.
 source(file.path("spillover", "scripts", "00_urban_functions.R"))
 
@@ -237,10 +238,10 @@ source(file.path("spillover", "scripts", "00_urban_functions.R"))
 # the same fit as 06, or the two are not comparable
 sl_var      <- "sl_max"
 nsd_filter  <- TRUE
-# the SAME template as 06 (fixed 2026-12-28). Both yield
-# ..._filter_nsd_sl_max today, but 07's old template dropped the "filter_none"
-# half, so with nsd_filter = FALSE it asked for a fit id the delivery does not
-# have - the delivered ids are ..._filter_none_* and ..._filter_nsd_*.
+# the SAME template as 06. Both yield ..._filter_nsd_sl_max as it stands, but
+# a template without the "filter_none" half asks, with nsd_filter = FALSE, for
+# a fit id the delivery does not have - the delivered ids are
+# ..._filter_none_* and ..._filter_nsd_*.
 fit_key     <- sprintf("3_active_moves_cleaned_filter_%s_%s",
                        if (nsd_filter) "nsd" else "none", sl_var)
 kernel_pick <- "best"
@@ -262,7 +263,7 @@ variants <- data.table(
   use_ab  = c(FALSE,    FALSE,        FALSE,            FALSE, TRUE))
 
 # WHERE IT WRITES. `--out-dir=` moves the whole output - the site folders, the
-# three shared tables, everything - somewhere else (2026-12-29). Every table
+# three shared tables, everything - somewhere else. Every table
 # here is keyed by SITE and replaces that site's rows, so a cut-down run
 # (`--max-species=5`) aimed at the default folder silently destroys the real
 # result for that site: its rasters, its row in community_stats.csv, its
@@ -322,9 +323,9 @@ hsm_set     <- .arg("hsm-set", hsm_set)
 date_arg    <- .arg("date", NA_character_)
 month_arg   <- suppressWarnings(as.integer(.arg("hsm-month", NA)))
 keep_sp     <- "--keep-species" %in% .args
-# HOW MANY SPECIES AT A TIME (2026-12-29, for the Raven run). 1 is the serial
-# loop this script has always had, and the default everywhere: forking costs
-# memory, and a laptop has none to spare. On a whole node it is the whole point
+# HOW MANY SPECIES AT A TIME. 1 is the serial loop, and the default
+# everywhere: forking costs memory, and a laptop has none to spare. On a whole
+# HPC node more is the whole point
 # - the species work is 137 minutes at Valle Averto and the longest single
 # species 564 s, so the loop is bounded by its slowest member once the rest run
 # beside it. Each worker holds one species' day surfaces, so peak memory is
@@ -337,25 +338,19 @@ if (par_species > 1L) {
   if (.Platform$OS.type != "unix")
     stop("--par-species= uses mclapply, which forks: unix only")
 }
-# REDRAW: the figures again from the rasters and tables on disk, computing
-# NOTHING (Anne Scharf, 2026-12-28; 06, 08 and 09 have the same switch). This
-# is the one that matters - a full three-site run is hours of convolution and
-# seconds of drawing, so a change to a title or a colour must not pay for the
-# chain again. Nothing is written but the .png files.
-# `redraw` AND `--no-figure` ARE GONE (2026-12-29), with the figure itself.
-# They are refused rather than ignored: `redraw` used to mean "draw, compute
-# nothing", so silently accepting it here would start HOURS of convolution for
-# someone who wanted a picture, and `--no-figure` would promise a saving this
-# script no longer has to make.
+# `redraw` AND `--no-figure` ARE NOT SWITCHES OF THIS SCRIPT, which draws
+# nothing. They are refused rather than ignored: `redraw` means "draw, compute
+# nothing" in 06, 09 and 10, so silently accepting it here would start HOURS of
+# convolution for someone who wanted a picture, and `--no-figure` would promise
+# a saving this script has nothing to make.
 if ("redraw" %in% .args)
   stop("`redraw` is no longer a switch of this script (2026-12-29).\n",
        "  07 computes; the figure is drawn by:\n",
-       "    Rscript spillover/scripts/plot_07_community.R")
+       "    Rscript spillover/scripts/08_plot_community.R")
 if ("--no-figure" %in% .args)
   stop("--no-figure is no longer a switch of this script (2026-12-29): it ",
-       "never draws one.\n  The figure is drawn by plot_07_community.R")
-# RESUME (2026-12-28): pass over a site that is already computed, so the same
-# command can be given again after a crash or a stop. See checkpoint_site().
+       "never draws one.\n  The figure is drawn by 08_plot_community.R")
+# RESUME: pass over a site that is already computed. See checkpoint_site().
 skip_done   <- "--skip-done" %in% .args
 if (!is.na(only_sites)) only_sites <- trimws(strsplit(only_sites, ",")[[1]])
 if (!is.na(date_arg)) date_arg <- as.Date(date_arg)
@@ -420,7 +415,7 @@ chain_one <- function(sp, cs, nd, hsm_name, chains = chains_needed) {
   values(W0) <- 1
   R_k <- W0; R_h <- W0
   out <- list(kernel = vector("list", nd), hsm = vector("list", nd))
-  # only the chains the wanted variants sit on (2026-12-29): with
+  # only the chains the wanted variants sit on: with
   # --variants=kernel_hsm_viremia_abund the kernel-only chain is never
   # convolved at all.
   need_k <- "kernel" %in% chains
@@ -500,7 +495,7 @@ mult_into <- function(acc, v, w, pow = 1) {
 # It is the per-species term the envelope takes the maximum of, and the exact
 # complement of the factor mult_into() multiplies into the survival product -
 # the two must stay in step, so they are written from the same two lines
-# (2026-12-28, question 7.18).
+# (question 7.18).
 one_minus_surv <- function(v, w, pow = 1) {
   q <- v * w
   q[is.na(q)] <- 0
@@ -530,9 +525,8 @@ stats <- list(); contrib <- list(); sp_urban <- list(); sp_patch_all <- list()
 
 # ONE SITE'S ROWS, ONTO DISK, THE MOMENT THAT SITE IS FINISHED (2026-12-28).
 # All three tables are keyed by site, so this replaces the site's own rows and
-# leaves every other site's standing - the same rule the post-loop writes used,
-# only per site instead of once at the end. An overnight run that dies on
-# species 30 of site 3 now keeps sites 1 and 2.
+# leaves every other site's standing. Written once at the end instead, an
+# overnight run that dies on species 30 of site 3 throws away sites 1 and 2.
 checkpoint_site <- function(site, stats, contrib, sp_urban, sp_patch_all = list()) {
   this <- site                       # not `site`: that is a column name below
   if (length(stats)) {
@@ -544,7 +538,7 @@ checkpoint_site <- function(site, stats, contrib, sp_urban, sp_patch_all = list(
   if (!is.null(su1) && nrow(su1))
     write_keyed(dt = su1, file = file.path(out_dir, "community_species_urban.csv"),
                 keys = c("site", "species"))
-  # the per-species x patch sums, question 7.23 (2026-12-29): same key, same
+  # the per-species x patch sums, question 7.23: same key, same
   # rule - this site's rows replace this site's rows
   sp1 <- sp_patch_all[[this]]
   if (!is.null(sp1) && nrow(sp1))
@@ -564,8 +558,8 @@ checkpoint_site <- function(site, stats, contrib, sp_urban, sp_patch_all = list(
 
 # WHICH SITES STILL NEED COMPUTING. --skip-done lets a crashed or interrupted
 # overnight run be restarted with the same command: a site that already has its
-# rows in community_stats.csv and its day rasters on disk is passed over
-# (2026-12-28). Without the switch every named site is computed again.
+# rows in community_stats.csv and its day rasters on disk is passed over.
+# Without the switch every named site is computed again.
 todo_sites <- chosen$site
 if (skip_done) {
   have <- if (file.exists(stats_file)) unique(fread(stats_file)$site) else character()
@@ -671,8 +665,9 @@ for (s in todo_sites) {
   sp_urb <- list(); sp_patch <- list()   # sp_patch: question 7.23, see below
   ctx_sp <- try({
     # The widest species ACTUALLY IN this community, with a small margin - not
-    # the cap (changed 2026-12-28). They were the same thing while the cap was
-    # finite and binding, but --max-tail-km=Inf made mkm infinite, which asked
+    # the cap. The two are the same thing while the cap is finite and
+    # binding, but --max-tail-km=Inf makes a cap-sized window infinite, which
+    # would ask
     # urban_context() for the whole of Europe and a distance-to-built-up
     # surface over 21 million cells. The drop rule guarantees no species
     # reaches past max(radius_km), so this window is still the box every
@@ -690,9 +685,8 @@ for (s in todo_sites) {
     ctx_sp <- NULL
   }
 
-  # WHAT EACH PATCH ID IS (2026-12-29, with the per-species patch sums of
-  # question 7.23). A `pid` is WINDOW-SPECIFIC - 00_urban_functions.R says so -
-  # so a table of pids is unreadable, and unjoinable to 09's, without the key
+  # WHAT EACH PATCH ID IS (question 7.23). A `pid` is WINDOW-SPECIFIC -
+  # 00_urban_functions.R says so - so a table of pids is unreadable, and unjoinable to 10's, without the key
   # that says which town each one is. This writes that key once per site, from
   # the same ctx_sp the sums are taken on: every built-up patch in the window
   # with its area, its people, its distance from the start pixel, the
@@ -721,18 +715,17 @@ for (s in todo_sites) {
   acc <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
                   variants$variant)
   # the survival products, one per variant per day: prod_s (1 - q_s), turned
-  # into the drawn probability 1 - prod below (2026-12-28)
+  # into the drawn probability 1 - prod below
   pac <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
                   variants$variant)
   # the unweighted per-chain envelope, for the chains actually being computed
-  # (2026-12-29): with one variant there is one of these, not two.
+  # with one variant there is one of these, not two.
   env <- setNames(lapply(chains_needed, function(cn) vector("list", nd)),
                   chains_needed)
   # the per-variant envelope on the q scale: the comonotone lower bound that
-  # goes with pac's independence estimate (2026-12-28, question 7.18; named
-  # correctly 2026-12-28 after a review). The unweighted `env`
-  # above stays as it was - it is on the per-species share scale and is NOT
-  # comparable with a prob surface, which is how it was being misread.
+  # goes with pac's independence estimate (question 7.18). The
+  # unweighted `env` above is on the per-species share scale and is NOT
+  # comparable with a prob surface.
   env_q <- setNames(lapply(variants$variant, function(v) vector("list", nd)),
                     variants$variant)
   n_in <- 0L
@@ -740,7 +733,7 @@ for (s in todo_sites) {
   # Everything that depends on a single species: its chains, the distance-band
   # rows, the per-species urban and patch rows, and (with --keep-species) its
   # own rasters. Nothing here touches an accumulator, which is what lets the
-  # species run in parallel (--par-species=, 2026-12-29, for the Raven run).
+  # species run in parallel (--par-species=).
   # The FOLD below stays serial, because `acc`, `pac`, `env` and `env_q` are
   # shared; folding is cheap beside the convolutions. The arithmetic does not
   # change: a sum, a product and a maximum are associative and the fold keeps
@@ -778,14 +771,13 @@ for (s in todo_sites) {
               , .(mass = sum(p)), by = .(site, species, species_ebird_2024, day, band)]
         }
       }
-      # WHICH SPECIES PUTS THE VIRUS IN TOWN (Anne Scharf, 2026-12-28, restoring
-      # what archive/scripts/10_urban_arrival.R drew). The species' OWN surface
-      # is measured - the habitat chain, the one the community's fullest variant
-      # is built from - so `share_urban` is "of this bird's probability, how
-      # much is over a town", a number that does not depend on how many other
-      # species are in the run. The weights are carried beside it so 09 can
-      # also ask the other question, how much of the COMMUNITY's urban mass this
-      # species accounts for.
+      # WHICH SPECIES PUTS THE VIRUS IN TOWN (Anne Scharf, 2026-12-28). The
+      # species' OWN surface is measured - the habitat chain, the one the
+      # community's fullest variant is built from - so `share_urban` is "of
+      # this bird's probability, how much is over a town", a number that does
+      # not depend on how many other species are in the run. The weights are
+      # carried beside it so 10 can also ask the other question, how much of
+      # the COMMUNITY's urban mass this species accounts for.
       if (!is.null(ctx_sp) && !is.null(ch$days$hsm[[d]])) {
         vv_u <- try(on_window(r = ch$days$hsm[[d]], ctx = ctx_sp), silent = TRUE)
         if (!inherits(vv_u, "try-error")) {
@@ -795,7 +787,7 @@ for (s in todo_sites) {
                        day = d, abundance = a_s,
                        epi_weight = w_epi, epi_weight_prob = w_epi_p),
             urban_row(v = vv_u, ctx = ctx_sp, r = ch$days$hsm[[d]]))
-          # THE SAME VECTOR, SPLIT BY TOWN (2026-12-29, for question 7.23).
+          # THE SAME VECTOR, SPLIT BY TOWN (question 7.23).
           # `z` is this species' own surface summed over ONE connected
           # built-up patch: because a bird is in exactly one cell, the cells
           # of a patch are mutually exclusive for it, so (P x f) x z is a
@@ -807,7 +799,7 @@ for (s in todo_sites) {
           #   as the maps count them 1 - prod_s (1 - (P f z_s))^A_s
           # Nothing new is computed here: `vv_u` is already in hand and this
           # is one tapply over it. The patch ids are ctx_sp's, so they mean
-          # the same thing as 09's `pid` for the same site and epoch.
+          # the same thing as 10's `pid` for the same site and epoch.
           okp <- which(!is.na(ctx_sp$patch_id) & vv_u > 0)
           if (length(okp)) {
             zz <- data.table(pid = ctx_sp$patch_id[okp], v = vv_u[okp])[
@@ -847,8 +839,8 @@ for (s in todo_sites) {
   }
 
   # ---- THE SPECIES, AND THEN THE FOLD ---------------------------------------
-  # --par-species=1 (the default) is the old serial loop: lapply, no packing,
-  # nothing else changed. Above 1 the species are computed in chunks of that
+  # --par-species=1 (the default) is the serial loop: lapply, no packing.
+  # Above 1 the species are computed in chunks of that
   # many forked processes and folded in as each chunk returns, so at most
   # --par-species surfaces are in memory at once.
   n_par  <- max(1L, par_species)
@@ -880,7 +872,7 @@ for (s in todo_sites) {
       w_epi <- wt[species == sp & day == d, weight]
       if (!length(w_epi)) stop("no weight for ", sp, " on day ", d)
       # the probability weight of the same species and day, P * f without the
-      # intensity I (2026-12-28): see 00_settings.R for why I cannot stand in a
+      # intensity I: see 00_settings.R for why I cannot stand in a
       # probability
       w_epi_p <- wt[species == sp & day == d, weight_prob]
       for (vi in seq_len(nrow(variants))) {
@@ -904,10 +896,9 @@ for (s in todo_sites) {
           # 1 - prod_s (1 - q_s), the chance at least one species is infectious
           # and here IF THE SPECIES ARE INDEPENDENT. That is an ESTIMATE, not a
           # bound: the Frechet upper bound is min(1, sum_s q_s) and the product
-          # lies strictly inside it (corrected 2026-12-28 after a review). It
-          # exceeds the truth only under POSITIVE dependence, which is what we
-          # expect here - shared start pixel, shared suitability map, shared
-          # weather - but have not established.
+          # lies strictly inside it. It exceeds the truth only under POSITIVE
+          # dependence, which is what we expect here - shared start pixel,
+          # shared suitability map, shared weather - but have not established.
           # The envelope, max_s of each species' own contribution, is what you
           # get if they move in lockstep, and IS a genuine lower bound.
           # The truth is between the two, and the gap is NOT small: measured at
@@ -938,14 +929,13 @@ for (s in todo_sites) {
   if (!n_in) stop("no species could be flown at ", s)
 
   # ---- ONE GRID FOR THE WHOLE SITE ------------------------------------------
-  # Until now each day of each variant was written on its own extent - the union
-  # of the species that happened to carry weight that day. Day 2 of a viraemic
-  # row covered the two species that were infectious, day 3 all four, day 5 the
-  # one that was left, so the data box jumped about from panel to panel and the
-  # figure looked broken even where the arithmetic was right (Anne Scharf,
-  # 2026-12-27). Every surface of a site is now extended to the SAME extent -
-  # the union of all of them - with 0 in the cells it did not reach. Zero is the
-  # true value there: no bird of this community could be in that cell that day.
+  # Every surface of a site is extended to the SAME extent - the union of all
+  # of them - with 0 in the cells it did not reach. Zero is the true value
+  # there: no bird of this community could be in that cell that day. On its own
+  # extent a day covers only the species that carried weight that day - two on
+  # day 2, four on day 3, one on day 5 - so the data box jumps from panel to
+  # panel and the figure looks broken even where the arithmetic is right
+  # (Anne Scharf, 2026-12-27).
   full <- NULL
   for (vr in variants$variant) for (d in seq_len(nd))
     if (!is.null(acc[[vr]][[d]]))
@@ -958,7 +948,7 @@ for (s in todo_sites) {
   # and the probability accumulators, which grow on the same species surfaces
   # but need not be asked to: a variant whose weights are all 0 on a day is
   # skipped in one and not the other, so the union is taken over both rather
-  # than assumed equal (2026-12-28)
+  # than assumed equal
   for (vr in variants$variant) for (d in seq_len(nd))
     if (!is.null(pac[[vr]][[d]])) full <- union(full, ext(pac[[vr]][[d]]))
   zero_grid <- function() {
@@ -984,8 +974,8 @@ for (s in todo_sites) {
       writeRaster(a, file.path(site_dir, sprintf("%s_abs_day%d.tif", vr, d)),
                   overwrite = TRUE)
 
-      # THE PROBABILITY SURFACE (2026-12-28): 1 - prod_s (1 - q_s), what the
-      # figures colour. An untouched accumulator means no species carried a
+      # THE PROBABILITY SURFACE: 1 - prod_s (1 - q_s), what 08's figure
+      # colours. An untouched accumulator means no species carried a
       # weight that day, so the survival is 1 everywhere and the chance is 0 -
       # the same all-zero grid the sum gets, and for the same reason. Cells
       # outside any species' reach extend with ONE, not zero, because that is
@@ -999,7 +989,7 @@ for (s in todo_sites) {
                   overwrite = TRUE)
       p_max <- global(pz, "max", na.rm = TRUE)[1, 1]
 
-      # THE LOWER FRECHET BOUND for the same day and variant (2026-12-28, open
+      # THE LOWER FRECHET BOUND for the same day and variant (open
       # question 7.18): max_s of each species' own arrival probability, i.e.
       # what the community map would say if the species moved in lockstep
       # instead of independently. Written beside the prob surface, on the same
@@ -1042,7 +1032,7 @@ for (s in todo_sites) {
         # the highest arrival probability anywhere on that day's map: the one
         # number that says how far from certainty the drawn surface is
         prob_max = p_max,
-        # THE DEPENDENCE BRACKET (2026-12-28, question 7.18). The map is
+        # THE DEPENDENCE BRACKET (question 7.18). The map is
         # the independence product, an UPPER bound; the envelope beside it is
         # the lockstep LOWER bound. These are the 10th, 50th and 90th
         # percentiles of lower/upper over the cells the day reaches: 1 would
@@ -1077,13 +1067,7 @@ for (s in todo_sites) {
   if (length(sp_urb)) sp_urban[[s]] <- rbindlist(sp_urb)
   if (length(sp_patch)) sp_patch_all[[s]] <- rbindlist(sp_patch)
 
-  # CHECKPOINT, as each site finishes (2026-12-28, for the uncapped overnight
-  # run). Until now the three shared tables were written only after the LAST
-  # site, so a crash in site 3 threw away sites 1 and 2 - which is exactly what
-  # happened on 2026-12-28 and left community_stats.csv holding one site. All
-  # three are keyed by site, so writing them here replaces this site's rows and
-  # leaves the others standing; the post-loop block now only assembles what is
-  # already on disk for the summary and the figures.
+  # CHECKPOINT, as each site finishes: see checkpoint_site() above.
   checkpoint_site(site = s, stats = stats, contrib = contrib, sp_urban = sp_urban,
                   sp_patch_all = sp_patch_all)
   rm(acc, pac, env, sp_urb, sp_patch); gc(verbose = FALSE)
@@ -1091,7 +1075,7 @@ for (s in todo_sites) {
 }
 
 # THE TABLES ARE ALREADY ON DISK: each site wrote its own rows as it finished
-# (checkpoint_site, 2026-12-28). What is left here is to read back what the
+# (checkpoint_site). What is left here is to read back what the
 # SUMMARY below prints, so that what is printed is what a reader would find in
 # the tables rather than what this process happens to hold in memory.
 if (!file.exists(stats_file))
@@ -1121,21 +1105,10 @@ if (exists("cb")) {
 cat(sprintf("\nwritten to %s\n", out_dir))
 
 #-------------------------------------------------------------------------------
-# Figure: five rows, the days across
-
-#-------------------------------------------------------------------------------
-# THE FIGURE IS NOT HERE ANY MORE
-#
-# Split out on 2026-12-29 into `plot_07_community.R` (Anne Scharf: "take out
-# the plots produced by 07 into an extra script so avoid any mixing up. these
-# should be separate things"). This script computes; that one draws. With the
-# figure went `redraw` and `--no-figure`, which only existed to choose between
-# the two halves - see the argument check at the top, which stops rather than
-# letting either be a silent no-op.
-#
-#   Rscript spillover/scripts/plot_07_community.R
-#
+# The figure is drawn by 08_plot_community.R: this script computes, that one
+# draws (Anne Scharf, 2026-12-29: "take out the plots produced by 07 into an
+# extra script so avoid any mixing up. these should be separate things").
 cat("\nthe figure is drawn by a separate script, which computes nothing:\n",
-    "  Rscript spillover/scripts/plot_07_community.R",
+    "  Rscript spillover/scripts/08_plot_community.R",
     if (!is.na(only_sites[1])) sprintf(" --sites=%s", paste(only_sites, collapse = ",")) else "",
     "\n", sep = "")

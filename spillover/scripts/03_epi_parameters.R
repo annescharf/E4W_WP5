@@ -14,8 +14,7 @@
 ###       WNV_uncalibrated_T6_dispersal_parameters.xlsx   (1597 species)
 ###       details_table.txt                               (what the columns mean)
 ###   The txt is the instruction this script follows, and it is followed as
-###   written - no earlier assumption about WNV epidemiology survives in the
-###   chain (decided with the user, 2026-12-22). The curves are imputed and
+###   written (decided with the user, 2026-12-22). The curves are imputed and
 ###   UNCALIBRATED, at a threshold of 6 log10 PFU/mL.
 ###
 ###   The delivered columns, and what the chain calls them:
@@ -40,7 +39,7 @@
 ###       infectious_to_day   = L(s) + D(s)
 ###   and `epi_weights()` in 00_settings.R computes f and multiplies P and I in.
 ###   There is no separate incubation / transmission split: the source gives one
-###   latent period, and the placeholder table that added two durations is gone.
+###   latent period.
 ###
 ###   Day 1 is the interval (0, 1]. L is never below 1.57 days in the delivered
 ###   table and L + D never above 4.42, so no species is infectious on day 1 and
@@ -56,23 +55,17 @@
 ###   Neotropical and Nearctic, with some African and Asian hornbills and
 ###   vultures - and they are written with NA parameters. They are simply not
 ###   modelled (05 drops them), so this script only reports them.
-###   Of the 99 species of the July Donana run, exactly one needed a
-###   synonym (Ixobrychus minutus = Botaurus minutus) and none is left uncovered.
-###   That count was taken before the 2023 suitability set replaced the 2025 one
-###   (2026-12-28): the species list depends on the maps, so re-measure it with
-###   the rerun. The synonym itself does not depend on the maps.
 ###
-###   REDUCED 2026-12-25, when it came out of the archive into spillover/scripts/
-###   (user). Two things of the first build are NOT carried over:
+###   TWO THINGS OF AN EARLIER VERSION ARE DELIBERATELY NOT HERE:
 ###     * has_hsm_month / has_hsm_all_months - "does a map file exist". The gate
-###       is now 05_start_pixels.R, which asks the sharper question: does this
+###       is 05_start_pixels.R, which asks the sharper question: does this
 ###       species have a suitability VALUE AT THE START PIXEL in the modelled
 ###       week? File existence cannot answer that and would read as a second,
 ###       looser species list.
 ###     * the `epi_missing` fallback - under the one-pixel aim a species without
 ###       all four data sets is not modelled at all, so there is nothing to
 ###       configure about what a species with no parameters is worth.
-###   What it is FOR, now: it is the one place that (a) checks the delivery, (b)
+###   What it is FOR: it is the one place that (a) checks the delivery, (b)
 ###   names the species as the WNV table does, (c) turns L and D into the window
 ###   the chain reads.
 ###   The curves are uncalibrated and WILL be redelivered; a redelivery should
@@ -100,9 +93,8 @@
 ###           spillover/data/estimated_WNV_infection_parameters/*.xlsx
 ###           spillover/data/kernels/Studies/{Genus_species}/   (folder names = the species)
 ###   Output: spillover/results/epidemiology/wnv_epi_parameters_kernel_species.csv
-###           Read by 05_start_pixels.R and by
-###           06_species_spread.R, through epi_weights() in 00_settings.R.
-###
+###           Read by 05, 06, 07, 11 and side_donana_show_case_pixel.R, through
+###           read_epi() and epi_weights() in 00_settings.R.
 ###
 ### HPC: No. Seconds.
 ###
@@ -185,12 +177,10 @@ epi <- data.table(species = gsub(pattern = "_", replacement = " ", x = sp_tag),
 setorder(epi, species)
 
 # The name this species has in the WNV table, from the crosswalk
-# (02_species_names.R). This script used to carry an eight-entry synonym list of
-# its own; it was built kernels -> WNV table and then applied, by 05, to the
-# maps and the eBird layers too, which it had never been checked against. It
-# missed Clanga pomarina = Aquila pomarina on the map side. The list is gone:
-# the crosswalk resolves all four deliveries against the eBird 2024 taxonomy and
-# is the only place a name is translated (decision 2026-12-26).
+# (02_species_names.R), which resolves all four deliveries against the eBird 2024
+# taxonomy and is the only place a name is translated (decision 2026-12-26). A
+# synonym list here would be checked against the WNV table alone; see 02 for
+# the species that lost.
 nm_tab <- read_names()
 epi[, species_ebird_2024 := unname(nm_tab$species_ebird_2024[
       match(name_key(x = species, names_tab = nm_tab), nm_tab$code)])]
@@ -270,9 +260,8 @@ if (nrow(ex)) {
   cat(sprintf("check (details_table.txt example, Acanthis flammea; expected f 0.000 0.188 1.000 0.867 0.000, total W 1.036)\n  f = %s, W = %s, total W %.3f\n",
               paste(sprintf("%.3f", f), collapse = " "),
               paste(sprintf("%.3f", w), collapse = " "), sum(w)))
-  # AND IT IS A CHECK, not a print (2026-12-27): until today the expected values
-  # were only quoted in the message and nothing compared them, so the one
-  # regression guard on W(s,d) depended on a human reading stdout.
+  # AND IT IS A CHECK, not a print, so the one regression guard on W(s,d) does
+  # not depend on a human reading stdout.
   f_exp <- c(0.000, 0.188, 1.000, 0.867, 0.000)
   d_f <- max(abs(f[seq_along(f_exp)] - f_exp))
   d_w <- abs(sum(w) - 1.036)

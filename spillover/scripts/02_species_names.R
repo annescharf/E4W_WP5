@@ -23,12 +23,11 @@
 ###
 ###     viremia (1597) > abundance (1023) > hsm (489) > kernels (191)
 ###
-###   Written 2026-12-26, after an external review found Clanga pomarina
-###   (kernels, WNV table) and Aquila_pomarina (maps) going unmatched - a
-###   species lost to a spelling, which is exactly what question 6.1 is
-###   about. The hand-made 8-entry synonym list in 03_epi_parameters.R was built
-###   kernels -> WNV table and was then applied to all four sources; it was
-###   never checked against the maps or the eBird layers.
+###   WHY NOT A HAND-MADE SYNONYM LIST, as an earlier version had: its 8 entries
+###   were built kernels -> WNV table and applied to all four sources, and
+###   Clanga pomarina (kernels, WNV table) went unmatched with Aquila_pomarina
+###   (maps) - a species lost to a spelling, which is exactly what question 6.1
+###   is about.
 ###
 ###   THE BACKBONE IS THE eBird 2024 TAXONOMY, not a list of ours.
 ###   spillover/data/abundance/eBird_taxonomy_v2024.xlsx carries 11 145 species
@@ -105,11 +104,11 @@
 ###
 ###   HPC: no. Reads file and folder NAMES only, opens no raster, ~10 seconds.
 ###
-### Run from the project folder (E4W/), before 03, 05 and 06:
+### Run from the project folder (E4W/), before 03, 04 and 05:
 ###   Rscript spillover/scripts/02_species_names.R
 ###
 ### NOTE ON THE NUMBER: 02 because it is the second step of the pipeline. The
-### 00_ files are sourced and never run; 01-06 are run, in that order. See
+### 00_ files are sourced and never run; 01-11 are run, in that order. See
 ### scripts/README.md.
 ###############################################################################
 
@@ -164,7 +163,7 @@ if (!length(comp_tag) && !nrow(prev)) stop("no abundance folders under ", ab_dir
 # An empty prevalence delivery comes back from rbindlist(NULL, NULL) as a
 # data.table with NO COLUMNS, and `sign[i]` below would then fail with
 # "object 'sign' not found" instead of the clear message this script is written
-# to give (2026-12-27). The guard above only stops when BOTH deliveries are
+# to give. The guard above only stops when BOTH deliveries are
 # empty, so this case is reachable: an --abundance-year= with competence folders
 # only, or the folder typo "Prevalenc Species" being fixed.
 if (!nrow(prev)) {
@@ -186,7 +185,7 @@ src <- list(
   abundance = unique(c(un(comp_tag), un(prev$tag))),
   hsm       = un(hsm_tag),
   kernels   = un(ker_tag))
-src <- src[order(-lengths(src))]          # largest source first, as asked
+src <- src[order(-lengths(src))]          # largest source first
 cat(sprintf("names per source: %s\n",
             paste(sprintf("%s %d", names(src), lengths(src)), collapse = " | ")))
 
